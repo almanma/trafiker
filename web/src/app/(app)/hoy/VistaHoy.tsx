@@ -1,9 +1,11 @@
 "use client";
 
 import { motion, type Variants } from "framer-motion";
-import { ArrowRight, Clapperboard, GalleryHorizontal, MessagesSquare, Sparkles } from "lucide-react";
+import { ArrowRight, Clapperboard, GalleryHorizontal, MessagesSquare, Newspaper, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Boton } from "@/components/ui/Boton";
 import { DatosEjemplo } from "@/components/firma/Basicos";
 import { Contador } from "@/components/firma/Contador";
 import { PulsoRadar } from "@/components/firma/PulsoRadar";
@@ -74,7 +76,41 @@ function EncabezadoSeccion({ id, titulo, ayuda, accion }: { id: string; titulo: 
   );
 }
 
-const enlaceSeccion = "inline-flex min-h-11 items-center gap-1 text-chico font-medium text-signal hover:text-signal-hover md:min-h-0";
+/** Fila superior de Hoy: Actualizar · Actualizado (fecha y hora) · qué brief es · Territorio. */
+function BarraBrief({
+  hora,
+  fecha,
+  territorio,
+  actualizando,
+  onActualizar,
+}: {
+  hora: string;
+  fecha: string;
+  territorio: string;
+  actualizando: boolean;
+  onActualizar: () => void;
+}) {
+  const separador = "sm:border-l sm:border-border sm:pl-4";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Boton tamano="sm" onClick={onActualizar} disabled={actualizando} aria-live="polite">
+        <RefreshCw size={14} strokeWidth={2} aria-hidden className={cn(actualizando && "motion-safe:animate-spin")} />
+        {actualizando ? "Actualizando…" : "Actualizar"}
+      </Boton>
+      <PulsoRadar hora={hora} fecha={fecha} className={separador} />
+      <span className={cn("inline-flex items-center gap-1.5 text-chico text-muted", separador)}>
+        <Newspaper size={14} strokeWidth={1.75} aria-hidden />
+        <span className="font-medium text-text">{brief.edicion}</span>
+        <span>· cubre desde las {brief.cubreDesde}</span>
+      </span>
+      <span className={cn("text-chico text-muted", separador)}>
+        Territorio <span className="font-medium text-text">{territorio}</span>
+      </span>
+    </div>
+  );
+}
+
+const enlaceSeccion ="inline-flex min-h-11 items-center gap-1 text-chico font-medium text-signal hover:text-signal-hover md:min-h-0";
 
 export function VistaHoy() {
   const { abrirNoticia, campanaId, ideas } = useApp();
@@ -93,17 +129,33 @@ export function VistaHoy() {
   const suben = noticias.filter((n) => n.tendencia === "sube").length;
   const fecha = fechaLarga(brief.fecha);
 
+  /* Actualizar: hoy no hay datos en vivo, así que solo marca la hora de la
+     consulta y avisa con honestidad que son datos de ejemplo. */
+  const [hora, setHora] = useState(brief.actualizado);
+  const [actualizando, setActualizando] = useState(false);
+  function actualizar() {
+    if (actualizando) return;
+    setActualizando(true);
+    setTimeout(() => {
+      const ahora = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Bogota" });
+      setHora(ahora);
+      setActualizando(false);
+      toast("Brief al día", { description: "Sin novedades: por ahora son datos de ejemplo." });
+    }, 900);
+  }
+
   return (
     <motion.div initial={primera ? false : "oculto"} animate="visible" variants={cascada}>
       {/* Encabezado: fecha, territorio y hora de actualización */}
       <motion.header variants={pieza} className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <PulsoRadar hora={brief.actualizado} />
-            <span className="text-chico text-muted">
-              Territorio <span className="font-medium text-text">{campana.nombre}</span>
-            </span>
-          </div>
+          <BarraBrief
+            hora={hora}
+            fecha={brief.fecha}
+            territorio={campana.nombre}
+            actualizando={actualizando}
+            onActualizar={actualizar}
+          />
           <h1 className="mt-2 text-hero md:text-portada">{fecha.charAt(0).toUpperCase() + fecha.slice(1)}</h1>
           <p className="mt-1 text-cuerpo text-muted">{brief.saludo}</p>
         </div>

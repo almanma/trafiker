@@ -300,6 +300,9 @@ export const noticiaPorId = Object.fromEntries(noticias.map((n) => [n.id, n])) a
 export const brief = {
   fecha: "2026-11-24",
   actualizado: "04:52",
+  /** Qué edición es y qué ventana de tiempo cubre. */
+  edicion: "Brief de la mañana",
+  cubreDesde: "18:00 de ayer",
   saludo: "Buenos días. Esto es lo que se está moviendo.",
   enTreintaSegundos: [
     "El metro de Bogotá se queda otra noche sin cupo de endeudamiento, y la oposición en el Concejo pide ver las cuentas.",

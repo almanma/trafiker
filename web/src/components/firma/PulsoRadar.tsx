@@ -1,10 +1,11 @@
 import { cn } from "@/lib/cn";
+import { fechaCorta } from "@/lib/fecha";
 
 /**
- * Elemento firma: punto ámbar que respira junto a la hora de actualización.
+ * Elemento firma: punto ámbar que respira junto a la fecha y hora de actualización.
  * Solo vive en el encabezado de /hoy.
  */
-export function PulsoRadar({ hora, className }: { hora: string; className?: string }) {
+export function PulsoRadar({ hora, fecha, className }: { hora: string; fecha: string; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2 text-chico text-muted", className)}>
       <span className="relative inline-flex h-2.5 w-2.5" aria-hidden>
@@ -12,8 +13,8 @@ export function PulsoRadar({ hora, className }: { hora: string; className?: stri
         <span className="relative h-2.5 w-2.5 rounded-punto bg-signal" />
       </span>
       <span>Actualizado</span>
-      <time className="text-dato tabular text-text" dateTime={`2026-11-24T${hora}:00-05:00`}>
-        {hora}
+      <time className="text-dato tabular text-text" dateTime={`${fecha}T${hora}:00-05:00`}>
+        {fechaCorta(fecha)} · {hora}
       </time>
     </span>
   );
