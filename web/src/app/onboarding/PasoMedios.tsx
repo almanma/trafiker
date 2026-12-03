@@ -1,0 +1,147 @@
+"use client";
+
+import { Check, Link2, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { EtiquetaLinea } from "@/components/firma/Basicos";
+import { Boton, Chip } from "@/components/ui/Boton";
+import { Campo, Entrada, Selector } from "@/components/ui/Campo";
+import { cn } from "@/lib/cn";
+import { medios } from "@/mocks/medios";
+import { formatosDe, nombreAlcance, nombreFormato, type Alcance, type Formato } from "./opciones";
+
+/** Una lectura = un medio en un formato: «Noticias Uno (TV)». Clave: "id:formato". */
+export const claveLectura = (id: string, f: Formato) => `${id}:${f}`;
+export type MedioPropio = { nombre: string; url: string; formato: Formato; alcance: Alcance };
+
+/** Etiqueta legible de una lectura, p. ej. «Semana (escrito)». */
+export function nombreLectura(clave: string) {
+  const [id, f] = clave.split(":") as [string, Formato];
+  const m = medios.find((x) => x.id === id);
+  return `${m?.nombre ?? id} (${nombreFormato[f].toLowerCase()})`;
+}
+
+function urlValida(u: string) {
+  try {
+    const x = new URL(u);
+    return x.protocol === "https:" || x.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function PasoMedios({
+  lecturas,
+  onLecturas,
+  propios,
+  onPropios,
+}: {
+  lecturas: string[];
+  onLecturas: (v: string[]) => void;
+  propios: MedioPropio[];
+  onPropios: (v: MedioPropio[]) => void;
+}) {
+  const alternar = (k: string) => onLecturas(lecturas.includes(k) ? lecturas.filter((x) => x !== k) : [...lecturas, k]);
+  const [nuevo, setNuevo] = useState<MedioPropio>({ nombre: "", url: "", formato: "escrito", alcance: "nacional" });
+  const [intento, setIntento] = useState(false);
+  const errorNombre = intento && !nuevo.nombre.trim() ? "Escribe el nombre del medio." : undefined;
+  const errorUrl = intento && !urlValida(nuevo.url.trim()) ? "Pega una URL completa, que empiece por https://" : undefined;
+
+  const agregar = () => {
+    setIntento(true);
+    if (!nuevo.nombre.trim() || !urlValida(nuevo.url.trim())) return;
+    onPropios([...propios, { ...nuevo, nombre: nuevo.nombre.trim(), url: nuevo.url.trim() }]);
+    setNuevo({ nombre: "", url: "", formato: "escrito", alcance: "nacional" });
+    setIntento(false);
+  };
+
+  return (
+    <div className="mt-1">
+      <h1 className="text-hero">¿Cómo te informas?</h1>
+      <p className="mt-2 max-w-lectura text-cuerpo text-muted">
+        Marca los medios que consideras importantes y en qué formato los sigues. La línea editorial queda a tu consideración hasta que confirmes cómo se va a determinar.
+      </p>
+
+      <ul className="mt-6 overflow-hidden rounded-control border border-border">
+        {medios.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2.5 last:border-b-0">
+            <span className="min-w-36 flex-1 text-chico font-medium">{m.nombre}</span>
+            <span className="hidden text-dato text-muted sm:inline">{m.region}</span>
+            <EtiquetaLinea linea={m.linea} ejemplo={m.lineaEjemplo} />
+            <span className="flex gap-1.5" role="group" aria-label={`Formatos de ${m.nombre}`}>
+              {formatosDe(m.id).map((f) => {
+                const k = claveLectura(m.id, f);
+                const on = lecturas.includes(k);
+                return (
+                  <Chip key={k} activo={on} onClick={() => alternar(k)} aria-label={`${m.nombre} (${nombreFormato[f]})`}>
+                    {on && <Check size={14} strokeWidth={2} aria-hidden />}
+                    {nombreFormato[f]}
+                  </Chip>
+                );
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-dato text-muted">
+        <span className="font-medium text-text tabular">{lecturas.length}</span> {lecturas.length === 1 ? "lectura elegida" : "lecturas elegidas"}. Si sigues un medio en dos formatos, márcalos ambos.
+      </p>
+
+      {/* Otros medios: también internacionales, siempre con URL */}
+      <div className="mt-8 rounded-control border border-border bg-surface-2 p-4">
+        <h2 className="text-tarjeta">¿Qué otros medios te parecen importantes?</h2>
+        <p className="mt-1 text-dato text-muted">Pueden ser locales, regionales, nacionales o internacionales. Siempre con su URL.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Campo etiqueta="Nombre del medio" error={errorNombre}>
+            {(a) => <Entrada {...a} value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Ej.: BBC Mundo" />}
+          </Campo>
+          <Campo etiqueta="URL" error={errorUrl}>
+            {(a) => <Entrada {...a} type="url" inputMode="url" value={nuevo.url} onChange={(e) => setNuevo({ ...nuevo, url: e.target.value })} placeholder="https://www.bbc.com/mundo" />}
+          </Campo>
+          <Campo etiqueta="Formato">
+            {(a) => (
+              <Selector {...a} value={nuevo.formato} onChange={(e) => setNuevo({ ...nuevo, formato: e.target.value as Formato })}>
+                {(Object.keys(nombreFormato) as Formato[]).map((f) => (
+                  <option key={f} value={f}>
+                    {nombreFormato[f]}
+                  </option>
+                ))}
+              </Selector>
+            )}
+          </Campo>
+          <Campo etiqueta="Alcance">
+            {(a) => (
+              <Selector {...a} value={nuevo.alcance} onChange={(e) => setNuevo({ ...nuevo, alcance: e.target.value as Alcance })}>
+                {(Object.keys(nombreAlcance) as Alcance[]).map((x) => (
+                  <option key={x} value={x}>
+                    {nombreAlcance[x]}
+                  </option>
+                ))}
+              </Selector>
+            )}
+          </Campo>
+        </div>
+        <Boton onClick={agregar} className="mt-4">
+          <Plus size={14} strokeWidth={2} aria-hidden /> Agregar medio
+        </Boton>
+
+        {propios.length > 0 && (
+          <ul className="mt-4 flex flex-col gap-1.5">
+            {propios.map((p, i) => (
+              <li key={p.url + i} className="flex items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-chico">
+                <Link2 size={14} strokeWidth={1.75} aria-hidden className="shrink-0 text-muted" />
+                <span className="font-medium">
+                  {p.nombre} ({nombreFormato[p.formato].toLowerCase()})
+                </span>
+                <span className={cn("rounded-pildora bg-surface-2 px-2 text-dato text-muted")}>{nombreAlcance[p.alcance]}</span>
+                <span className="min-w-0 flex-1 truncate text-dato text-muted">{p.url}</span>
+                <button type="button" onClick={() => onPropios(propios.filter((_, j) => j !== i))} aria-label={`Quitar ${p.nombre}`} className="grid h-8 w-8 place-items-center rounded-control text-muted hover:bg-surface-2 hover:text-text">
+                  <X size={14} strokeWidth={2} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
