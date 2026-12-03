@@ -1,11 +1,11 @@
 "use client";
 
 import { BookOpen, LayoutGrid, Lightbulb, Rss, Settings, SlidersHorizontal, TrendingUp } from "lucide-react";
-import { IconoBalanza, IconoLupa, IconoRadar } from "../firma/Iconos";
+import { IconoLupa, IconoMatriz, IconoRadar } from "../firma/Iconos";
 
 export const secciones = [
   { href: "/hoy", nombre: "Hoy", tecla: "H", Icono: IconoRadar, movil: true },
-  { href: "/matriz", nombre: "Matriz", tecla: "M", Icono: IconoBalanza, movil: true },
+  { href: "/matriz", nombre: "Matriz", tecla: "M", Icono: IconoMatriz, movil: true },
   { href: "/tendencias", nombre: "Tendencias", tecla: "T", Icono: TrendingUp, movil: true },
   { href: "/verificacion", nombre: "Verificación", tecla: "V", Icono: IconoLupa, movil: true },
   { href: "/ideas", nombre: "Ideas", tecla: "I", Icono: Lightbulb, movil: true },

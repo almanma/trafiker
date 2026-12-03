@@ -41,6 +41,19 @@ export function IconoBalanza({ size, ...p }: P) {
   );
 }
 
+/** Matriz de cobertura: tres columnas (izquierda, centro, derecha) con un punto a distinta altura. */
+export function IconoMatriz({ size, ...p }: P) {
+  return (
+    <svg {...base(size)} {...p}>
+      <rect x="3.5" y="4" width="17" height="16" rx="2.5" />
+      <path d="M9.2 4v16M14.8 4v16" />
+      <circle cx="6.35" cy="9" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="14.5" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="17.65" cy="11" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 /** Lupa de verificación: lente con una marca de chequeo dentro. */
 export function IconoLupa({ size, ...p }: P) {
   return (
