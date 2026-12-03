@@ -1,20 +1,26 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Lock } from "lucide-react";
 import { curveMonotoneX, line } from "d3-shape";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { DatosEjemplo, DeltaTendencia } from "@/components/firma/Basicos";
 import { Contador } from "@/components/firma/Contador";
+import { MapaActores } from "@/components/firma/MapaActores";
 import { Sparkline } from "@/components/firma/Sparkline";
 import { Chip } from "@/components/ui/Boton";
 import { PanelPestana, Pestanas } from "@/components/ui/Pestanas";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
 import { useReducirMovimiento } from "@/lib/movimiento";
-import { dias7, enAscenso, horas24, temas } from "@/mocks/tendencias";
+import { dias30, dias7, enAscenso, horas24, interesTrends, temas } from "@/mocks/tendencias";
+import type { SerieTema } from "@/mocks/tipos";
 
-type Periodo = "h24" | "d7";
+type Serie = Pick<SerieTema, "tema" | "h24" | "d7" | "d30">;
+
+/** 24 horas, 7 días y 1 mes: la base para luego construir la narrativa del periodo. */
+type Periodo = "h24" | "d7" | "d30";
+const etiquetasDe: Record<Periodo, string[]> = { h24: horas24, d7: dias7, d30: dias30 };
+const nombrePeriodo: Record<Periodo, string> = { h24: "las últimas 24 horas", d7: "los últimos 7 días", d30: "el último mes" };
 const curva = [0.4, 0, 0.2, 1] as const;
 
 /** Ancho real del contenedor, para dibujar el SVG sin deformar el texto. */
@@ -42,32 +48,33 @@ function marcasY(max: number) {
  * final de la línea; los demás quedan en gris como contexto. La cruz de
  * lectura sigue al puntero (o al teclado) y el tooltip da la cifra exacta.
  */
-function GraficoLineas({ periodo, elegido }: { periodo: Periodo; elegido: string }) {
+function GraficoLineas({ periodo, elegido, series = temas, unidad = "notas" }: { periodo: Periodo; elegido: string; series?: Serie[]; unidad?: string }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
   const reducir = useReducirMovimiento();
   const [i, setI] = useState<number | null>(null);
-  const etiquetas = periodo === "h24" ? horas24 : dias7;
+  const etiquetas = etiquetasDe[periodo];
   const n = etiquetas.length;
   const alto = 280;
   const estrecho = ancho < 520;
   const m = { arriba: 12, derecha: estrecho ? 84 : 112, abajo: 28, izquierda: 32 };
   const w = Math.max(ancho - m.izquierda - m.derecha, 10);
   const h = alto - m.arriba - m.abajo;
-  const max = Math.max(...temas.flatMap((t) => t[periodo]));
-  const ticks = marcasY(max);
+  const max = Math.max(...series.flatMap((t) => t[periodo]));
+  /* Google Trends ya viene en índice 0–100: eje fijo. */
+  const ticks = unidad === "notas" ? marcasY(max) : [0, 25, 50, 75, 100];
   const tope = ticks[ticks.length - 1];
   const x = (k: number) => m.izquierda + (k / (n - 1)) * w;
   const y = (v: number) => m.arriba + h - (v / tope) * h;
   const gen = line<number>().x((_, k) => x(k)).y(y).curve(curveMonotoneX);
-  const orden = [...temas].sort((a, b) => (a.tema === elegido ? 1 : b.tema === elegido ? -1 : 0));
-  const sel = temas.find((t) => t.tema === elegido)!;
+  const orden = [...series].sort((a, b) => (a.tema === elegido ? 1 : b.tema === elegido ? -1 : 0));
+  const sel = series.find((t) => t.tema === elegido)!;
 
   const mover = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const k = Math.round(((e.clientX - r.left - m.izquierda) / w) * (n - 1));
     setI(Math.min(n - 1, Math.max(0, k)));
   };
-  const valores = i === null ? [] : [...temas].map((t) => ({ tema: t.tema, v: t[periodo][i] })).sort((a, b) => b.v - a.v);
+  const valores = i === null ? [] : [...series].map((t) => ({ tema: t.tema, v: t[periodo][i] })).sort((a, b) => b.v - a.v);
 
   return (
     <div ref={ref} className="relative min-w-0" style={{ minHeight: alto }}>
@@ -76,7 +83,7 @@ function GraficoLineas({ periodo, elegido }: { periodo: Periodo; elegido: string
           width={ancho}
           height={alto}
           role="img"
-          aria-label={`Notas por ${periodo === "h24" ? "hora en las últimas 24 horas" : "día en los últimos 7 días"}. Resaltado: ${elegido}. La tabla de datos está debajo para lectores de pantalla.`}
+          aria-label={`${unidad === "notas" ? "Notas" : "Interés de búsqueda"} por ${periodo === "h24" ? "hora" : "día"} en ${nombrePeriodo[periodo]}. Resaltado: ${elegido}. La tabla de datos está debajo para lectores de pantalla.`}
           tabIndex={0}
           onPointerMove={mover}
           onPointerLeave={() => setI(null)}
@@ -100,7 +107,7 @@ function GraficoLineas({ periodo, elegido }: { periodo: Periodo; elegido: string
             </g>
           ))}
           {etiquetas.map((e, k) =>
-            (periodo === "d7" && (!estrecho || k % 2 === 0)) || (periodo === "h24" && k % (estrecho ? 8 : 4) === 0) ? (
+            (periodo === "d7" && (!estrecho || k % 2 === 0)) || (periodo === "h24" && k % (estrecho ? 8 : 4) === 0) || (periodo === "d30" && (k === n - 1 || (n - 1 - k) % (estrecho ? 14 : 7) === 0)) ? (
               <text key={e} x={x(k)} y={alto - 8} textAnchor="middle" className="fill-muted tabular" style={{ fontSize: 12 }}>
                 {e}
               </text>
@@ -165,7 +172,7 @@ function GraficoLineas({ periodo, elegido }: { periodo: Periodo; elegido: string
                   <span className={cn("h-0.5 w-3 shrink-0 rounded-pildora", v.tema === elegido ? "bg-signal" : "bg-border-strong")} aria-hidden />
                   {v.tema}
                 </span>
-                <span className="tabular">{v.v} notas</span>
+                <span className="tabular">{v.v} {unidad}</span>
               </li>
             ))}
           </ul>
@@ -175,7 +182,7 @@ function GraficoLineas({ periodo, elegido }: { periodo: Periodo; elegido: string
       {/* Los mismos datos, en tabla, para lectores de pantalla */}
       <div className="sr-only">
       <table>
-        <caption>Notas por tema y {periodo === "h24" ? "hora" : "día"}</caption>
+        <caption>{unidad === "notas" ? "Notas" : "Interés de búsqueda"} por tema y {periodo === "h24" ? "hora" : "día"}</caption>
         <thead>
           <tr>
             <th scope="col">Tema</th>
@@ -187,7 +194,7 @@ function GraficoLineas({ periodo, elegido }: { periodo: Periodo; elegido: string
           </tr>
         </thead>
         <tbody>
-          {temas.map((t) => (
+          {series.map((t) => (
             <tr key={t.tema}>
               <th scope="row">{t.tema}</th>
               {t[periodo].map((v, k) => (
@@ -264,39 +271,42 @@ export function VistaTendencias() {
         opciones={[
           { id: "medios", nombre: "Medios" },
           { id: "trends", nombre: "Google Trends" },
-          {
-            id: "redes",
-            deshabilitada: true,
-            nombre: (
-              <>
-                <Lock size={14} strokeWidth={1.75} aria-hidden /> Redes <span className="text-dato font-normal">Próximamente X</span>
-              </>
-            ),
-          },
         ]}
       >
         <PanelPestana value="medios" className="pt-6 outline-none">
-          <Tarjeta className="md:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-tarjeta">Notas por {periodo === "h24" ? "hora" : "día"}</h2>
-                <p className="max-w-lectura text-dato text-muted">
-                  Resaltado: <span className="font-medium text-text">{elegido}</span>. Elige otro tema en la lista de abajo; pasa el cursor o usa las flechas para ver cifras.
-                </p>
+          {/* Arriba: la tendencia a la izquierda y el mapa de actores a la derecha */}
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <Tarjeta className="min-w-0 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-tarjeta">Notas por {periodo === "h24" ? "hora" : "día"}</h2>
+                  <p className="max-w-lectura text-dato text-muted">
+                    Resaltado: <span className="font-medium text-text">{elegido}</span>. Elige otro tema en la lista de abajo; pasa el cursor o usa las flechas para ver cifras.
+                  </p>
+                </div>
+                <div className="flex gap-2" role="group" aria-label="Periodo">
+                  {(
+                    [
+                      ["h24", "24 horas"],
+                      ["d7", "7 días"],
+                      ["d30", "1 mes"],
+                    ] as const
+                  ).map(([id, nombre]) => (
+                    <Chip key={id} activo={periodo === id} onClick={() => setPeriodo(id)}>
+                      {nombre}
+                    </Chip>
+                  ))}
+                </div>
               </div>
-              <div className="flex gap-2" role="group" aria-label="Periodo">
-                <Chip activo={periodo === "h24"} onClick={() => setPeriodo("h24")}>
-                  24 horas
-                </Chip>
-                <Chip activo={periodo === "d7"} onClick={() => setPeriodo("d7")}>
-                  7 días
-                </Chip>
+              <div className="mt-5">
+                <GraficoLineas periodo={periodo} elegido={elegido} />
               </div>
-            </div>
-            <div className="mt-5">
-              <GraficoLineas periodo={periodo} elegido={elegido} />
-            </div>
-          </Tarjeta>
+            </Tarjeta>
+
+            <Tarjeta className="min-w-0 md:p-6">
+              <MapaActores alto={380} />
+            </Tarjeta>
+          </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
             <Tarjeta relleno={false} className="min-w-0 lg:col-span-7">
@@ -340,7 +350,6 @@ export function VistaTendencias() {
               {(
                 [
                   ["actores", "Actores en ascenso", enAscenso.actores],
-                  ["terminos", "Términos en ascenso", enAscenso.terminos],
                 ] as const
               ).map(([id, titulo, lista]) => {
                 const max = Math.max(...lista.map((a) => a.menciones));
@@ -356,7 +365,7 @@ export function VistaTendencias() {
                       {lista.map((a, k) => (
                         <li key={a.nombre} className="border-b border-border px-5 py-3 last:border-b-0">
                           <div className="flex items-baseline justify-between gap-4">
-                            <span className="min-w-0 truncate text-chico font-medium">{id === "terminos" ? `«${a.nombre}»` : a.nombre}</span>
+                            <span className="min-w-0 truncate text-chico font-medium">{a.nombre}</span>
                             <span className="flex shrink-0 items-baseline gap-3 text-dato">
                               <Contador valor={a.menciones} className="font-medium text-text" />
                               <span className="w-12 text-right font-medium text-signal">
@@ -375,13 +384,45 @@ export function VistaTendencias() {
           </div>
         </PanelPestana>
 
+        {/* Google Trends: solo la línea de tendencia y el mapa de actores */}
         <PanelPestana value="trends" className="pt-6 outline-none">
-          <Tarjeta className="max-w-2xl md:p-6">
-            <h2 className="text-tarjeta">Google Trends, en preparación.</h2>
-            <p className="mt-2 text-cuerpo text-muted">
-              Aquí verás el interés de búsqueda por tema en Colombia, comparado con el volumen en medios. En el piloto todavía no se consulta.
-            </p>
-          </Tarjeta>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <Tarjeta className="min-w-0 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-tarjeta">Interés de búsqueda</h2>
+                  <p className="max-w-lectura text-dato text-muted">Índice 0–100 en Colombia, como lo mide Google Trends. Datos de ejemplo: aún no se consulta Google Trends.</p>
+                </div>
+                <div className="flex gap-2" role="group" aria-label="Periodo de Google Trends">
+                  {(
+                    [
+                      ["h24", "24 horas"],
+                      ["d7", "7 días"],
+                      ["d30", "1 mes"],
+                    ] as const
+                  ).map(([id, nombre]) => (
+                    <Chip key={id} activo={periodo === id} onClick={() => setPeriodo(id)}>
+                      {nombre}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Tema resaltado">
+                {interesTrends.map((t) => (
+                  <Chip key={t.tema} activo={t.tema === elegido} onClick={() => setElegido(t.tema)}>
+                    {t.tema}
+                  </Chip>
+                ))}
+              </div>
+              <div className="mt-4">
+                <GraficoLineas periodo={periodo} elegido={elegido} series={interesTrends} unidad="de interés" />
+              </div>
+            </Tarjeta>
+
+            <Tarjeta className="min-w-0 md:p-6">
+              <MapaActores alto={380} />
+            </Tarjeta>
+          </div>
         </PanelPestana>
       </Pestanas>
     </div>
