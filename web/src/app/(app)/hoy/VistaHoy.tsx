@@ -9,6 +9,7 @@ import { Boton } from "@/components/ui/Boton";
 import { DatosEjemplo } from "@/components/firma/Basicos";
 import { Contador } from "@/components/firma/Contador";
 import { PulsoRadar } from "@/components/firma/PulsoRadar";
+import { IconoRadar } from "@/components/firma/Iconos";
 import { RadarRetro } from "@/components/firma/RadarRetro";
 import { SelloVeredicto } from "@/components/firma/SelloVeredicto";
 import { TarjetaNoticia, veredictoDe } from "@/components/firma/TarjetaNoticia";
@@ -79,7 +80,7 @@ function Cifra({
 }) {
   const clases = cn(
     "group flex items-center justify-between gap-4 rounded-panel border border-border bg-surface shadow-e1 transition-[box-shadow,border-color] duration-200 hover:border-border-strong hover:shadow-e2",
-    principal ? "px-5 py-5 md:px-6" : "px-4 py-4 md:px-5",
+    principal ? "px-4 py-3 md:px-5 md:py-4" : "px-4 py-3",
     className,
   );
   const Flecha = href ? ArrowRight : ArrowDown;
@@ -90,7 +91,7 @@ function Cifra({
           {etiqueta}
           <Flecha size={14} strokeWidth={2} aria-hidden className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </p>
-        <p className={cn("mt-1 font-semibold", principal ? "text-hero" : "text-secundario")}>{valor}</p>
+        <p className={cn("mt-1 font-semibold", principal ? "text-secundario md:text-hero" : "text-tarjeta md:text-secundario")}>{valor}</p>
         <div className={cn("mt-1 text-muted", principal ? "text-chico" : "text-dato")}>{detalle}</div>
       </div>
       {extra && <div className="shrink-0">{extra}</div>}
@@ -164,24 +165,39 @@ function BarraBrief({
   fecha,
   actualizando,
   onActualizar,
+  radar,
+  enlaceRadar,
 }: {
   hora: string;
   fecha: string;
   actualizando: boolean;
   onActualizar: () => void;
+  /** Nombre del radar activo; en admin, enlace a la lista de radares. */
+  radar: string;
+  enlaceRadar?: string;
 }) {
   const separador = "sm:border-l sm:border-border sm:pl-4";
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Boton tamano="sm" onClick={onActualizar} disabled={actualizando} aria-live="polite">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4">
+      <Boton tamano="sm" onClick={onActualizar} disabled={actualizando} aria-live="polite" aria-label={actualizando ? "Actualizando" : "Actualizar"} className="max-sm:min-h-9 max-sm:px-2">
         <RefreshCw size={14} strokeWidth={2} aria-hidden className={cn(actualizando && "motion-safe:animate-spin")} />
-        {actualizando ? "Actualizando…" : "Actualizar"}
+        <span className="hidden sm:inline">{actualizando ? "Actualizando…" : "Actualizar"}</span>
       </Boton>
       <PulsoRadar hora={hora} fecha={fecha} className={separador} />
       <span className={cn("inline-flex items-center gap-1.5 text-chico text-muted", separador)}>
         <Newspaper size={14} strokeWidth={1.75} aria-hidden />
         <span className="font-medium text-text">{brief.edicion}</span>
         <span className="tabular">{brief.horario}</span>
+      </span>
+      <span className={cn("inline-flex items-center gap-1.5 text-chico text-muted", separador)}>
+        <IconoRadar size={14} strokeWidth={1.75} aria-hidden className="text-signal" />
+        {enlaceRadar ? (
+          <Link href={enlaceRadar} className="font-medium text-signal underline-offset-2 hover:underline">
+            {radar}
+          </Link>
+        ) : (
+          <span className="font-medium text-text">{radar}</span>
+        )}
       </span>
     </div>
   );
@@ -190,7 +206,7 @@ function BarraBrief({
 const enlaceSeccion ="inline-flex min-h-11 items-center gap-1 text-chico font-medium text-signal hover:text-signal-hover md:min-h-0";
 
 export function VistaHoy() {
-  const { abrirNoticia, ideas, modo, vistaUsuario, puedeVer } = useApp();
+  const { abrirNoticia, ideas, modo, vistaUsuario, puedeVer, radarActivo } = useApp();
   /* El admin ve todo; el usuario, solo los bloques que el admin dejó encendidos. */
   const ver = (b: BloqueHoy) => modo === "admin" || vistaUsuario.bloquesHoy[b];
   const primera = useEsPrimeraCarga();
@@ -215,6 +231,9 @@ export function VistaHoy() {
      consulta y avisa con honestidad que son datos de ejemplo. */
   const [hora, setHora] = useState(brief.actualizado);
   const [actualizando, setActualizando] = useState(false);
+  /* En celular, Otros hechos y la lista de Fuentes arrancan plegados. */
+  const [verOtros, setVerOtros] = useState(false);
+  const [verFuentes, setVerFuentes] = useState(false);
   function actualizar() {
     if (actualizando) return;
     setActualizando(true);
@@ -236,6 +255,8 @@ export function VistaHoy() {
             fecha={brief.fecha}
             actualizando={actualizando}
             onActualizar={actualizar}
+            radar={radarActivo.nombre}
+            enlaceRadar={modo === "admin" ? "/admin#radares" : undefined}
           />
           <div className="mt-3 flex items-center gap-4 md:gap-6">
             <h1 className="text-hero md:text-portada">{fecha.charAt(0).toUpperCase() + fecha.slice(1)}</h1>
@@ -254,7 +275,7 @@ export function VistaHoy() {
       <motion.div
         variants={pieza}
         /* Si queda un recuadro pequeño solo en su fila, ocupa todo el ancho. */
-        className={cn("mt-6 grid grid-cols-2 gap-3 md:gap-4", ver("hechos") ? "[&>:last-child:nth-child(even)]:col-span-2" : "[&>:last-child:nth-child(odd)]:col-span-2")}
+        className={cn("mt-5 grid grid-cols-2 gap-2 md:gap-3", ver("hechos") ? "[&>:last-child:nth-child(even)]:col-span-2" : "[&>:last-child:nth-child(odd)]:col-span-2")}
       >
         {ver("hechos") && <Cifra
           principal
@@ -339,7 +360,7 @@ export function VistaHoy() {
                   <TarjetaNoticia
                     noticia={n}
                     rango={i + 1}
-                    maxFuentes={3}
+                    compacta
                     onAbrir={abrirNoticia}
                     seleccionada={seleccionada === n.id}
                     className="h-full"
@@ -353,8 +374,17 @@ export function VistaHoy() {
           {/* El resto, en lista compacta */}
           {ver("otros") && (
           <motion.section variants={pieza} aria-labelledby="otros">
-            <EncabezadoSeccion id="otros" titulo="Otros hechos" />
-            <Tarjeta relleno={false}>
+            <EncabezadoSeccion
+              id="otros"
+              titulo="Otros hechos"
+              accion={
+                <button type="button" onClick={() => setVerOtros(!verOtros)} aria-expanded={verOtros} aria-controls="lista-otros" className={cn(enlaceSeccion, "md:hidden")}>
+                  {verOtros ? "Ocultar" : `Ver ${resto.length}`}
+                </button>
+              }
+            />
+            {/* En celular arranca plegado para ahorrar espacio; en escritorio siempre visible. */}
+            <Tarjeta relleno={false} id="lista-otros" className={cn(!verOtros && "max-md:hidden")}>
               <ol>
                 {resto.map((n, i) => {
                   const cubren = new Set(n.articulos.map((a) => a.medioId)).size;
@@ -402,7 +432,14 @@ export function VistaHoy() {
                   </Link>
                 )}
               </div>
-              <ul className="flex flex-wrap gap-1.5 px-4 py-3">
+              <button type="button" onClick={() => setVerFuentes(!verFuentes)} aria-expanded={verFuentes} className="flex w-full items-center justify-between px-4 py-2.5 text-dato text-muted md:hidden">
+                <span>
+                  <span className="font-medium text-text tabular">{responden}</span> de {medios.length} respondieron
+                  {medios.length - responden > 0 && <span className="text-falso"> · {medios.length - responden} sin responder</span>}
+                </span>
+                <span className="font-medium text-signal">{verFuentes ? "Ocultar" : "Ver medios"}</span>
+              </button>
+              <ul className={cn("flex flex-wrap gap-1.5 px-4 py-3", !verFuentes && "max-md:hidden")}>
                 {mediosOrdenados.map((m) => (
                   <li
                     key={m.id}

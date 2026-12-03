@@ -12,7 +12,7 @@ export function PulsoRadar({ hora, fecha, className }: { hora: string; fecha: st
         <span className="animate-pulso absolute inset-0 rounded-punto bg-signal" />
         <span className="relative h-2.5 w-2.5 rounded-punto bg-signal" />
       </span>
-      <span>Actualizado</span>
+      <span className="max-sm:sr-only">Actualizado</span>
       <time className="text-dato tabular text-text" dateTime={`${fecha}T${hora}:00-05:00`}>
         {fechaCorta(fecha)} · {hora}
       </time>
