@@ -3,7 +3,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import * as D from "@radix-ui/react-dialog";
-import { CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Info, Menu, Moon, Search, Sun } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Eye, Info, Menu, Moon, Search, ShieldCheck, Sun } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -80,7 +80,19 @@ function ItemRiel({ href, nombre, Icono, tecla, secundario = false }: { href: st
   );
 }
 
+/** Cambia al modo usuario y lleva a Hoy. */
+function useVerComoUsuario() {
+  const { setModo } = useApp();
+  const router = useRouter();
+  return () => {
+    setModo("usuario");
+    router.push("/hoy");
+  };
+}
+
 function Riel() {
+  const { modo, puedeVer } = useApp();
+  const verComoUsuario = useVerComoUsuario();
   return (
     <nav
       aria-label="Secciones"
@@ -92,15 +104,30 @@ function Riel() {
       </Link>
       <p className="mb-1 hidden px-2.5 text-dato font-medium text-muted lg:block">Radar</p>
       <ul className="flex flex-col gap-0.5">
-        {secciones.map((s) => (
+        {secciones.filter((s) => puedeVer(s.href)).map((s) => (
           <ItemRiel key={s.href} href={s.href} nombre={s.nombre} Icono={s.Icono} tecla={s.tecla} />
         ))}
       </ul>
-      <ul className="mt-auto flex flex-col gap-0.5 border-t border-border pt-3">
-        {secundarias.map((s) => (
-          <ItemRiel key={s.href} href={s.href} nombre={s.nombre} Icono={s.Icono} secundario />
-        ))}
-      </ul>
+      {modo === "admin" && (
+        <ul className="mt-auto flex flex-col gap-0.5 border-t border-border pt-3">
+          <li className="mb-1 hidden px-2.5 text-dato font-medium text-muted lg:block">Administrador</li>
+          {secundarias.map((s) => (
+            <ItemRiel key={s.href} href={s.href} nombre={s.nombre} Icono={s.Icono} secundario />
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={verComoUsuario}
+              title="Ver como usuario"
+              className="flex w-full flex-col items-center gap-1 rounded-control bg-signal-suave px-1 py-2 text-dato font-medium text-signal transition-colors hover:bg-signal hover:text-sobre-senal lg:h-9 lg:flex-row lg:gap-2.5 lg:px-2.5 lg:py-0 lg:text-chico"
+            >
+              <Eye size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />
+              <span className="lg:hidden">Usuario</span>
+              <span className="hidden lg:inline">Ver como usuario</span>
+            </button>
+          </li>
+        </ul>
+      )}
     </nav>
   );
 }
@@ -109,12 +136,14 @@ function Riel() {
 function BarraInferior() {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
+  const { modo, puedeVer } = useApp();
+  const verComoUsuario = useVerComoUsuario();
   return (
     <>
       <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-6">
           {secciones
-            .filter((s) => s.movil)
+            .filter((s) => s.movil && puedeVer(s.href))
             .map((s) => {
               const on = activa(pathname, s.href);
               return (
@@ -152,7 +181,7 @@ function BarraInferior() {
       </nav>
       <Dialogo abierto={menu} onCambio={setMenu} titulo="Menú">
         <ul className="flex flex-col">
-          {[secciones[5], ...secundarias].map((s) => (
+          {[secciones[5], ...(modo === "admin" ? secundarias : [])].filter((s) => puedeVer(s.href) || modo === "admin").map((s) => (
             <li key={s.href}>
               <Link href={s.href} onClick={() => setMenu(false)} className="flex min-h-12 items-center gap-3 border-b border-border text-cuerpo last:border-b-0">
                 <s.Icono size={18} strokeWidth={1.75} aria-hidden className="text-muted" />
@@ -160,6 +189,14 @@ function BarraInferior() {
               </Link>
             </li>
           ))}
+          {modo === "admin" && (
+            <li>
+              <button type="button" onClick={() => (setMenu(false), verComoUsuario())} className="flex min-h-12 w-full items-center gap-3 text-cuerpo font-medium text-signal">
+                <Eye size={18} strokeWidth={1.75} aria-hidden />
+                Ver como usuario
+              </button>
+            </li>
+          )}
         </ul>
       </Dialogo>
     </>
@@ -446,11 +483,38 @@ function DrawerGlobal() {
   );
 }
 
+/** Franja fija en modo usuario: deja claro qué se ve y cómo volver. */
+function FranjaUsuario() {
+  const { modo, setModo, vistaUsuario } = useApp();
+  const router = useRouter();
+  if (modo !== "usuario") return null;
+  return (
+    <div className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-text px-4 py-2 text-chico text-bg">
+      <Eye size={14} strokeWidth={2} aria-hidden />
+      <span>
+        Vista de usuario: así lo ve <span className="font-semibold">{vistaUsuario.cliente}</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          setModo("admin");
+          router.push("/admin");
+        }}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-pildora border border-bg/30 px-3 font-medium hover:bg-bg/10"
+      >
+        <ShieldCheck size={14} strokeWidth={2} aria-hidden />
+        Volver a administrador
+      </button>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="relative z-10 flex min-h-dvh">
       <Riel />
       <div className="min-w-0 flex-1">
+        <FranjaUsuario />
         <BarraSuperior />
         <main id="contenido" className="mx-auto max-w-contenido px-4 pb-28 pt-6 md:px-8 md:pb-16 md:pt-8">
           {children}

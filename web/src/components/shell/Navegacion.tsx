@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, LayoutGrid, Lightbulb, Rss, Settings, TrendingUp } from "lucide-react";
+import { BookOpen, LayoutGrid, Lightbulb, Rss, Settings, SlidersHorizontal, TrendingUp } from "lucide-react";
 import { IconoBalanza, IconoLupa, IconoRadar } from "../firma/Iconos";
 
 export const secciones = [
@@ -12,8 +12,10 @@ export const secciones = [
   { href: "/fuentes", nombre: "Fuentes", tecla: "F", Icono: Rss, movil: false },
 ] as const;
 
+/** Solo en modo administrador. */
 export const secundarias = [
-  { href: "/onboarding", nombre: "Configurar campaña", Icono: Settings },
+  { href: "/admin", nombre: "Configurar vista", Icono: SlidersHorizontal },
+  { href: "/onboarding", nombre: "Configurar campaña / radar", Icono: Settings },
   { href: "/guia", nombre: "Guía de marca", Icono: BookOpen },
   { href: "/showcase", nombre: "Showcase", Icono: LayoutGrid },
 ] as const;
