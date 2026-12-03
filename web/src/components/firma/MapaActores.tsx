@@ -19,18 +19,43 @@ import type { Noticia } from "@/mocks/tipos";
  * con su rama punteada, unida al núcleo: ningún nodo queda suelto.
  *
  * El mapa va limpio (sin rótulos); la ficha, la convención de colores y los
- * hechos van en el panel de la derecha. Panel del mapa siempre oscuro para que
- * el neón no se pierda en modo claro. Liviano: filamentos en UN path por color.
+ * hechos van en el panel de la derecha. Paleta retrofuturista (naranja, rojo
+ * naranja, petróleo, mostaza) sobre azul marino en modo oscuro y sobre crema en
+ * modo claro. Liviano: filamentos en UN path por color.
  * RECOMENDACIÓN: con datos reales, debe salir de la base común del radar general.
  */
 
-/* Paleta de referencia (modo oscuro), validada sobre #07090D con scripts/validate_palette.js. */
-const NEON = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
-const GRIS = "#7b8794";
-/** Ecosistema: actores de las noticias que no son actores clave (gris azulado, sobrio). */
-const ECO = "#7f93a8";
-const FONDO = "#07090D";
-const MAX_RAMAS = NEON.length;
+/* Paletas retrofuturistas, validadas con validate_palette.js (CVD, contraste,
+   luminosidad): la oscura sobre #0b1e2e y la clara sobre #efebe1.
+   eco = ecosistema (actores de las noticias que no son actores clave), sobrio. */
+type Paleta = { serie: string[]; gris: string; eco: string; fondo: string; halo: string; tinta: string; brillo: boolean; globo: string; globoTexto: string; globoSub: string };
+const PALETAS: Record<"light" | "dark", Paleta> = {
+  dark: {
+    serie: ["#dd7700", "#2f8fb8", "#e8461c", "#1fa89a", "#c28c0a", "#c86a8f"],
+    gris: "#7d8794",
+    eco: "#8a9bab",
+    fondo: "#0b1e2e",
+    halo: "#16324a",
+    tinta: "#efebe1",
+    brillo: true,
+    globo: "#0b1e2ef2",
+    globoTexto: "#efebe1",
+    globoSub: "#a9b8c4",
+  },
+  light: {
+    serie: ["#c96a00", "#1a63a3", "#c8350f", "#008872", "#9a7400", "#a0436a"],
+    gris: "#857f73",
+    eco: "#6d7c89",
+    fondo: "#efebe1",
+    halo: "#f8f5ee",
+    tinta: "#0b1e2e",
+    brillo: false,
+    globo: "#0b1e2ef2",
+    globoTexto: "#efebe1",
+    globoSub: "#a9b8c4",
+  },
+};
+const MAX_RAMAS = 6;
 const MAX_ARCOS = 9;
 
 type Hoja = { id: string; tipo: "hecho" | "coactor"; nombre: string; noticias: string[] };
@@ -46,7 +71,7 @@ const coincide = (a: string, n: string) => {
 const NOTICIA = new Map(noticias.map((n) => [n.id, n]));
 
 /** Ramas del radar y arcos entre ramas. */
-function construir(actores: string[]) {
+function construir(actores: string[], p: Paleta) {
   const ramas: Rama[] = [];
   const visibles = actores.slice(0, actores.length > MAX_RAMAS ? MAX_RAMAS - 1 : MAX_RAMAS);
   visibles.forEach((nombre, i) => {
@@ -68,11 +93,11 @@ function construir(actores: string[]) {
       };
     });
     const medios = new Set(suyas.flatMap((x) => x.articulos.map((a) => a.medioId)));
-    ramas.push({ id: `r${i}`, nombre, color: NEON[i], temas, noticias: suyas.map((x) => x.id), medios });
+    ramas.push({ id: `r${i}`, nombre, color: p.serie[i], temas, noticias: suyas.map((x) => x.id), medios });
   });
   if (actores.length > MAX_RAMAS) {
     const resto = actores.slice(MAX_RAMAS - 1);
-    ramas.push({ id: "otros", nombre: `Otros actores clave (${resto.length})`, color: GRIS, temas: [], noticias: [], medios: new Set(), otros: resto });
+    ramas.push({ id: "otros", nombre: `Otros actores clave (${resto.length})`, color: p.gris, temas: [], noticias: [], medios: new Set(), otros: resto });
   }
   /*
    * Mapa base del radar: todos los actores de las noticias que NO son actores
@@ -101,7 +126,7 @@ function construir(actores: string[]) {
     ramas.push({
       id: "eco",
       nombre: `Ecosistema del radar (${nActores} actores)`,
-      color: ECO,
+      color: p.eco,
       temas,
       noticias: [...ids],
       medios: new Set(noticias.filter((x) => ids.has(x.id)).flatMap((x) => x.articulos.map((a) => a.medioId))),
@@ -213,7 +238,8 @@ function geometria(ramas: Rama[], ancho: number, alto: number) {
 }
 
 export function MapaActores({ alto = 380, titulo = "Mapa de actores", className }: { alto?: number; titulo?: string; className?: string }) {
-  const { abrirNoticia, radarActivo, vistaUsuario } = useApp();
+  const { abrirNoticia, radarActivo, vistaUsuario, tema } = useApp();
+  const p = PALETAS[tema];
   const ref = useRef<HTMLDivElement>(null);
   const uid = useId().replace(/:/g, "");
   const [ancho, setAncho] = useState(0);
@@ -230,7 +256,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
   }, []);
 
   const protagonista = radarActivo.protagonista?.trim() || vistaUsuario.cliente;
-  const { ramas, arcos } = useMemo(() => construir(radarActivo.actores), [radarActivo.actores]);
+  const { ramas, arcos } = useMemo(() => construir(radarActivo.actores, p), [radarActivo.actores, p]);
   const geo = useMemo(() => (ancho ? geometria(ramas, ancho, alto) : null), [ramas, ancho, alto]);
   /* Solo actores clave (sin el ecosistema ni el grupo «otros»). */
   const conMenciones = ramas.filter((r) => !r.ecosistema && !r.otros && r.temas.length).length;
@@ -279,7 +305,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
         <div
           ref={ref}
           className="relative overflow-hidden rounded-control"
-          style={{ height: alto, background: `radial-gradient(circle at 50% 50%, #121a26 0%, ${FONDO} 65%)` }}
+          style={{ height: alto, background: `radial-gradient(circle at 50% 50%, ${p.halo} 0%, ${p.fondo} 70%)` }}
           onPointerLeave={() => setFoco(null)}
           onKeyDown={(e) => e.key === "Escape" && setSel(null)}
         >
@@ -317,7 +343,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
                 return <path key={`d-${c}`} d={d} stroke={c} strokeWidth={2.4} strokeLinecap="round" opacity={resalta ? (on ? 0.75 : 0.06) : 0.42} className="transition-opacity duration-200" />;
               })}
 
-              <g filter={`url(#${uid})`}>
+              <g filter={p.brillo ? `url(#${uid})` : undefined}>
                 {/* Arcos entre ramas: color degradado de una a otra, curvados por fuera */}
                 {arcos.map((x) => {
                   const A = geo.nodos.find((n) => n.id === x.a)!;
@@ -361,8 +387,8 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
                     cx={n.x}
                     cy={n.y}
                     r={n.r + (sel === n.id || foco === n.id ? 2 : 0)}
-                    fill={n.tenue ? FONDO : n.color}
-                    stroke={sel === n.id ? "#ffffff" : n.color}
+                    fill={n.tenue ? p.fondo : n.color}
+                    stroke={sel === n.id ? p.tinta : n.color}
                     strokeWidth={n.tenue || sel === n.id ? 1.5 : 0}
                     opacity={resalta ? (n.rama === resalta ? 1 : vecinas.has(n.rama) ? 0.45 : 0.12) : 0.88}
                     className="cursor-pointer transition-opacity duration-150"
@@ -373,9 +399,9 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
               </g>
 
               {/* Núcleo: punto fijo del protagonista */}
-              <circle cx={geo.centro.x} cy={geo.centro.y} r={7} fill="#ffffff" />
-              <circle cx={geo.centro.x} cy={geo.centro.y} r={11} fill="none" stroke="#ffffff" strokeOpacity={0.35} />
-              <text x={geo.centro.x} y={geo.centro.y + 27} textAnchor="middle" fill="#ffffff" style={{ fontSize: 13, fontWeight: 600, paintOrder: "stroke", stroke: FONDO, strokeWidth: 4 }}>
+              <circle cx={geo.centro.x} cy={geo.centro.y} r={7} fill={p.tinta} />
+              <circle cx={geo.centro.x} cy={geo.centro.y} r={11} fill="none" stroke={p.tinta} strokeOpacity={0.35} />
+              <text x={geo.centro.x} y={geo.centro.y + 27} textAnchor="middle" fill={p.tinta} style={{ fontSize: 13, fontWeight: 600, paintOrder: "stroke", stroke: p.fondo, strokeWidth: 4 }}>
                 {protagonista}
               </text>
             </svg>
@@ -384,11 +410,11 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
           {/* Nombre flotante solo al pasar el cursor */}
           {nodoFoco && (
             <div
-              className="pointer-events-none absolute z-10 max-w-56 rounded-control border border-white/15 bg-[#0b111a]/95 px-2.5 py-1.5 text-dato text-[#e8edf2] shadow-e3"
-              style={{ left: Math.min(Math.max(nodoFoco.x + 12, 4), ancho - 228), top: Math.min(Math.max(nodoFoco.y - 14, 4), alto - 54) }}
+              className="pointer-events-none absolute z-10 max-w-56 rounded-control border border-white/15 px-2.5 py-1.5 text-dato shadow-e3"
+              style={{ background: p.globo, color: p.globoTexto, left: Math.min(Math.max(nodoFoco.x + 12, 4), ancho - 228), top: Math.min(Math.max(nodoFoco.y - 14, 4), alto - 54) }}
             >
               <p className="line-clamp-2 font-semibold">{nodoFoco.nombre}</p>
-              <p className="text-[#9fb3c8]">
+              <p style={{ color: p.globoSub }}>
                 {nodoFoco.tipo === "rama" ? (nodoFoco.tenue ? "Actor clave · sin menciones hoy" : "Actor clave") : nodoFoco.tipo === "tema" ? "Tema" : nodoFoco.tipo === "hecho" ? "Hecho · clic para abrir" : "Aparece con este actor"}
               </p>
             </div>
