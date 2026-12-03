@@ -16,7 +16,7 @@ const bloques: { id: BloqueHoy; nombre: string; ayuda: string }[] = [
   { id: "resumen", nombre: "Resumen ejecutivo", ayuda: "Los 3 puntos generados por IA" },
   { id: "hechos", nombre: "Hechos clave", ayuda: "6 noticias, 2 por tema" },
   { id: "otros", nombre: "Otros hechos", ayuda: "Lista compacta del resto" },
-  { id: "fuentes", nombre: "Fuentes", ayuda: "Estado de cada medio" },
+  { id: "fuentes", nombre: "Medios", ayuda: "Estado de cada medio" },
 ];
 
 /** Interruptor accesible (role=switch). */

@@ -37,7 +37,7 @@ export function VistaFuentes() {
   const agregar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const nombre = String(f.get("nombre") || "Nueva fuente");
+    const nombre = String(f.get("nombre") || "Nuevo medio");
     setLista((l) => [
       ...l,
       {
@@ -56,7 +56,7 @@ export function VistaFuentes() {
       },
     ]);
     setDialogo(false);
-    toast.success("Fuente agregada", { description: `${nombre} se leerá en la próxima corrida. Línea: a validar.` });
+    toast.success("Medio agregado", { description: `${nombre} se leerá en la próxima corrida. Línea: a validar.` });
   };
 
   const sanas = lista.filter((m) => m.salud === "ok").length;
@@ -67,7 +67,7 @@ export function VistaFuentes() {
     <div>
       <header className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <div>
-          <h1 className="text-hero">Fuentes</h1>
+          <h1 className="text-hero">Medios</h1>
           <p className="mt-2 max-w-lectura text-cuerpo text-muted">
             Medios que lee el radar cada madrugada. La línea editorial la defines tú: mientras no la valides, queda como «a validar».
           </p>
@@ -76,7 +76,7 @@ export function VistaFuentes() {
           <DatosEjemplo className="lg:hidden" />
           <Boton variante="primario" onClick={() => setDialogo(true)}>
             <Plus size={16} strokeWidth={2} aria-hidden />
-            Agregar fuente
+            Agregar medio
           </Boton>
         </div>
       </header>
@@ -95,7 +95,7 @@ export function VistaFuentes() {
       </div>
 
       <Tabla>
-        <caption className="sr-only">Fuentes del radar con su tipo, región, línea editorial y estado</caption>
+        <caption className="sr-only">Medios del radar con su tipo, región, línea editorial y estado</caption>
         <thead>
           <tr>
             <Th>Medio</Th>
@@ -162,7 +162,7 @@ export function VistaFuentes() {
         </tbody>
       </Tabla>
 
-      <Dialogo abierto={dialogo} onCambio={setDialogo} titulo="Agregar fuente" descripcion="Se guarda solo en esta sesión. La línea editorial queda «a validar».">
+      <Dialogo abierto={dialogo} onCambio={setDialogo} titulo="Agregar medio" descripcion="Se guarda solo en esta sesión. La línea editorial queda «a validar».">
         <form onSubmit={agregar} className="flex flex-col gap-4">
           <Campo etiqueta="Nombre del medio">{(a) => <Entrada name="nombre" required placeholder="Ej. Vanguardia" {...a} />}</Campo>
           <Campo etiqueta="Tipo">
@@ -183,7 +183,7 @@ export function VistaFuentes() {
               Cancelar
             </Boton>
             <Boton variante="primario" type="submit">
-              Agregar fuente
+              Agregar medio
             </Boton>
           </div>
         </form>

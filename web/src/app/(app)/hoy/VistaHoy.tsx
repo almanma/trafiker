@@ -302,7 +302,7 @@ export function VistaHoy() {
           extra={<Sparkline datos={mayorAlza.d7} ancho={72} alto={32} acento etiqueta={`${mayorAlza.tema}, últimos 7 días`} className="hidden sm:block" />}
         />}
         {puedeVer("/ideas") && <Cifra etiqueta="Ideas de contenido" valor={<Contador valor={sugeridas.length} />} detalle="Listas para revisar" href="/ideas" />}
-        {ver("fuentes") && <Cifra etiqueta="Fuentes" valor={<><Contador valor={responden} /><span className="text-lectura font-medium text-muted"> de {medios.length}</span></>} detalle={`${medios.length - responden} sin responder`} destino="seccion-medios" />}
+        {ver("fuentes") && <Cifra etiqueta="Medios" valor={<><Contador valor={responden} /><span className="text-lectura font-medium text-muted"> de {medios.length}</span></>} detalle={`${medios.length - responden} sin responder`} destino="seccion-medios" />}
         {puedeVer("/verificacion") && <Cifra etiqueta="Por verificar" valor={<Contador valor={porVerificar.length} />} detalle={`${falsos} marcados como falsos`} href="/verificacion" />}
       </motion.div>
       )}
@@ -419,12 +419,12 @@ export function VistaHoy() {
 
         {/* Columna derecha: fuentes del día. Verificar e ideas viven en sus pestañas. */}
         {ver("fuentes") && (
-        <aside className="flex flex-col gap-6 lg:self-start" aria-label="Fuentes del día">
+        <aside className="flex flex-col gap-6 lg:self-start" aria-label="Medios del día">
           <motion.section variants={pieza} id="seccion-medios" tabIndex={-1} className={destinoSeccion} aria-labelledby="medios-hoy">
             <Tarjeta relleno={false}>
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
                 <h2 id="medios-hoy" className="text-chico font-semibold">
-                  Fuentes
+                  Medios
                 </h2>
                 {puedeVer("/fuentes") && (
                   <Link href="/fuentes" className={enlaceSeccion}>

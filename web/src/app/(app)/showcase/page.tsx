@@ -14,7 +14,7 @@ const pantallas = [
   { ruta: "/tendencias", nombre: "Tendencias", archivo: "tendencias", que: "Líneas, cruz de lectura y ranking" },
   { ruta: "/verificacion", nombre: "Verificación", archivo: "verificacion", que: "Veredicto, evidencia y fuentes" },
   { ruta: "/ideas", nombre: "Ideas", archivo: "ideas", que: "Tarjetas con copiar y guion" },
-  { ruta: "/fuentes", nombre: "Fuentes", archivo: "fuentes", que: "Salud de los feeds" },
+  { ruta: "/fuentes", nombre: "Medios", archivo: "fuentes", que: "Salud de los feeds" },
   { ruta: "/onboarding", nombre: "Configurar campaña / radar", archivo: "onboarding", que: "Cinco pasos y dos subpasos" },
   { ruta: "/login", nombre: "Acceso", archivo: "login", que: "Login" },
   { ruta: "/login/2fa", nombre: "Segundo factor", archivo: "login-2fa", que: "Código de seis dígitos" },

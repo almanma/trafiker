@@ -9,7 +9,7 @@ export const secciones = [
   { href: "/tendencias", nombre: "Tendencias", tecla: "T", Icono: TrendingUp, movil: true },
   { href: "/verificacion", nombre: "Verificación", tecla: "V", Icono: IconoLupa, movil: true },
   { href: "/ideas", nombre: "Ideas", tecla: "I", Icono: Lightbulb, movil: true },
-  { href: "/fuentes", nombre: "Fuentes", tecla: "F", Icono: Rss, movil: false },
+  { href: "/fuentes", nombre: "Medios", tecla: "F", Icono: Rss, movil: false },
 ] as const;
 
 /** Solo en modo administrador: arriba del menú, Configurar radar primero. */
@@ -37,6 +37,6 @@ export const atajos: { teclas: string[]; que: string }[] = [
   { teclas: ["G", "T"], que: "Ir a Tendencias" },
   { teclas: ["G", "V"], que: "Ir a Verificación" },
   { teclas: ["G", "I"], que: "Ir a Ideas" },
-  { teclas: ["G", "F"], que: "Ir a Fuentes" },
+  { teclas: ["G", "F"], que: "Ir a Medios" },
   { teclas: ["?"], que: "Ver esta ayuda" },
 ];
