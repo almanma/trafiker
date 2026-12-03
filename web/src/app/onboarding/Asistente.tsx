@@ -16,13 +16,24 @@ import { cn } from "@/lib/cn";
 import { transPanel } from "@/lib/movimiento";
 import { departamentos, temasSensibles } from "@/mocks/campanas";
 import { medios } from "@/mocks/medios";
+import { PasoAlcance, alcanceInicial, resumenAlcance, type Alcance } from "./PasoAlcance";
 
-const pasos = ["Territorio", "Medios locales", "Temas sensibles", "Discurso"];
+/** El 1.1 se afina según el territorio: localidades de una gran ciudad o municipios. */
+const pasos = [
+  { num: "1", nombre: "Territorio" },
+  { num: "1.1", nombre: "Alcance" },
+  { num: "2", nombre: "Medios locales" },
+  { num: "3", nombre: "Temas sensibles" },
+  { num: "4", nombre: "Discurso" },
+];
+const TOTAL = 4; // pasos principales; el 1.1 es un subpaso
 
 export function Asistente() {
   const router = useRouter();
   const [paso, setPaso] = useState(0);
   const [territorio, setTerritorio] = useState<string[]>(["bogota"]);
+  const [alcance, setAlcance] = useState<Alcance>(() => alcanceInicial(["bogota"]));
+  const [territorioDelAlcance, setTerritorioDelAlcance] = useState("bogota");
   const [mediosSel, setMediosSel] = useState<string[]>(medios.filter((m) => m.alcance === "regional").map((m) => m.id).concat("el-tiempo"));
   const [temas, setTemas] = useState<string[]>(["Movilidad", "Seguridad"]);
   const [claves, setClaves] = useState<string[]>(["metro", "seguridad en barrios"]);
@@ -37,6 +48,15 @@ export function Asistente() {
     const c = nuevaClave.trim();
     if (c && !claves.includes(c)) setClaves([...claves, c]);
     setNuevaClave("");
+  };
+
+  /* Al pasar del 1 al 1.1, si cambió el territorio, se recalcula el alcance sugerido. */
+  const siguiente = () => {
+    if (paso === 0 && territorio.join() !== territorioDelAlcance) {
+      setAlcance(alcanceInicial(territorio));
+      setTerritorioDelAlcance(territorio.join());
+    }
+    setPaso((p) => p + 1);
   };
 
   const progreso = (Math.min(paso, pasos.length) + 1) / (pasos.length + 1);
@@ -66,12 +86,12 @@ export function Asistente() {
       <div className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-8">
         {/* Pasos: número (o check), nombre y estado */}
         <nav aria-label="Pasos">
-          <ol className="grid grid-cols-4 gap-2">
+          <ol className="grid grid-cols-5 gap-2">
             {pasos.map((p, i) => {
               const hecho = i < paso;
               const actual = i === paso;
               return (
-                <li key={p} aria-current={actual ? "step" : undefined} className="flex min-w-0 items-center gap-2">
+                <li key={p.num} aria-current={actual ? "step" : undefined} className="flex min-w-0 items-center gap-2">
                   <span
                     className={cn(
                       "grid h-7 w-7 shrink-0 place-items-center rounded-pildora border text-dato font-semibold tabular transition-colors duration-200",
@@ -80,10 +100,10 @@ export function Asistente() {
                       !hecho && !actual && "border-border-strong bg-surface text-muted",
                     )}
                   >
-                    {hecho ? <Check size={14} strokeWidth={2.5} aria-hidden /> : i + 1}
+                    {hecho ? <Check size={14} strokeWidth={2.5} aria-hidden /> : p.num}
                     <span className="sr-only">{hecho ? " (hecho)" : actual ? " (actual)" : ""}</span>
                   </span>
-                  <span className={cn("hidden truncate text-chico font-medium sm:block", actual || hecho ? "text-text" : "text-muted")}>{p}</span>
+                  <span className={cn("hidden truncate text-chico font-medium sm:block", actual || hecho ? "text-text" : "text-muted")}>{p.nombre}</span>
                 </li>
               );
             })}
@@ -101,7 +121,7 @@ export function Asistente() {
               aria-live="polite"
               className="rounded-panel border border-border bg-surface p-5 shadow-e1 md:p-8"
             >
-              <p className="text-dato font-medium text-signal">{fin ? "Último paso" : `Paso ${paso + 1} de ${pasos.length}`}</p>
+              <p className="text-dato font-medium text-signal">{fin ? "Último paso" : `Paso ${pasos[paso].num} de ${TOTAL}`}</p>
               {paso === 0 && (
                 <div className="mt-1 grid gap-8 md:grid-cols-2 md:items-center">
                   <div>
@@ -131,7 +151,9 @@ export function Asistente() {
                 </div>
               )}
 
-              {paso === 1 && (
+              {paso === 1 && <PasoAlcance territorio={territorio} alcance={alcance} onCambio={setAlcance} />}
+
+              {paso === 2 && (
                 <div className="mt-1">
                   <h1 className="text-hero">¿Qué medios lees?</h1>
                   <p className="mt-2 max-w-lectura text-cuerpo text-muted">Marca los que importan en tu territorio. La línea editorial queda «a validar» hasta que la confirmes en Fuentes.</p>
@@ -156,7 +178,7 @@ export function Asistente() {
                 </div>
               )}
 
-              {paso === 2 && (
+              {paso === 3 && (
                 <div className="mt-1">
                   <h1 className="text-hero">¿Qué temas te pueden doler?</h1>
                   <p className="mt-2 max-w-lectura text-cuerpo text-muted">Te avisaremos primero cuando uno de estos temas suba.</p>
@@ -171,7 +193,7 @@ export function Asistente() {
                 </div>
               )}
 
-              {paso === 3 && (
+              {paso === 4 && (
                 <div className="mt-1">
                   <h1 className="text-hero">¿Cómo habla tu candidato?</h1>
                   <p className="mt-2 max-w-lectura text-cuerpo text-muted">Las ideas de contenido se ajustarán a estas palabras y a esta postura.</p>
@@ -221,6 +243,10 @@ export function Asistente() {
                       <dd className="font-medium">{territorio.map((t) => departamentos.find((d) => d.id === t)?.nombre).join(", ") || "Sin elegir"}</dd>
                     </div>
                     <div>
+                      <dt className="text-dato text-muted">Alcance</dt>
+                      <dd className="font-medium">{resumenAlcance(alcance, territorio)}</dd>
+                    </div>
+                    <div>
                       <dt className="text-dato text-muted">Medios</dt>
                       <dd className="font-medium tabular">{mediosSel.length} seleccionados</dd>
                     </div>
@@ -268,7 +294,7 @@ export function Asistente() {
             Atrás
           </Boton>
           <span className="text-dato text-muted tabular">
-            {fin ? "Revisión final" : `Paso ${paso + 1} de ${pasos.length}`}
+            {fin ? "Revisión final" : `Paso ${pasos[paso].num} de ${TOTAL}`}
           </span>
           {fin ? (
             <Boton
@@ -281,7 +307,7 @@ export function Asistente() {
               Ir al brief
             </Boton>
           ) : (
-            <Boton variante="primario" onClick={() => setPaso((p) => p + 1)}>
+            <Boton variante="primario" onClick={siguiente}>
               {paso === pasos.length - 1 ? "Terminar" : "Siguiente"}
             </Boton>
           )}
