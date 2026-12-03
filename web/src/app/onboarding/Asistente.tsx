@@ -12,30 +12,54 @@ import { Wordmark } from "@/components/firma/Wordmark";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Entrada, claseCampo } from "@/components/ui/Campo";
 import { Insignia } from "@/components/ui/Insignia";
+import { useApp } from "@/components/shell/Estado";
 import { cn } from "@/lib/cn";
 import { transPanel } from "@/lib/movimiento";
 import { departamentos } from "@/mocks/campanas";
 import { PasoAlcance, alcanceInicial, resumenAlcance, todosLosDepartamentos, type Alcance } from "./PasoAlcance";
+import { MIN_ACTORES, PasoActores, nombreActor, type ActorPropio } from "./PasoActores";
 import { PasoBrief, entregaLista, type Entrega } from "./PasoBrief";
 import { PasoMedios, nombreLectura, type MedioPropio } from "./PasoMedios";
-import { actividades, briefs, gruposTemas, MIN_TEMAS, objetivos, profesiones, tonos } from "./opciones";
+import { actividades, briefs, gruposTemas, MAX_POSTURA, MIN_TEMAS, objetivos, profesiones, tonos } from "./opciones";
 
-/** 1.1 y 1.2 son subpasos del 1; el usuario ve «Paso X de 5». */
+/** 1.1, 1.2 y 2.1 son subpasos; el usuario ve «Paso X de 5». */
 const pasos = [
   { num: "1", nombre: "Territorio" },
   { num: "1.1", nombre: "Tamaño" },
   { num: "1.2", nombre: "Rol" },
   { num: "2", nombre: "Medios" },
+  { num: "2.1", nombre: "Actores" },
   { num: "3", nombre: "Temas" },
   { num: "4", nombre: "Discurso" },
-  { num: "5", nombre: "Brief" },
+  { num: "5", nombre: "Recepción" },
 ];
 const TOTAL = 5;
 const ULTIMO = pasos.length - 1;
 
-type Rol = { tipo: "natural" | "juridica"; valor: string; otro: string };
+/** 1.2 admite varias profesiones o actividades a la vez. */
+type Rol = { tipo: "natural" | "juridica"; valores: string[]; otro: string };
 
 const alternar = (lista: string[], v: string) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
+
+/** Grupo de chips de elección múltiple, con «Otro» que abre un campo de texto. */
+function ElegirVarios({ opciones, valores, otro, onValores, onOtro, etiqueta }: { opciones: string[]; valores: string[]; otro: string; onValores: (v: string[]) => void; onOtro: (v: string) => void; etiqueta: string }) {
+  return (
+    <>
+      <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label={etiqueta}>
+        {[...opciones, "Otro"].map((o) => {
+          const on = valores.includes(o);
+          return (
+            <Chip key={o} activo={on} onClick={() => onValores(alternar(valores, o))}>
+              {on && <Check size={14} strokeWidth={2} aria-hidden />}
+              {o}
+            </Chip>
+          );
+        })}
+      </div>
+      {valores.includes("Otro") && <Entrada value={otro} onChange={(e) => onOtro(e.target.value)} placeholder="Escríbelo" aria-label={`${etiqueta}: otro`} className="mt-2 max-w-sm" />}
+    </>
+  );
+}
 
 /** Grupo de chips de una sola elección, con «Otro» que abre un campo de texto. */
 function ElegirUno({ opciones, valor, otro, onValor, onOtro, etiqueta }: { opciones: string[]; valor: string; otro: string; onValor: (v: string) => void; onOtro: (v: string) => void; etiqueta: string }) {
@@ -54,10 +78,18 @@ function ElegirUno({ opciones, valor, otro, onValor, onOtro, etiqueta }: { opcio
   );
 }
 
-export function Asistente() {
+/**
+ * Asistente para configurar campaña o radar. Con `incrustado` se muestra dentro
+ * de la vista de administrador (con su menú); sin él, como pantalla completa.
+ */
+export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   const router = useRouter();
+  const Principal = incrustado ? "div" : "main";
+  const { guardarRadar } = useApp();
   const [paso, setPaso] = useState(0);
   // 1
+  const [nombreRadar, setNombreRadar] = useState("");
+  const [protagonista, setProtagonista] = useState("");
   const [territorio, setTerritorio] = useState<string[]>(["bogota"]);
   const [objetivo, setObjetivo] = useState("Campaña electoral");
   const [objetivoOtro, setObjetivoOtro] = useState("");
@@ -65,10 +97,13 @@ export function Asistente() {
   const [alcance, setAlcance] = useState<Alcance>(() => alcanceInicial(["bogota"]));
   const [territorioDelAlcance, setTerritorioDelAlcance] = useState("bogota");
   // 1.2
-  const [rol, setRol] = useState<Rol>({ tipo: "natural", valor: "", otro: "" });
+  const [rol, setRol] = useState<Rol>({ tipo: "natural", valores: [], otro: "" });
   // 2
-  const [lecturas, setLecturas] = useState<string[]>(["el-tiempo:escrito", "la-silla-vacia:escrito", "noticias-uno:television"]);
+  const [lecturas, setLecturas] = useState<string[]>(["el-tiempo:prensa", "la-silla-vacia:prensa", "noticias-uno:youtube"]);
   const [propios, setPropios] = useState<MedioPropio[]>([]);
+  // 2.1
+  const [actores, setActores] = useState<string[]>([]);
+  const [actoresPropios, setActoresPropios] = useState<ActorPropio[]>([]);
   // 3
   const [temas, setTemas] = useState<string[]>(["Seguridad", "Movilidad", "Salud"]);
   // 4
@@ -81,7 +116,9 @@ export function Asistente() {
 
   const nacional = territorio.length === departamentos.length;
   const nombreDep = (id: string) => departamentos.find((d) => d.id === id)?.nombre ?? id;
-  const valorRol = rol.valor === "Otro" ? rol.otro.trim() : rol.valor;
+  /* Lista final de roles: «Otro» se reemplaza por lo que se escribió. */
+  const roles = rol.valores.map((v) => (v === "Otro" ? rol.otro.trim() : v)).filter(Boolean);
+  const valorRol = roles.join(", ");
   const valorObjetivo = objetivo === "Otro" ? objetivoOtro.trim() : objetivo;
 
   const agregarClave = () => {
@@ -92,11 +129,13 @@ export function Asistente() {
 
   /* Qué falta para seguir en cada paso (vacío = se puede seguir). */
   const falta: Record<number, string> = {
-    0: !territorio.length ? "Elige al menos un territorio." : !valorObjetivo ? "Elige el objetivo del radar." : "",
-    2: !valorRol ? "Elige tu rol o actividad." : "",
+    0: !nombreRadar.trim() ? "Ponle nombre al radar." : !protagonista.trim() ? "Escribe quién es el protagonista del radar." : !territorio.length ? "Elige al menos un territorio." : !valorObjetivo ? "Elige el objetivo del radar." : "",
+    2: !roles.length ? "Elige al menos un rol o actividad." : rol.valores.includes("Otro") && !rol.otro.trim() ? "Escribe cuál es el otro rol." : "",
     3: !lecturas.length && !propios.length ? "Elige al menos un medio." : "",
-    4: temas.length < MIN_TEMAS ? `Elige al menos ${MIN_TEMAS} temas (llevas ${temas.length}).` : "",
-    6: !entregaLista(entrega) ? "Elige un brief y completa los datos del canal." : "",
+    4: actores.length + actoresPropios.length < MIN_ACTORES ? `Ingresa al menos ${MIN_ACTORES} actores (llevas ${actores.length + actoresPropios.length}).` : "",
+    5: temas.length < MIN_TEMAS ? `Elige al menos ${MIN_TEMAS} temas (llevas ${temas.length}).` : "",
+    6: postura.length > MAX_POSTURA ? `La postura pasa de ${MAX_POSTURA} caracteres.` : "",
+    7: !entregaLista(entrega) ? "Elige un brief y completa los datos del canal." : "",
   };
   const bloqueo = falta[paso] ?? "";
 
@@ -108,8 +147,24 @@ export function Asistente() {
       setTerritorioDelAlcance(territorio.join());
     }
     if (paso === ULTIMO) {
-      toast.success("Radar configurado", { description: "Guardado solo en esta sesión. Nada se envía." });
-      router.push("/hoy");
+      /* Se guarda como un radar más; queda activo y aparece en el selector de radares.
+         Recomendación: cuando exista el radar general, esta configuración debe
+         guardarse como un FILTRO sobre la base común, no disparar su propia recolección. */
+      guardarRadar({
+        id: `r-${Date.now()}`,
+        nombre: nombreRadar.trim(),
+        protagonista: protagonista.trim(),
+        creado: new Date().toISOString().slice(0, 10),
+        territorio: nacional ? "Todo el territorio nacional" : territorio.map(nombreDep).join(", "),
+        objetivo: valorObjetivo,
+        tamano: resumenAlcance(alcance, territorio),
+        roles: valorRol,
+        temas,
+        actores: [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)],
+        briefs: briefs.filter((b) => entrega.briefs.includes(b.id)).map((b) => b.nombre).join(", "),
+      });
+      toast.success(`Radar «${nombreRadar.trim()}» guardado`, { description: "Queda activo. Guardado solo en este navegador; nada se envía." });
+      router.push(incrustado ? "/admin" : "/hoy");
       return;
     }
     setPaso((p) => p + 1);
@@ -118,20 +173,29 @@ export function Asistente() {
   const progreso = (paso + 1) / pasos.length;
 
   const resumen: { et: string; val: ReactNode }[] = [
+    { et: "Nombre del radar", val: nombreRadar.trim() },
+    { et: "Protagonista", val: protagonista.trim() },
     { et: "Territorio", val: nacional ? "Todo el territorio nacional" : territorio.map(nombreDep).join(", ") },
     { et: "Objetivo", val: valorObjetivo },
     { et: "Tamaño", val: resumenAlcance(alcance, territorio) },
-    { et: rol.tipo === "natural" ? "Profesión" : "Actividad", val: valorRol || "Sin elegir" },
+    { et: rol.tipo === "natural" ? (roles.length > 1 ? "Profesiones" : "Profesión") : roles.length > 1 ? "Actividades" : "Actividad", val: valorRol || "Sin elegir" },
     { et: "Medios", val: [...lecturas.map(nombreLectura), ...propios.map((p) => `${p.nombre} (${p.alcance})`)].join(", ") },
+    { et: "Actores clave", val: [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)].join(", ") },
     { et: "Temas", val: temas.join(", ") },
     { et: "Tono y palabras clave", val: `${tono} · ${claves.join(", ") || "sin palabras clave"}` },
     { et: "Briefs", val: briefs.filter((b) => entrega.briefs.includes(b.id)).map((b) => b.nombre).join(", ") || "Ninguno" },
   ];
 
   return (
-    <div className="relative z-10 flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4">
+    <div className={cn("relative z-10 flex flex-col", !incrustado && "min-h-dvh")}>
+      {incrustado && (
+        <div className="mb-4">
+          <p className="text-dato font-medium text-signal">Administrador</p>
+          <h1 className="mt-1 text-hero">Configurar campaña / radar</h1>
+        </div>
+      )}
+      <header className={cn("z-20 border-b border-border bg-bg/85 backdrop-blur-md", incrustado ? "rounded-t-control" : "sticky top-0")}>
+        <div className={cn("mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4", incrustado && "hidden")}>
           <Link href="/hoy" aria-label="Trafiker, ir a Hoy" className="flex min-h-11 items-center">
             <Wordmark alto={24} />
           </Link>
@@ -150,9 +214,9 @@ export function Asistente() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-8">
+      <div className={cn("mx-auto w-full max-w-4xl flex-1", incrustado ? "pt-5" : "px-4 pb-28 pt-8")}>
         <nav aria-label="Pasos">
-          <ol className="grid grid-cols-7 gap-1.5">
+          <ol className="grid grid-cols-8 gap-1.5">
             {pasos.map((p, i) => {
               const hecho = i < paso;
               const actual = i === paso;
@@ -176,7 +240,8 @@ export function Asistente() {
           </ol>
         </nav>
 
-        <main id="contenido" className="mt-6">
+        {/* Incrustado ya vive dentro del <main> de la app: aquí va un div. */}
+        <Principal {...(incrustado ? {} : { id: "contenido" })} className="mt-6">
           <AnimatePresence mode="wait">
             <motion.section
               key={paso}
@@ -192,7 +257,16 @@ export function Asistente() {
               {paso === 0 && (
                 <div className="mt-1 grid gap-8 md:grid-cols-2 md:items-start">
                   <div>
-                    <h1 className="text-hero">¿Dónde se hará el radar?</h1>
+                    <label htmlFor="nombre-radar" className="text-chico font-medium">
+                      Nombre del radar
+                    </label>
+                    <Entrada id="nombre-radar" value={nombreRadar} onChange={(e) => setNombreRadar(e.target.value)} placeholder="Ej.: Campaña Concejo / marca personal" className="mt-1.5" />
+                    <label htmlFor="protagonista" className="mt-4 block text-chico font-medium">
+                      Protagonista del radar
+                    </label>
+                    <p className="text-dato text-muted">La persona o marca de la que trata. Es el centro del mapa de actores.</p>
+                    <Entrada id="protagonista" value={protagonista} onChange={(e) => setProtagonista(e.target.value)} placeholder="Ej.: nombre del candidato, la persona o la marca" className="mt-1.5" />
+                    <h1 className="mt-6 text-hero">¿Dónde se hará el radar?</h1>
                     <p className="mt-2 text-cuerpo text-muted">Elige territorio y objetivo del radar.</p>
 
                     <Chip className="mt-5" activo={nacional} onClick={() => setTerritorio(nacional ? [] : todosLosDepartamentos)}>
@@ -251,7 +325,7 @@ export function Asistente() {
                           type="button"
                           role="radio"
                           aria-checked={on}
-                          onClick={() => setRol({ tipo: o.id, valor: "", otro: "" })}
+                          onClick={() => rol.tipo !== o.id && setRol({ tipo: o.id, valores: [], otro: "" })}
                           className={cn("flex items-start gap-3 rounded-control border p-3 text-left transition-colors", on ? "border-signal bg-signal-suave" : "border-border bg-surface hover:border-border-strong")}
                         >
                           <o.Icono size={18} strokeWidth={1.75} aria-hidden className={cn("mt-0.5 shrink-0", on ? "text-signal" : "text-muted")} />
@@ -263,13 +337,16 @@ export function Asistente() {
                       );
                     })}
                   </div>
-                  <p className="mt-6 text-chico font-medium">{rol.tipo === "natural" ? "¿Qué profesión tienes?" : "¿A qué se dedica? (actividad económica)"}</p>
-                  <ElegirUno
-                    etiqueta={rol.tipo === "natural" ? "Profesión" : "Actividad económica"}
+                  <p className="mt-6 text-chico font-medium">
+                    {rol.tipo === "natural" ? "¿Qué profesión tienes?" : "¿A qué se dedica? (actividad económica)"}
+                    <span className="ml-2 text-dato font-normal text-muted">Puedes elegir varias</span>
+                  </p>
+                  <ElegirVarios
+                    etiqueta={rol.tipo === "natural" ? "Profesiones" : "Actividades económicas"}
                     opciones={rol.tipo === "natural" ? profesiones : actividades}
-                    valor={rol.valor}
+                    valores={rol.valores}
                     otro={rol.otro}
-                    onValor={(v) => setRol({ ...rol, valor: v })}
+                    onValores={(v) => setRol({ ...rol, valores: v })}
                     onOtro={(v) => setRol({ ...rol, otro: v })}
                   />
                 </div>
@@ -277,10 +354,13 @@ export function Asistente() {
 
               {paso === 3 && <PasoMedios lecturas={lecturas} onLecturas={setLecturas} propios={propios} onPropios={setPropios} />}
 
-              {paso === 4 && (
+              {paso === 4 && <PasoActores elegidos={actores} onElegidos={setActores} propios={actoresPropios} onPropios={setActoresPropios} />}
+
+              {paso === 5 && (
                 <div className="mt-1">
                   <h1 className="text-hero">¿Cuáles son los temas de interés?</h1>
                   <p className="mt-2 max-w-lectura text-cuerpo text-muted">Elige mínimo {MIN_TEMAS}, para que la selección de hechos del día tenga sentido. Te avisaremos primero cuando uno suba.</p>
+                  <p className="mt-2 max-w-lectura text-cuerpo text-muted">Puedes combinar las tres categorías: agenda pública, cultura general y entretenimiento, y academia. Los {MIN_TEMAS} pueden salir de una sola o de las tres.</p>
                   <div className="mt-6 flex flex-col gap-5">
                     {gruposTemas.map((g) => (
                       <fieldset key={g.grupo}>
@@ -302,12 +382,12 @@ export function Asistente() {
                 </div>
               )}
 
-              {paso === 5 && (
+              {paso === 6 && (
                 <div className="mt-1">
                   <h1 className="text-hero">¿Cuál es el tono buscado?</h1>
                   <ul className="mt-3 flex max-w-lectura list-disc flex-col gap-1.5 pl-5 text-cuerpo text-muted marker:text-signal">
                     <li>Las ideas de contenido se ajustarán a las palabras clave y a la postura que se busca en el radar y en la información.</li>
-                    <li>Se puede fijar una postura frente a ciertos temas.</li>
+                    <li>Se puede fijar una postura frente a ciertos temas, con un máximo de ¼ de página ({MAX_POSTURA} caracteres).</li>
                     <li>Las palabras clave se buscan tal cual: si pones «seguridad», «Bogotá» o «comercio», el radar rastrea esas palabras.</li>
                     <li>Esta configuración la manejan los administradores.</li>
                   </ul>
@@ -350,14 +430,20 @@ export function Asistente() {
                       </ul>
                     </div>
                     <label className="flex flex-col gap-1.5 text-chico font-medium">
-                      Postura
-                      <textarea value={postura} onChange={(e) => setPostura(e.target.value)} rows={3} className={cn(claseCampo, "h-auto py-2.5 font-normal")} />
+                      <span className="flex items-baseline justify-between gap-3">
+                        Postura
+                        <span className="text-dato font-normal text-muted">Máximo ¼ de página</span>
+                      </span>
+                      <textarea value={postura} onChange={(e) => setPostura(e.target.value.slice(0, MAX_POSTURA))} maxLength={MAX_POSTURA} rows={5} className={cn(claseCampo, "h-auto py-2.5 font-normal")} />
+                      <span className={cn("self-end text-dato font-normal tabular", postura.length >= MAX_POSTURA ? "text-falso" : "text-muted")}>
+                        {postura.length}/{MAX_POSTURA}
+                      </span>
                     </label>
                   </div>
                 </div>
               )}
 
-              {paso === 6 && (
+              {paso === 7 && (
                 <PasoBrief
                   entrega={entrega}
                   onCambio={setEntrega}
@@ -375,11 +461,11 @@ export function Asistente() {
               )}
             </motion.section>
           </AnimatePresence>
-        </main>
+        </Principal>
       </div>
 
-      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+      <footer className={cn("z-20 border-t border-border bg-surface/95 backdrop-blur-md", incrustado ? "sticky bottom-14 mt-4 rounded-b-control md:bottom-0" : "fixed inset-x-0 bottom-0")}>
+        <div className={cn("mx-auto flex max-w-4xl items-center justify-between gap-4 py-3", incrustado ? "px-1" : "px-4")}>
           <Boton variante="secundario" onClick={() => setPaso((p) => Math.max(0, p - 1))} disabled={paso === 0}>
             Atrás
           </Boton>

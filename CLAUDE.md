@@ -23,3 +23,9 @@ Radar diario de noticias y tendencias políticas en Colombia. La usuaria está a
 - Paso a paso. Pedir OK antes de instalar cosas, crear archivos grandes o hacer cambios en GitHub.
 - Ramas `feat/`, `fix/`, `docs/`; commits con Conventional Commits; `main` siempre estable (ver `CONTRIBUTING.md`).
 - GDELT: máximo 1 petición cada 5 s.
+
+## Arquitectura objetivo: radar general (pendiente)
+- Hoy cada cliente tiene su radar (prototipo en el navegador). La meta es **una sola recolección y muchas vistas**: un **radar general** que recoge y clasifica cada nota **una vez** (medios, actores, temas y territorios de todos los radares juntos), y cada radar de cliente es un **filtro** sobre esa base común, más su propio brief.
+- Por qué: evita bajar el mismo medio N veces, respeta el límite de GDELT y el costo de IA (tokens) se paga una sola vez por nota. Las gigas no son el problema: un día de 12 medios pesa ~840 KB.
+- Antes de construirlo: servidor con base de datos, usuarios y permisos; separación estricta entre clientes (la postura y las palabras clave de uno nunca se ven en otro); el radar general muestra tendencias agregadas, nunca la estrategia de un cliente; fuentes con licencia comercial.
+- Al tocar recolección, radares o datos: recomendar diseñar hacia esta base común.

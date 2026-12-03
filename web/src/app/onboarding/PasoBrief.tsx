@@ -33,8 +33,8 @@ export function PasoBrief({ entrega: e, onCambio, resumen }: { entrega: Entrega;
 
   return (
     <div className="mt-1">
-      <h1 className="text-hero">¿Cuándo y por dónde recibes el brief?</h1>
-      <p className="mt-2 max-w-lectura text-cuerpo text-muted">Elige uno, dos o el brief completo de tres secciones. En esta fase solo se genera el archivo; nada se envía.</p>
+      <h1 className="text-hero">¿Cómo recibes el radar?</h1>
+      <p className="mt-2 max-w-lectura text-cuerpo text-muted">Elige cuándo (uno, dos o el brief completo de tres secciones) y por dónde. En esta fase solo se genera el archivo; nada se envía.</p>
 
       <div className="mt-6 flex items-center justify-between gap-3">
         <p className="text-chico font-medium">Briefs del día</p>

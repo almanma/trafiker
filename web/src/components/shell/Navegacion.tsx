@@ -12,13 +12,17 @@ export const secciones = [
   { href: "/fuentes", nombre: "Fuentes", tecla: "F", Icono: Rss, movil: false },
 ] as const;
 
-/** Solo en modo administrador. */
-export const secundarias = [
+/** Solo en modo administrador: arriba del menú, Configurar radar primero. */
+export const administracion = [
+  { href: "/configurar", nombre: "Configurar campaña / radar", Icono: Settings },
   { href: "/admin", nombre: "Configurar vista", Icono: SlidersHorizontal },
-  { href: "/onboarding", nombre: "Configurar campaña / radar", Icono: Settings },
+] as const;
+/** Solo en modo administrador: herramientas, abajo del menú. */
+export const herramientas = [
   { href: "/guia", nombre: "Guía de marca", Icono: BookOpen },
   { href: "/showcase", nombre: "Showcase", Icono: LayoutGrid },
 ] as const;
+export const secundarias = [...administracion, ...herramientas];
 
 export const atajos: { teclas: string[]; que: string }[] = [
   { teclas: ["⌘", "K"], que: "Abrir la paleta de comandos" },

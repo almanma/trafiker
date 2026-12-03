@@ -46,20 +46,27 @@ export const actividades = [
   "Entidad pública",
 ];
 
-/** Paso 2: formato de cada lectura de un medio. */
-export type Formato = "escrito" | "television" | "radio";
-export const nombreFormato: Record<Formato, string> = { escrito: "Escrito", television: "TV", radio: "Radio" };
-
 /**
- * Formatos en que se puede leer cada medio de la lista. Un medio con más de un
- * formato da varias lecturas: «Noticias Uno (escrito)» y «Noticias Uno (TV)».
+ * Paso 2: canal por el que se sigue un medio. Sin TV: un radar no se conecta
+ * a la televisión; sí a prensa (web), radio, YouTube, difusiones y redes.
  */
-export const formatosMedio: Record<string, Formato[]> = {
-  "noticias-uno": ["escrito", "television"],
-  caracol: ["radio", "television"],
-  rcn: ["television", "radio"],
+export type Formato = "prensa" | "radio" | "youtube" | "telegram" | "whatsapp" | "redes";
+export const nombreFormato: Record<Formato, string> = {
+  prensa: "Prensa",
+  radio: "Radio",
+  youtube: "YouTube",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+  redes: "Redes sociales",
 };
-export const formatosDe = (id: string): Formato[] => formatosMedio[id] ?? ["escrito"];
+
+/** Medios de la lista que además emiten en radio. */
+const conRadio = new Set(["caracol", "rcn"]);
+/**
+ * Canales que se ofrecen para cada medio. Marcar uno es decir «lo sigo por ahí»;
+ * cada canal marcado es una lectura aparte: «Noticias Uno (prensa)», «Noticias Uno (YouTube)».
+ */
+export const formatosDe = (id: string): Formato[] => ["prensa", ...(conRadio.has(id) ? (["radio"] as const) : []), "youtube", "telegram", "whatsapp", "redes"];
 
 export type Alcance = "local" | "regional" | "nacional" | "internacional";
 export const nombreAlcance: Record<Alcance, string> = { local: "Local", regional: "Regional", nacional: "Nacional", internacional: "Internacional" };
@@ -77,6 +84,9 @@ export const gruposTemas: { grupo: string; temas: string[] }[] = [
   { grupo: "Cultura general y entretenimiento", temas: ["Cultura", "Pop", "Farándula", "Chismes", "Deportes", "Música", "Cine y series", "Virales en redes"] },
   { grupo: "Academia", temas: ["Academia", "Ciencia", "Universidades", "Investigación"] },
 ];
+
+/** Paso 4: la postura admite máximo ¼ de página. */
+export const MAX_POSTURA = 500;
 
 /** Paso 4: tono buscado. */
 export const tonos = ["Firme", "Conciliador", "Técnico", "Cercano", "Crítico", "Institucional"];
