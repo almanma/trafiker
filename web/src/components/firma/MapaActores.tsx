@@ -27,13 +27,15 @@ import type { Noticia } from "@/mocks/tipos";
 /* Paleta de referencia (modo oscuro), validada sobre #07090D con scripts/validate_palette.js. */
 const NEON = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
 const GRIS = "#7b8794";
+/** Ecosistema: actores de las noticias que no son actores clave (gris azulado, sobrio). */
+const ECO = "#7f93a8";
 const FONDO = "#07090D";
 const MAX_RAMAS = NEON.length;
 const MAX_ARCOS = 9;
 
 type Hoja = { id: string; tipo: "hecho" | "coactor"; nombre: string; noticias: string[] };
 type Tema = { id: string; nombre: string; hojas: Hoja[]; noticias: string[] };
-type Rama = { id: string; nombre: string; color: string; temas: Tema[]; noticias: string[]; medios: Set<string>; otros?: string[] };
+type Rama = { id: string; nombre: string; color: string; temas: Tema[]; noticias: string[]; medios: Set<string>; otros?: string[]; ecosistema?: boolean };
 type Arco = { a: string; b: string; medios: number; tema?: string };
 
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -72,18 +74,55 @@ function construir(actores: string[]) {
     const resto = actores.slice(MAX_RAMAS - 1);
     ramas.push({ id: "otros", nombre: `Otros actores clave (${resto.length})`, color: GRIS, temas: [], noticias: [], medios: new Set(), otros: resto });
   }
+  /*
+   * Mapa base del radar: todos los actores de las noticias que NO son actores
+   * clave, agrupados por tema. Los actores clave del paso 2.1 se integran sobre
+   * esta base y se unen a ella por los temas y medios que comparten.
+   */
+  const claves = actores.map(norm);
+  const esClave = (nombre: string) => claves.some((n) => coincide(nombre, n));
+  const ecoPorTema = new Map<string, Map<string, string[]>>();
+  for (const x of noticias)
+    for (const a of x.actores)
+      if (!esClave(a.nombre)) {
+        const m = ecoPorTema.get(x.tema) ?? new Map<string, string[]>();
+        m.set(a.nombre, [...(m.get(a.nombre) ?? []), x.id]);
+        ecoPorTema.set(x.tema, m);
+      }
+  if (ecoPorTema.size) {
+    const temas: Tema[] = [...ecoPorTema].map(([tema, m]) => ({
+      id: `eco:${tema}`,
+      nombre: tema,
+      noticias: [...new Set([...m.values()].flat())],
+      hojas: [...m].map(([c, ids]) => ({ id: `eco:c:${tema}:${c}`, tipo: "coactor" as const, nombre: c, noticias: ids })),
+    }));
+    const ids = new Set(temas.flatMap((t) => t.noticias));
+    const nActores = new Set(temas.flatMap((t) => t.hojas.map((h) => h.nombre))).size;
+    ramas.push({
+      id: "eco",
+      nombre: `Ecosistema del radar (${nActores} actores)`,
+      color: ECO,
+      temas,
+      noticias: [...ids],
+      medios: new Set(noticias.filter((x) => ids.has(x.id)).flatMap((x) => x.articulos.map((a) => a.medioId))),
+      ecosistema: true,
+    });
+  }
+
   // Arcos entre ramas: mismo tema primero, luego más medios en común
-  const arcos: Arco[] = [];
+  const entreClaves: Arco[] = [];
+  const conEco: Arco[] = [];
   for (let i = 0; i < ramas.length; i++)
     for (let j = i + 1; j < ramas.length; j++) {
       const A = ramas[i];
       const B = ramas[j];
       const medios = [...A.medios].filter((m) => B.medios.has(m)).length;
       const tema = A.temas.find((t) => B.temas.some((u) => u.nombre === t.nombre))?.nombre;
-      if (medios > 0 || tema) arcos.push({ a: A.id, b: B.id, medios, tema });
+      if (medios > 0 || tema) (A.ecosistema || B.ecosistema ? conEco : entreClaves).push({ a: A.id, b: B.id, medios, tema });
     }
-  arcos.sort((x, y) => Number(!!y.tema) - Number(!!x.tema) || y.medios - x.medios);
-  return { ramas, arcos: arcos.slice(0, MAX_ARCOS) };
+  const orden = (x: Arco, y: Arco) => Number(!!y.tema) - Number(!!x.tema) || y.medios - x.medios;
+  /* Todas las uniones con el ecosistema (así cada actor clave queda unido al mapa base) + las más fuertes entre claves. */
+  return { ramas, arcos: [...entreClaves.sort(orden).slice(0, MAX_ARCOS), ...conEco.sort(orden)] };
 }
 
 /** Pseudoazar determinista. */
@@ -120,10 +159,14 @@ function geometria(ramas: Rama[], ancho: number, alto: number) {
   const sumar = (m: Map<string, string>, c: string, d: string) => m.set(c, (m.get(c) ?? "") + d);
   let semilla = 0;
 
-  const K = Math.max(ramas.length, 1);
-  const sector = (Math.PI * 2) / K;
+  /* Cada actor clave ocupa un sector; el ecosistema, que trae más actores, el doble. */
+  const pesos = ramas.map((r) => (r.ecosistema ? 2 : 1));
+  const W = Math.max(pesos.reduce((x, y) => x + y, 0), 1);
+  let acumulado = 0;
   ramas.forEach((rama, i) => {
-    const a = -Math.PI / 2 + i * sector + (K % 2 === 0 ? sector / 2 : 0);
+    const sector = (pesos[i] / W) * Math.PI * 2;
+    const a = -Math.PI / 2 + ((acumulado + pesos[i] / 2) / W) * Math.PI * 2;
+    acumulado += pesos[i];
     const p1 = en(a, R * 0.4);
     const vacia = rama.temas.length === 0;
     trazos.push({ d: curva(centro, p1, 0.9), color: rama.color, rama: rama.id, ancho: 2.2, tenue: vacia });
@@ -189,7 +232,8 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
   const protagonista = radarActivo.protagonista?.trim() || vistaUsuario.cliente;
   const { ramas, arcos } = useMemo(() => construir(radarActivo.actores), [radarActivo.actores]);
   const geo = useMemo(() => (ancho ? geometria(ramas, ancho, alto) : null), [ramas, ancho, alto]);
-  const conMenciones = ramas.filter((r) => r.temas.length).length;
+  /* Solo actores clave (sin el ecosistema ni el grupo «otros»). */
+  const conMenciones = ramas.filter((r) => !r.ecosistema && !r.otros && r.temas.length).length;
   const hechosTotal = new Set(ramas.flatMap((r) => r.noticias)).size;
   const porRama = new Map(ramas.map((r) => [r.id, r]));
 
@@ -243,7 +287,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
             <svg width={ancho} height={alto} role="img" aria-label={`Mapa de actores del radar ${radarActivo.nombre}: ${protagonista} al centro y sus ${ramas.length} actores clave. La ficha, la convención y los hechos están en el panel de al lado.`}>
               <defs>
                 <filter id={uid} x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur stdDeviation="2" result="b" />
+                  <feGaussianBlur stdDeviation="1.3" result="b" />
                   <feMerge>
                     <feMergeNode in="b" />
                     <feMergeNode in="SourceGraphic" />
@@ -265,12 +309,12 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
               {[...geo.polvo].map(([c, d]) => {
                 const r = ramas.find((x) => x.color === c);
                 const on = !r || visible(r.id);
-                return <path key={`p-${c}`} d={d} fill="none" stroke={c} strokeWidth={0.6} opacity={resalta ? (on ? 0.5 : 0.05) : 0.3} className="transition-opacity duration-200" />;
+                return <path key={`p-${c}`} d={d} fill="none" stroke={c} strokeWidth={0.6} opacity={resalta ? (on ? 0.42 : 0.05) : 0.22} className="transition-opacity duration-200" />;
               })}
               {[...geo.puntos].map(([c, d]) => {
                 const r = ramas.find((x) => x.color === c);
                 const on = !r || visible(r.id);
-                return <path key={`d-${c}`} d={d} stroke={c} strokeWidth={2.4} strokeLinecap="round" opacity={resalta ? (on ? 0.85 : 0.06) : 0.55} className="transition-opacity duration-200" />;
+                return <path key={`d-${c}`} d={d} stroke={c} strokeWidth={2.4} strokeLinecap="round" opacity={resalta ? (on ? 0.75 : 0.06) : 0.42} className="transition-opacity duration-200" />;
               })}
 
               <g filter={`url(#${uid})`}>
@@ -293,7 +337,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
                       strokeWidth={x.tema ? 1.8 : 1.1}
                       strokeDasharray={x.tema ? undefined : "1 3"}
                       strokeLinecap="round"
-                      opacity={on ? (resalta ? 1 : 0.7) : 0.05}
+                      opacity={on ? (resalta ? 0.9 : 0.55) : 0.05}
                       className="transition-opacity duration-150"
                     />
                   );
@@ -307,7 +351,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
                     strokeWidth={t.ancho}
                     strokeLinecap="round"
                     strokeDasharray={t.tenue ? "3 4" : undefined}
-                    opacity={resalta ? (t.rama === resalta ? 1 : vecinas.has(t.rama) ? 0.45 : 0.08) : t.tenue ? 0.45 : 0.85}
+                    opacity={resalta ? (t.rama === resalta ? 0.95 : vecinas.has(t.rama) ? 0.4 : 0.08) : t.tenue ? 0.4 : 0.72}
                     className="transition-opacity duration-150"
                   />
                 ))}
@@ -320,7 +364,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
                     fill={n.tenue ? FONDO : n.color}
                     stroke={sel === n.id ? "#ffffff" : n.color}
                     strokeWidth={n.tenue || sel === n.id ? 1.5 : 0}
-                    opacity={resalta ? (n.rama === resalta ? 1 : vecinas.has(n.rama) ? 0.5 : 0.12) : 1}
+                    opacity={resalta ? (n.rama === resalta ? 1 : vecinas.has(n.rama) ? 0.45 : 0.12) : 0.88}
                     className="cursor-pointer transition-opacity duration-150"
                     onPointerEnter={() => setFoco(n.id)}
                     onClick={() => elegir(n)}
@@ -361,6 +405,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
               const ids = abierta && nodoSel && nodoSel.id !== r.id ? nodoSel.noticias : r.noticias;
               return (
                 <li key={r.id}>
+                  {r.ecosistema && <p className="mt-1 border-t border-border px-1.5 pb-0.5 pt-2 text-dato font-medium text-muted">Mapa base</p>}
                   <button
                     type="button"
                     onClick={() => elegirRama(r.id)}
