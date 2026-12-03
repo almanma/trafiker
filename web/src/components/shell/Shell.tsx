@@ -479,6 +479,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <BarraSuperior />
         <main id="contenido" className="mx-auto max-w-contenido px-4 pb-28 pt-6 md:px-8 md:pb-16 md:pt-8">
           {children}
+          {/* Pie común a la vista de administrador y a la de usuario */}
+          <footer className="mt-12 border-t border-border pt-4 text-center text-dato text-muted">
+            © {new Date().getFullYear()} Trafiker · Todos los derechos están reservados sobre este producto.
+          </footer>
         </main>
       </div>
       <BarraInferior />
