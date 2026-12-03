@@ -481,7 +481,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {children}
           {/* Pie común a la vista de administrador y a la de usuario */}
           <footer className="mt-12 border-t border-border pt-4 text-center text-dato text-muted">
-            © {new Date().getFullYear()} Trafiker · Todos los derechos están reservados sobre este producto.
+            © 2026 Trafiker · Todos los derechos están reservados sobre este producto.
           </footer>
         </main>
       </div>
