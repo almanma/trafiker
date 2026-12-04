@@ -298,7 +298,7 @@ export function VistaGuia() {
               <Insignia tono="derecha">Derecha</Insignia>
             </div>
             <div className="flex flex-wrap items-center gap-6">
-              <PulsoRadar hora="04:52" />
+              <PulsoRadar hora="04:52" fecha="2026-11-24" />
               <DeltaTendencia tendencia="sube" delta={64} />
               <DeltaTendencia tendencia="baja" delta={-12} />
               <Sparkline datos={[2, 3, 2, 4, 6, 9, 14, 11]} acento />
