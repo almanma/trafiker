@@ -93,6 +93,9 @@ Si `gh` no está instalado, avisa y pide OK antes de instalarlo (`brew install g
    ```bash
    gh pr create --fill                      # usa --draft si está a medias
    ```
+   **Vista previa sin localhost:** Vercel publica cada rama sola en cada push, con una URL fija por rama (la `/` del nombre pasa a `-`):
+   `https://trafiker-git-<rama>-atraffic.vercel.app`, por ejemplo `https://trafiker-git-alejo-feat-interfaz-visual-atraffic.vercel.app`.
+   Pon esa URL en el cuerpo del PR para que la otra persona pruebe sin correr nada en local. Mientras «Deployment Protection» esté activa en Vercel, pide iniciar sesión con una cuenta del equipo `atraffic`.
 7. **Une el PR con squash merge** (`gh pr merge --squash --delete-branch`) solo si la otra persona lo revisó y aprobó, o si la usuaria da un OK explícito en ese momento. Nunca lo unas por iniciativa propia. Después: `git switch main && git pull --rebase origin main`.
 
 ---
@@ -129,4 +132,5 @@ Si alguna de estas acciones parece necesaria, detente, explica por qué y espera
 - [ ] `git diff --cached` no tiene `.env`, claves, tokens ni nada de `data/` o `reportes/`.
 - [ ] No hay archivos ajenos al cambio (revisé `git status`).
 - [ ] Lo que cambié funciona o está marcado como borrador.
+- [ ] `npx next build` (en `web/`) pasa: Vercel compila en producción y falla con cosas que `npm run dev` no detecta.
 - [ ] Si reescribí la rama, uso `--force-with-lease`, y nunca contra `main`.
