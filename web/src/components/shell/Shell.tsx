@@ -170,7 +170,7 @@ function BarraInferior() {
                       )}
                       <s.Icono size={20} strokeWidth={1.75} aria-hidden className="relative" />
                     </span>
-                    <span className="max-w-full truncate">{s.nombre === "Verificación" ? "Verificar" : s.nombre}</span>
+                    <span className="max-w-full truncate text-[0.6875rem] tracking-tighter min-[400px]:text-dato min-[400px]:tracking-tight">{s.nombre === "Verificación" ? "Verificar" : s.nombre}</span>
                   </Link>
                 </li>
               );
