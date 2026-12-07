@@ -479,7 +479,9 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
         </aside>
       </div>
 
-      <table className="sr-only">
+      {/* sr-only va en un contenedor: en un <table> no limita el ancho y desbordaba la página */}
+      <div className="sr-only">
+      <table>
         <caption>Actores clave del radar {radarActivo.nombre} y sus hechos</caption>
         <thead>
           <tr>
@@ -505,6 +507,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
