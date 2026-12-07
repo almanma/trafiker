@@ -36,6 +36,17 @@ git switch main && git pull          # trae main actualizado
 
 Antes de pedir revisión: ningún `.env`, clave ni dato de `data/` o `reportes/` en el diff.
 
+## Ver una rama sin bajarla (previews de Vercel)
+Vercel publica cada rama que se sube a GitHub en su propio enlace. Así se revisa el trabajo de la otra persona en el navegador, sin `git switch` ni `npm run dev`.
+
+- **En el PR:** el bot de Vercel deja un comentario con el enlace **Preview**, y en la página del PR aparece el botón *View deployment*. Cada push nuevo a la rama actualiza ese enlace.
+- **Desde la terminal:** `gh pr view <número> --comments` muestra el comentario de Vercel con el enlace.
+- **Enlace fijo de la rama:** `https://trafiker-git-<rama>-atraffic.vercel.app` siempre muestra el último push de esa rama (las `/` del nombre se vuelven `-`). Ej.: `alejo/feat-interfaz-visual` → `https://trafiker-git-alejo-feat-interfaz-visual-atraffic.vercel.app`.
+- **`main` es producción:** al unir un PR, Vercel publica `main` en `https://trafiker.vercel.app`.
+- **Quién los ve:** los previews piden iniciar sesión en Vercel con una cuenta del equipo `atraffic`. Ojo: en el plan gratis (Hobby) el enlace de producción `trafiker.vercel.app` **es público**.
+
+Configuración en Vercel (equipo `atraffic`, proyecto `trafiker`): **Root Directory = `web`**, rama de producción `main`, conectado a GitHub. El resto está en `web/vercel.json`.
+
 ## Versiones (SemVer: `vMAYOR.MENOR.PARCHE`)
 - **PARCHE** (`v0.1.1`): correcciones.
 - **MENOR** (`v0.2.0`): funcionalidad nueva compatible.

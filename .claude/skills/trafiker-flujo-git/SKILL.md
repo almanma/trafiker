@@ -77,6 +77,8 @@ Si `gh` no está instalado, avisa y pide OK antes de instalarlo (`brew install g
    gh pr diff <número> --name-only          # archivos que toca ese PR
    ```
    Si coinciden, avisa a la usuaria antes de seguir. Lo mejor es coordinarse con la otra persona o esperar a que se una su PR.
+
+   Para **ver** cómo va la rama de la otra persona, no hagas `git switch` a su rama: dale a la usuaria el enlace del preview de Vercel que está en el PR (`gh pr view <número> --comments`). Ver "Ver una rama sin bajarla" en `CONTRIBUTING.md`.
 3. **Commits con Conventional Commits:** `tipo: descripción corta en minúscula`, por ejemplo `feat: leer feeds de medios.yaml`. Un commit es un cambio con sentido propio. Agrega los archivos por nombre (`git add ruta/archivo`), nunca con `git add -A` a ciegas.
 4. **Antes de cada push, haz rebase sobre `origin/main`:**
    ```bash
