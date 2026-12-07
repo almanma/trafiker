@@ -5,7 +5,7 @@ import { EstadoServidor } from "@/components/firma/EstadoServidor";
 import { SkeletonTabla } from "@/components/firma/Skeletons";
 import { VistaFuentes } from "./VistaFuentes";
 
-export const metadata: Metadata = { title: "Fuentes" };
+export const metadata: Metadata = { title: "Medios" };
 
 export default function PaginaFuentes({ searchParams }: PageProps<"/fuentes">) {
   return (

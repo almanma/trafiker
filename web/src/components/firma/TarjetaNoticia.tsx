@@ -29,6 +29,7 @@ export function TarjetaNoticia({
   maxFuentes = 3,
   conResumen = true,
   destacada = false,
+  compacta = false,
   rango,
   className,
 }: {
@@ -39,12 +40,62 @@ export function TarjetaNoticia({
   conResumen?: boolean;
   /** La primera del brief: titular grande, resumen más largo y leyenda de cobertura. */
   destacada?: boolean;
+  /**
+   * Para portadas como Hoy: solo tema, titular, sesgo, medios y sello.
+   * Sin resumen ni chips de fuentes (están en el detalle). ~40 % menos de alto.
+   */
+  compacta?: boolean;
   /** Posición por relevancia (1 = la más cubierta). */
   rango?: number;
   className?: string;
 }) {
   const medios = Array.from(new Set(noticia.articulos.map((a) => a.medioId)));
   const resto = medios.length - maxFuentes;
+
+  if (compacta) {
+    return (
+      <article
+        aria-labelledby={`tn-${noticia.id}`}
+        className={cn(
+          "group relative flex flex-col gap-2 rounded-panel border bg-surface px-4 py-3 shadow-e1 transition-[box-shadow,border-color] duration-200 ease-[var(--ease-base)] has-[button:focus-visible]:border-signal has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-signal [&_button:focus-visible]:outline-none",
+          "hover:border-border-strong hover:shadow-e2",
+          seleccionada ? "border-signal" : "border-border",
+          className,
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {rango !== undefined && (
+            <span className="text-dato font-semibold text-muted tabular" aria-label={`Relevancia ${rango}`}>
+              #{rango}
+            </span>
+          )}
+          <Insignia>{noticia.tema}</Insignia>
+          <span className="truncate text-dato text-muted">{noticia.territorio}</span>
+          <DeltaTendencia tendencia={noticia.tendencia} delta={noticia.delta} className="ml-auto shrink-0" />
+        </div>
+        <h3 id={`tn-${noticia.id}`} className="text-cuerpo font-semibold">
+          <button
+            type="button"
+            data-noticia={noticia.id}
+            onClick={() => onAbrir?.(noticia.id)}
+            title={noticia.resumen}
+            className="line-clamp-3 text-left transition-colors duration-150 after:absolute after:inset-0 after:rounded-panel group-hover:text-signal"
+          >
+            {noticia.titular}
+          </button>
+        </h3>
+        <div className="mt-auto flex items-center gap-3">
+          <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} compacta className="min-w-0 flex-1" />
+          <span className="inline-flex shrink-0 items-center gap-1 text-dato text-muted">
+            <Newspaper size={12} strokeWidth={1.75} aria-hidden />
+            <span className="tabular text-text">{medios.length}</span>
+          </span>
+          <SelloVeredicto veredicto={veredictoDe(noticia.id)} className="relative shrink-0" />
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article
       aria-labelledby={`tn-${noticia.id}`}

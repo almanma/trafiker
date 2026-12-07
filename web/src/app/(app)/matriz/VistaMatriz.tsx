@@ -15,7 +15,7 @@ import { PanelPestana, Pestanas } from "@/components/ui/Pestanas";
 import { cn } from "@/lib/cn";
 import { medioPorId, medios, mediosPorLinea, nombreLinea } from "@/mocks/medios";
 import { noticias } from "@/mocks/noticias";
-import type { Linea, Mirada } from "@/mocks/tipos";
+import type { Linea, Mirada, Noticia } from "@/mocks/tipos";
 
 const subrayado: Record<Exclude<Linea, "a-validar">, string> = {
   izquierda: "decoration-izquierda",
@@ -34,7 +34,7 @@ const tinte: Record<Linea, string> = {
 
 export function VistaMatriz() {
   const { abrirNoticia } = useApp();
-  const [vista, setVista] = useState("matriz");
+  const [vista, setVista] = useState("miradas");
   const [tema, setTema] = useState<string>("");
   const [alcance, setAlcance] = useState<"nacional" | "regional" | null>(null);
   const [lineasOn, setLineasOn] = useState<Linea[]>(["izquierda", "centro", "derecha", "a-validar"]);
@@ -73,7 +73,7 @@ export function VistaMatriz() {
         <div>
           <h1 className="text-hero">Matriz de cobertura</h1>
           <p className="mt-2 max-w-lectura text-cuerpo text-muted">
-            Qué medio contó qué, y con qué tono. Las filas son los hechos del día; las columnas, los medios agrupados por línea editorial.
+            Diseñada para diferenciar cómo cuenta cada línea editorial el mismo hecho. Primero, los 3 hechos más importantes, cada uno con sus tres miradas: izquierda, centro y derecha. Luego, en «Matriz», qué medio contó qué y con qué tono.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -94,8 +94,8 @@ export function VistaMatriz() {
         etiqueta="Vista"
         variante="segmentado"
         opciones={[
-          { id: "matriz", nombre: "Matriz" },
           { id: "miradas", nombre: "Mismo hecho, tres miradas" },
+          { id: "matriz", nombre: "Matriz" },
         ]}
       >
         <PanelPestana value="matriz" className="pt-5 outline-none">
@@ -288,45 +288,80 @@ function Resaltado({ m, linea }: { m: Mirada; linea: Exclude<Linea, "a-validar">
   );
 }
 
+type Lado = "izquierda" | "centro" | "derecha";
+const LADOS: Lado[] = ["izquierda", "centro", "derecha"];
+
+/**
+ * Tres miradas de un hecho. Si el hecho no las trae escritas, se arman con los
+ * titulares REALES de sus artículos: el de mayor despliegue de un medio de cada
+ * línea editorial. Sin un medio de cada línea, el hecho no entra (no se inventa).
+ */
+function miradasDe(n: Noticia): Record<Lado, Mirada> | null {
+  if (n.tresMiradas) return n.tresMiradas;
+  const res: Partial<Record<Lado, Mirada>> = {};
+  for (const l of LADOS) {
+    const art = n.articulos.filter((a) => medioPorId[a.medioId]?.linea === l).sort((a, b) => b.intensidad - a.intensidad)[0];
+    if (!art) return null;
+    res[l] = { medioId: art.medioId, titular: art.titular, resaltar: [] };
+  }
+  return res as Record<Lado, Mirada>;
+}
+
+/** Relevancia = cuántos medios distintos cubren el hecho. */
+const cobertura = (n: Noticia) => new Set(n.articulos.map((a) => a.medioId)).size;
+
 function TresMiradas() {
-  const conMiradas = noticias.filter((n) => n.tresMiradas);
-  const [id, setId] = useState(conMiradas[0].id);
-  const n = conMiradas.find((x) => x.id === id)!;
-  const lados = ["izquierda", "centro", "derecha"] as const;
+  const { abrirNoticia } = useApp();
+  /* Los 3 hechos más importantes que tienen una mirada de cada línea. */
+  const hechos = noticias
+    .map((n) => ({ n, m: miradasDe(n) }))
+    .filter((x): x is { n: Noticia; m: Record<Lado, Mirada> } => !!x.m)
+    .sort((a, b) => cobertura(b.n) - cobertura(a.n))
+    .slice(0, 3);
   return (
-    <div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Hecho">
-        {conMiradas.map((x) => (
-          <Chip key={x.id} activo={x.id === id} onClick={() => setId(x.id)}>
-            {x.tema}
-          </Chip>
-        ))}
-      </div>
-      <p className="mt-5 max-w-lectura text-lectura font-medium">{n.titular}</p>
-      <div className="mt-5 grid gap-4 md:grid-cols-3">
-        {lados.map((l) => {
-          const m = n.tresMiradas![l];
-          const medio = medioPorId[m.medioId];
-          const art = n.articulos.find((a) => a.medioId === m.medioId);
-          return (
-            <section key={l} className="overflow-hidden rounded-panel border border-border bg-surface shadow-e1" aria-label={nombreLinea[l]}>
-              <div className={cn("flex items-center justify-between px-4 py-2.5", tinte[l])}>
-                <EtiquetaLinea linea={l} ejemplo={medio.lineaEjemplo} />
-              </div>
-              <div className="p-4">
-                <h2 className="text-tarjeta">
-                  <Resaltado m={m} linea={l} />
-                </h2>
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-dato text-muted">
-                  <ChipFuente medioId={medio.id} href={art?.url} />
-                  {art && <span className="tabular">{art.hora}</span>}
-                </div>
-              </div>
-            </section>
-          );
-        })}
-      </div>
-      <p className="mt-4 max-w-lectura text-chico text-muted">
+    <div className="flex flex-col gap-6">
+      {hechos.map(({ n, m }, k) => (
+        /* Macro recuadro: el hecho y, adentro, sus tres miradas */
+        <article key={n.id} aria-labelledby={`hecho-${n.id}`} className="rounded-panel border border-border-strong bg-surface-2/60 p-4 shadow-e1 md:p-5">
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-2 text-dato text-muted">
+                <span className="font-semibold tabular text-text">#{k + 1}</span>
+                <span className="rounded-pildora border border-border bg-surface px-2 py-0.5 font-medium text-text">{n.tema}</span>
+                <span>{n.territorio}</span>
+                <span>· {cobertura(n)} medios</span>
+              </p>
+              <h2 id={`hecho-${n.id}`} className="mt-1.5 max-w-lectura text-lectura font-semibold">
+                <button type="button" onClick={() => abrirNoticia(n.id)} className="text-left hover:text-signal">
+                  {n.titular}
+                </button>
+              </h2>
+            </div>
+          </header>
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            {LADOS.map((l) => {
+              const mirada = m[l];
+              const medio = medioPorId[mirada.medioId];
+              const art = n.articulos.find((a) => a.medioId === mirada.medioId);
+              return (
+                <section key={l} className="overflow-hidden rounded-panel border border-border bg-surface" aria-label={`${nombreLinea[l]}: ${medio.nombre}`}>
+                  <div className={cn("flex items-center justify-between px-3 py-2", tinte[l])}>
+                    <EtiquetaLinea linea={l} ejemplo={medio.lineaEjemplo} />
+                  </div>
+                  <div className="p-3">
+                    <h3 className="text-cuerpo font-medium">{mirada.resaltar.length ? <Resaltado m={mirada} linea={l} /> : mirada.titular}</h3>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-dato text-muted">
+                      <ChipFuente medioId={medio.id} href={art?.url} />
+                      {art && <span className="tabular">{art.hora}</span>}
+                    </div>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </article>
+      ))}
+      <p className="max-w-lectura text-chico text-muted">
         Subrayadas, las palabras que cambian entre un lado y otro. La línea editorial de estos medios es de ejemplo y está pendiente de validar.
       </p>
     </div>

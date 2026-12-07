@@ -85,6 +85,8 @@ export interface SerieTema {
   tema: string;
   h24: number[];
   d7: number[];
+  /** Notas por día en los últimos 30 días (los 7 últimos = d7). */
+  d30: number[];
   delta: number;
   tendencia: Tendencia;
 }
