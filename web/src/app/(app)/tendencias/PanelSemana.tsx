@@ -1,22 +1,18 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 import { DatosEjemplo } from "@/components/firma/Basicos";
-import { EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
+import { EnlaceFuente, EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
 import { useApp } from "@/components/shell/Estado";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
-import { niveles, normalizar, seleccionar, type Nivel } from "@/lib/criterio";
+import { niveles, nombreTerritorio, normalizar, seleccionar, type Nivel } from "@/lib/criterio";
 import { fechaLarga } from "@/lib/fecha";
-import { departamentos } from "@/mocks/campanas";
-import { medioPorId } from "@/mocks/medios";
 import { notasSemana, semanas } from "@/mocks/semana";
 
 const TOP = 5;
 const enSemana = (fecha: string, s: { desde: string; hasta: string }) => fecha >= s.desde && fecha <= s.hasta;
 const rango = (s: { desde: string; hasta: string }) => `${fechaLarga(s.desde)} al ${fechaLarga(s.hasta)}`;
-const territorioDe = (id: string) => (id === "nacional" ? "Nacional" : (departamentos.find((d) => d.id === id)?.nombre ?? id));
 
 /** Diferencia frente a la semana anterior: «+3», «−1» o «=». */
 function Diferencia({ valor }: { valor: number }) {
@@ -125,7 +121,6 @@ export function PanelSemana() {
         {top.length ? (
           <ol aria-labelledby="titulo-top-semana">
             {top.map(({ nota, evaluacion }, i) => {
-              const fuente = [...nota.articulos].sort((x, y) => y.intensidad - x.intensidad)[0];
               return (
                 <li key={nota.id} className="flex gap-3 border-b border-border px-5 py-3 last:border-b-0">
                   <span className="w-5 shrink-0 text-dato font-semibold text-muted tabular">{i + 1}</span>
@@ -133,19 +128,12 @@ export function PanelSemana() {
                     <p className="flex flex-wrap items-center gap-1.5 text-dato text-muted">
                       <InsigniaNivel nivel={evaluacion.nivel} />
                       <span>
-                        {fechaLarga(nota.fecha)} · {nota.tema} · {territorioDe(nota.territorioId)}
+                        {fechaLarga(nota.fecha)} · {nota.tema} · {nombreTerritorio(nota.territorioId)}
                       </span>
                     </p>
                     <p className="mt-1 text-cuerpo font-medium">{nota.titular}</p>
                     <EntroPor evaluacion={evaluacion} className="mt-0.5" />
-                    {fuente && (
-                      <a href={fuente.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-11 items-center gap-1 text-dato font-medium text-signal underline-offset-2 hover:underline md:min-h-0">
-                        Fuente: {medioPorId[fuente.medioId]?.nombre ?? fuente.medioId}
-                        {new Set(nota.articulos.map((x) => x.medioId)).size > 1 && ` y ${new Set(nota.articulos.map((x) => x.medioId)).size - 1} más`}
-                        <ExternalLink size={12} strokeWidth={2} aria-hidden />
-                        <span className="sr-only">(se abre en otra pestaña)</span>
-                      </a>
-                    )}
+                    <EnlaceFuente nota={nota} className="mt-1" />
                   </div>
                 </li>
               );
