@@ -23,7 +23,9 @@ import { cn } from "@/lib/cn";
 import { useEsPrimeraCarga } from "@/lib/movimiento";
 import { fechaLarga } from "@/lib/fecha";
 import { medios } from "@/mocks/medios";
-import { brief, noticias } from "@/mocks/noticias";
+import { brief, notasDeHoy } from "@/mocks/noticias";
+import { seleccionar } from "@/lib/criterio";
+import { EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
 import { temas as temasTendencia } from "@/mocks/tendencias";
 import { Sparkline } from "@/components/firma/Sparkline";
 import type { Noticia } from "@/mocks/tipos";
@@ -39,13 +41,6 @@ const pieza: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: movimiento.panel.duracion, ease: movimiento.base.curva } },
 };
 
-
-/** Relevancia = cuántos medios distintos cubren el hecho; empata la intensidad total. */
-function porRelevancia(lista: Noticia[]) {
-  const medios = (n: Noticia) => new Set(n.articulos.map((a) => a.medioId)).size;
-  const peso = (n: Noticia) => n.articulos.reduce((s, a) => s + a.intensidad, 0);
-  return [...lista].sort((a, b) => medios(b) - medios(a) || peso(b) - peso(a));
-}
 
 /** Lleva a una sección de esta misma pestaña, con desplazamiento suave salvo movimiento reducido. */
 function irA(id: string) {
@@ -121,27 +116,24 @@ function Cifra({
 }
 
 /**
- * Hechos clave: 2 noticias por tema, 6 en total (lo normal: 3 temas).
- * Los temas se ordenan por su noticia más relevante y se llenan tema por tema;
- * si un tema solo tiene 1 noticia, el siguiente tema completa el cupo.
- * Lo que no entra va a "Otros hechos", en orden de relevancia.
+ * Hechos clave: hasta 6 noticias, máximo 2 por tema, tomadas en el orden del
+ * criterio de selección (nivel de incidencia, luego cobertura). Lo que no entra
+ * va a "Otros hechos", en ese mismo orden.
  */
 const MAX_CLAVE = 6;
 const MAX_POR_TEMA = 2;
-function hechosClave(ordenadas: Noticia[]) {
-  const porTema = new Map<string, Noticia[]>(); // conserva el orden de relevancia del tema
-  for (const n of ordenadas) porTema.set(n.tema, [...(porTema.get(n.tema) ?? []), n]);
-  const grupos: { tema: string; lista: Noticia[] }[] = [];
-  let tomadas = 0;
-  for (const [tema, lista] of porTema) {
-    if (tomadas >= MAX_CLAVE) break;
-    const elegidas = lista.slice(0, Math.min(MAX_POR_TEMA, MAX_CLAVE - tomadas));
-    grupos.push({ tema, lista: elegidas });
-    tomadas += elegidas.length;
+function hechosClave<T extends Noticia>(ordenadas: T[]) {
+  const porTema = new Map<string, number>();
+  const clave: T[] = [];
+  for (const n of ordenadas) {
+    if (clave.length >= MAX_CLAVE) break;
+    const usados = porTema.get(n.tema) ?? 0;
+    if (usados >= MAX_POR_TEMA) continue;
+    porTema.set(n.tema, usados + 1);
+    clave.push(n);
   }
-  const clave = grupos.flatMap((g) => g.lista);
   const resto = ordenadas.filter((n) => !clave.includes(n));
-  return { grupos, clave, resto };
+  return { clave, resto };
 }
 
 /** Clases de cada sección destino: deja aire bajo la barra superior y acepta foco. */
@@ -219,7 +211,10 @@ export function VistaHoy() {
   const cifrasArriba = conFuentes && principales[0] === "cifras";
   const filaMedios = { "--fila": `${cifrasArriba ? 2 : 1} / span ${Math.max(1, principales.length - (cifrasArriba ? 1 : 0))}` } as CSSProperties;
   const primera = useEsPrimeraCarga();
-  const { clave, resto } = useMemo(() => hechosClave(porRelevancia(noticias)), []);
+  /* Solo las notas que entran al radar activo, en el orden del criterio (nivel, cobertura, hora). */
+  const seleccion = useMemo(() => seleccionar(notasDeHoy, radarActivo), [radarActivo]);
+  const evaluacionDe = useMemo(() => Object.fromEntries(seleccion.map((e) => [e.nota.id, e.evaluacion])), [seleccion]);
+  const { clave, resto } = useMemo(() => hechosClave(seleccion.map((e) => e.nota)), [seleccion]);
   /* J/K recorren las noticias en el mismo orden en que se ven. */
   const ids = useMemo(() => [...clave, ...resto].map((n) => n.id), [clave, resto]);
   const { seleccionada } = useNavegacionNoticias(ids);
@@ -302,8 +297,8 @@ export function VistaHoy() {
           principal
           className="col-span-2"
           etiqueta="Hechos clave"
-          valor={<><Contador valor={clave.length} /><span className="text-tarjeta font-medium text-muted"> de {noticias.length}</span></>}
-          detalle={`En ${temasClave.length} temas, ordenados por relevancia`}
+          valor={<><Contador valor={clave.length} /><span className="text-tarjeta font-medium text-muted"> de {seleccion.length}</span></>}
+          detalle={seleccion.length ? `Notas de este radar, en ${temasClave.length} ${temasClave.length === 1 ? "tema" : "temas"}, por incidencia` : "Ninguna nota de hoy coincide con este radar"}
           destino="seccion-hechos"
           extra={
             <ul className="hidden max-w-xs flex-wrap justify-end gap-1.5 sm:flex">
@@ -353,13 +348,13 @@ export function VistaHoy() {
           </motion.section>
               ),
               hechos: () => (
-          /* Hechos clave por relevancia */
+          /* Hechos clave del radar, en el orden del criterio */
           <section id="seccion-hechos" tabIndex={-1} className={destinoSeccion} aria-labelledby="hechos">
             <motion.div variants={pieza}>
               <EncabezadoSeccion
                 id="hechos"
                 titulo="Hechos clave"
-                ayuda={`Hasta ${MAX_POR_TEMA} por tema, ${MAX_CLAVE} en total, por relevancia.`}
+                ayuda={`Solo notas de este radar. Hasta ${MAX_POR_TEMA} por tema y ${MAX_CLAVE} en total, por incidencia en el candidato.`}
                 accion={
                   puedeUsar("/matriz") && (
                     <Link href="/matriz" className={enlaceSeccion}>
@@ -369,13 +364,28 @@ export function VistaHoy() {
                 }
               />
             </motion.div>
-            {/* Una sola cuadrícula, ordenada por tema: cada tarjeta ya muestra su tema, sin huecos. */}
+            {!clave.length && (
+              <Tarjeta>
+                <p className="text-cuerpo font-medium">Ninguna nota de hoy coincide con este radar.</p>
+                {modo === "admin" && (
+                  <p className="mt-1 text-chico text-muted">
+                    Revisa sus palabras clave, actores y temas en{" "}
+                    <Link href="/admin" className="font-medium text-signal underline-offset-2 hover:underline">
+                      Configurar vista
+                    </Link>
+                    .
+                  </p>
+                )}
+              </Tarjeta>
+            )}
+            {/* Una sola cuadrícula, en el orden del criterio: cada tarjeta muestra su nivel y su tema. */}
             <div className="grid gap-4 md:grid-cols-2">
               {clave.map((n, i) => (
                 <motion.div key={n.id} variants={pieza}>
                   <TarjetaNoticia
                     noticia={n}
                     rango={i + 1}
+                    evaluacion={evaluacionDe[n.id]}
                     compacta
                     onAbrir={abrirNoticia}
                     seleccionada={seleccionada === n.id}
@@ -400,6 +410,7 @@ export function VistaHoy() {
             />
             {/* En celular arranca plegado para ahorrar espacio; en escritorio siempre visible. */}
             <Tarjeta relleno={false} id="lista-otros" className={cn(!verOtros && "max-md:hidden")}>
+              {!resto.length && <p className="px-4 py-3 text-chico text-muted">No hay más notas de este radar hoy.</p>}
               <ol>
                 {resto.map((n, i) => {
                   const cubren = new Set(n.articulos.map((a) => a.medioId)).size;
@@ -415,9 +426,11 @@ export function VistaHoy() {
                         >
                           {n.titular}
                         </button>
-                        <p className="text-dato text-muted">
+                        <p className="flex flex-wrap items-center gap-1.5 text-dato text-muted">
+                          <InsigniaNivel nivel={evaluacionDe[n.id].nivel} />
                           {n.tema} · {n.territorio}
                         </p>
+                        <EntroPor evaluacion={evaluacionDe[n.id]} className="mt-0.5" />
                       </div>
                       <span className="hidden shrink-0 text-dato text-muted sm:inline">
                         <span className="font-medium text-text tabular">{cubren}</span> medios

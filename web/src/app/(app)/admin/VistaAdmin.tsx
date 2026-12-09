@@ -4,6 +4,7 @@ import { Check, Eye, Plus, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EditorDiscurso } from "@/app/onboarding/EditorDiscurso";
+import { EditorOtrosNombres, EditorRelaciones } from "@/app/onboarding/EditorEntorno";
 import { nombreLectura } from "@/app/onboarding/PasoMedios";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Tarjeta } from "@/components/ui/Tarjeta";
@@ -111,6 +112,26 @@ export function VistaAdmin() {
         <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="flex min-w-0 flex-col gap-6">
             <EditorVista vista={v} protagonista={r.protagonista} onCambio={(vista) => actualizarRadar(r.id, { vista })} />
+
+            {/* Lo que usa el criterio de selección para decidir qué notas entran. Solo administradores. */}
+            <Tarjeta>
+              <h2 className="text-chico font-semibold">Criterio de selección</h2>
+              <p className="text-dato text-muted">Decide qué notas entran a este radar y con qué nivel. Solo administradores: el cliente no ve las relaciones.</p>
+              <p className="mt-4 text-chico font-medium">Territorio</p>
+              {r.territorioIds.length ? (
+                <p className="text-chico">{r.territorio}</p>
+              ) : (
+                <p className="text-dato text-muted">
+                  Sin dato{r.territorio ? ` («${r.territorio}» no coincide con ningún departamento)` : ""}. Las notas solo entran por nombres, actores o palabras clave.
+                </p>
+              )}
+              <div className="mt-4">
+                <EditorOtrosNombres sinDato valor={r.otrosNombres} onCambio={(otrosNombres) => actualizarRadar(r.id, { otrosNombres })} />
+              </div>
+              <p className="mt-5 text-chico font-medium">Relación de cada actor con el protagonista</p>
+              <p className="mb-1.5 text-dato text-muted">Rival, aliado o partido, y entidad o cargo suben sus notas a nivel «Cercana».</p>
+              <EditorRelaciones actores={r.actores} relaciones={r.relaciones} onCambio={(relaciones) => actualizarRadar(r.id, { relaciones })} />
+            </Tarjeta>
 
             {/* Datos del radar que el usuario nunca ve */}
             <Tarjeta>

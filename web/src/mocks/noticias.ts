@@ -1,9 +1,11 @@
 import { urlEjemplo } from "./medios";
+import type { NotaComun } from "@/lib/criterio";
 import type { Articulo, Noticia, Tono } from "./tipos";
 
 /* Noticias FICTICIAS y genéricas (sin personas reales). Solo para la UI. */
 
-function a(medioId: string, titular: string, hora: string, tono: Tono, intensidad: 1 | 2 | 3): Articulo {
+/** Artículo ficticio con enlace de ejemplo. Lo usan también las notas de la semana. */
+export function a(medioId: string, titular: string, hora: string, tono: Tono, intensidad: 1 | 2 | 3): Articulo {
   const slug = titular
     .toLowerCase()
     .normalize("NFD")
@@ -24,6 +26,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 82,
     tema: "Movilidad",
     territorio: "Bogotá",
+    territorioId: "bogota",
     alcance: "regional",
     tendencia: "sube",
     delta: 64,
@@ -72,6 +75,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 74,
     tema: "Economía",
     territorio: "Nacional",
+    territorioId: "nacional",
     alcance: "nacional",
     tendencia: "sube",
     delta: 41,
@@ -115,6 +119,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 79,
     tema: "Salud",
     territorio: "Nacional",
+    territorioId: "nacional",
     alcance: "nacional",
     tendencia: "estable",
     delta: 3,
@@ -145,6 +150,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 68,
     tema: "Seguridad",
     territorio: "Cauca",
+    territorioId: "cauca",
     alcance: "regional",
     tendencia: "sube",
     delta: 28,
@@ -175,6 +181,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 71,
     tema: "Infraestructura",
     territorio: "Antioquia",
+    territorioId: "antioquia",
     alcance: "regional",
     tendencia: "sube",
     delta: 19,
@@ -199,6 +206,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 77,
     tema: "Congreso",
     territorio: "Nacional",
+    territorioId: "nacional",
     alcance: "nacional",
     tendencia: "estable",
     delta: -2,
@@ -221,6 +229,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 70,
     tema: "Servicios públicos",
     territorio: "Atlántico",
+    territorioId: "atlantico",
     alcance: "regional",
     tendencia: "sube",
     delta: 33,
@@ -242,6 +251,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 86,
     tema: "Elecciones",
     territorio: "Nacional",
+    territorioId: "nacional",
     alcance: "nacional",
     tendencia: "baja",
     delta: -12,
@@ -262,6 +272,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 73,
     tema: "Movilidad",
     territorio: "Valle del Cauca",
+    territorioId: "valle",
     alcance: "regional",
     tendencia: "estable",
     delta: 4,
@@ -281,6 +292,7 @@ export const noticias: Noticia[] = [
     confianzaIA: 81,
     tema: "Economía",
     territorio: "Nacional",
+    territorioId: "nacional",
     alcance: "nacional",
     tendencia: "baja",
     delta: -8,
@@ -311,3 +323,6 @@ export const brief = {
     "El Cauca y el Caribe suben en la agenda: seguridad rural y tarifas de energía.",
   ],
 };
+
+/** Las notas de hoy con la forma de nota común del criterio (todas con la fecha del brief). */
+export const notasDeHoy: (Noticia & NotaComun)[] = noticias.map((n) => ({ ...n, fecha: brief.fecha }));

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Campo, Entrada, Selector } from "@/components/ui/Campo";
 import { cn } from "@/lib/cn";
+import type { Relacion } from "@/lib/criterio";
+import { EditorRelaciones } from "./EditorEntorno";
 
 /** Mínimo de actores para el mapeo de actores en Tendencias. */
 export const MIN_ACTORES = 5;
@@ -73,7 +75,21 @@ function urlValida(u: string) {
   }
 }
 
-export function PasoActores({ elegidos, onElegidos, propios, onPropios }: { elegidos: string[]; onElegidos: (v: string[]) => void; propios: ActorPropio[]; onPropios: (v: ActorPropio[]) => void }) {
+export function PasoActores({
+  elegidos,
+  onElegidos,
+  propios,
+  onPropios,
+  relaciones,
+  onRelaciones,
+}: {
+  elegidos: string[];
+  onElegidos: (v: string[]) => void;
+  propios: ActorPropio[];
+  onPropios: (v: ActorPropio[]) => void;
+  relaciones: Record<string, Relacion>;
+  onRelaciones: (r: Record<string, Relacion>) => void;
+}) {
   const total = elegidos.length + propios.length;
   const alternar = (id: string) => onElegidos(elegidos.includes(id) ? elegidos.filter((x) => x !== id) : [...elegidos, id]);
   const vacio: ActorPropio = { nombre: "", tipo: "natural", ambito: ambitos[0], url: "" };
@@ -180,6 +196,20 @@ export function PasoActores({ elegidos, onElegidos, propios, onPropios }: { eleg
       <p className={cn("mt-4 text-dato", total < MIN_ACTORES ? "text-falso" : "text-muted")}>
         <span className="font-medium tabular">{total}</span> {total === 1 ? "actor elegido" : "actores elegidos"} · mínimo {MIN_ACTORES}
       </p>
+
+      {total > 0 && (
+        <section className="mt-8" aria-labelledby="relaciones-titulo">
+          <h2 id="relaciones-titulo" className="text-tarjeta">
+            Relación con el protagonista
+          </h2>
+          <p className="mt-1 max-w-lectura text-chico text-muted">
+            Define qué tan cerca está cada nota del candidato: una nota que nombra a un rival, un aliado o una entidad sube a nivel «Cercana». Solo la ven los administradores.
+          </p>
+          <div className="mt-3">
+            <EditorRelaciones actores={[...elegidos.map(nombreActor), ...propios.map((p) => p.nombre)]} relaciones={relaciones} onCambio={onRelaciones} />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

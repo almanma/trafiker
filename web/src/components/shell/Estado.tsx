@@ -8,6 +8,7 @@ import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
+import { esRelacion, territorioDesdeTexto, type Relacion } from "@/lib/criterio";
 import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, vistaInicial, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";
@@ -66,13 +67,20 @@ export interface Radar {
   nombre: string;
   /** Persona o marca de la que trata el radar: el centro del mapa de actores. */
   protagonista?: string;
+  /** Apodo, nombre corto o cuenta del protagonista. Cuentan como nivel «Directa». */
+  otrosNombres: string[];
   creado: string;
+  /** Texto para mostrar, p. ej. «Bogotá D. C.». */
   territorio: string;
+  /** Códigos de departamento (ver `departamentos`). Vacío = «sin dato». */
+  territorioIds: string[];
   objetivo: string;
   tamano: string;
   roles: string;
   temas: string[];
   actores: string[];
+  /** Solo para administradores. Relación de cada actor con el protagonista; sin entrada = «solo seguimiento». */
+  relaciones: Record<string, Relacion>;
   /** Medios elegidos con su canal: «medio:canal», p. ej. «noticias-uno:youtube». */
   lecturas: string[];
   /** Medios que el administrador agregó a mano, con su enlace. */
@@ -91,14 +99,18 @@ export const radarEjemplo: Radar = {
   id: "ejemplo",
   nombre: "Radar de ejemplo · Bogotá",
   protagonista: "Andrea (ejemplo)",
+  /* Para que el nivel «Directa» se vea en la demo: las notas de ejemplo dicen «Andrea». */
+  otrosNombres: ["Andrea"],
   creado: "2026-11-24",
   territorio: "Bogotá D. C.",
+  territorioIds: ["bogota"],
   objetivo: "Campaña electoral",
   tamano: "Local: Bogotá, toda la ciudad",
   roles: "Asesor político",
   temas: ["Seguridad", "Movilidad", "Salud"],
   /* Actores que sí aparecen en las noticias de ejemplo, para que el mapa tenga datos. */
   actores: ["Concejo de Bogotá", "Ministerio de Hacienda", "Gobernación del Cauca", "Ministerio de Salud", "Registraduría Nacional", "Banco de la República"],
+  relaciones: { "Concejo de Bogotá": "entidad" },
   lecturas: ["el-tiempo:prensa", "la-silla-vacia:prensa", "noticias-uno:youtube"],
   mediosPropios: [],
   claves: ["seguridad", "Bogotá", "comercio"],
@@ -118,6 +130,12 @@ const CLAVE_RADARES_V1 = "trafiker-radares-v1";
 const texto = (x: unknown) => (typeof x === "string" ? x : "");
 const lista = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : []);
 
+/** Solo relaciones válidas de actores que siguen en el radar; lo demás es «solo seguimiento». */
+function normalizarRelaciones(x: unknown, actores: string[]): Record<string, Relacion> {
+  if (!x || typeof x !== "object") return {};
+  return Object.fromEntries(Object.entries(x).filter(([a, rel]) => actores.includes(a) && esRelacion(rel) && rel !== "seguimiento")) as Record<string, Relacion>;
+}
+
 /** Completa un radar guardado: lo que falte queda vacío («sin dato»), nunca inventado. */
 function normalizarRadar(r: Partial<Radar>, vistaVieja?: Partial<VistaRadar>): Radar {
   const protagonista = texto(r.protagonista);
@@ -125,13 +143,17 @@ function normalizarRadar(r: Partial<Radar>, vistaVieja?: Partial<VistaRadar>): R
     id: texto(r.id),
     nombre: texto(r.nombre),
     protagonista,
+    otrosNombres: lista(r.otrosNombres),
     creado: texto(r.creado),
     territorio: texto(r.territorio),
+    /* Radares de antes de este cambio: el territorio se convierte desde su texto, o queda «sin dato». */
+    territorioIds: Array.isArray(r.territorioIds) ? lista(r.territorioIds) : territorioDesdeTexto(texto(r.territorio)),
     objetivo: texto(r.objetivo),
     tamano: texto(r.tamano),
     roles: texto(r.roles),
     temas: lista(r.temas),
     actores: lista(r.actores),
+    relaciones: normalizarRelaciones(r.relaciones, lista(r.actores)),
     lecturas: lista(r.lecturas),
     mediosPropios: Array.isArray(r.mediosPropios) ? r.mediosPropios.filter((m) => m && typeof m.nombre === "string") : [],
     claves: lista(r.claves),
@@ -187,10 +209,14 @@ function guardarRadares(radares: Radar[], activo: string): boolean {
   }
 }
 
+/* El radar de ejemplo guardado antes de este cambio recibe los datos de la demo
+   que le falten (otros nombres y relaciones). Los radares de la usuaria no: los suyos quedan vacíos. */
+const camposDemo: Partial<Radar> = { otrosNombres: radarEjemplo.otrosNombres, relaciones: radarEjemplo.relaciones };
+
 function interpretarRadares(raw: string | null): { radares: Radar[]; activo: string } {
   try {
     const g = raw ? JSON.parse(raw) : null;
-    const guardados: Radar[] = Array.isArray(g?.radares) ? g.radares.filter((r: Radar) => r && r.id && r.nombre).map((r: Radar) => normalizarRadar(r)) : [];
+    const guardados: Radar[] = Array.isArray(g?.radares) ? g.radares.filter((r: Radar) => r && r.id && r.nombre).map((r: Radar) => normalizarRadar(r.ejemplo ? { ...camposDemo, ...r } : r)) : [];
     const ejemplo = guardados.find((r) => r.ejemplo) ?? radarEjemplo;
     const radares = [ejemplo, ...guardados.filter((r) => !r.ejemplo)];
     const activo = radares.some((r) => r.id === g?.activo) ? g.activo : radares[radares.length - 1].id;
