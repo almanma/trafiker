@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, LayoutGrid, Lightbulb, Rss, Settings, SlidersHorizontal, TrendingUp } from "lucide-react";
+import { BookOpen, LayoutGrid, Lightbulb, Rss, Settings, SlidersHorizontal, Target, TrendingUp } from "lucide-react";
 import { IconoLupa, IconoMatriz, IconoRadar } from "../firma/Iconos";
 import type { IdElemento, IdSeccion } from "./catalogo";
 
@@ -19,10 +19,11 @@ export function seccionesEnOrden(orden: IdSeccion[]): SeccionNav[] {
   return orden.map((id) => secciones.find((s) => s.href === id)).filter((s): s is SeccionNav => !!s);
 }
 
-/** Solo en modo administrador: arriba del menú, Configurar radar primero. */
+/** Solo en modo administrador: arriba del menú, Configurar radar primero. La vista de usuario no puede abrir ninguna (Shell, `rutasAdmin`). */
 export const administracion = [
   { href: "/configurar", nombre: "Configurar campaña / radar", Icono: Settings },
   { href: "/admin", nombre: "Configurar vista", Icono: SlidersHorizontal },
+  { href: "/calibrar", nombre: "Calibrar criterio", Icono: Target },
 ] as const;
 /** Solo en modo administrador: herramientas, abajo del menú. */
 export const herramientas = [

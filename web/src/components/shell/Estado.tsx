@@ -9,6 +9,7 @@ import { brief, noticiaPorId } from "@/mocks/noticias";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
 import { esRelacion, territorioDesdeTexto, type Relacion } from "@/lib/criterio";
+import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/lib/calibracion";
 import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, vistaInicial, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";
@@ -226,6 +227,46 @@ function interpretarRadares(raw: string | null): { radares: Radar[]; activo: str
   }
 }
 
+/* ───────── Marcas de calibración ─────────
+   Aparte de los radares (Design de calibracion-criterio, decisión 1): el radar es
+   el filtro; las marcas son el juicio de una persona sobre notas concretas. Son
+   parte PRIVADA de su radar: solo se exponen las del radar activo. */
+const CLAVE_CALIBRACION = "trafiker-calibracion-v1";
+/** Mientras no haya usuarios (cambio 5), toda marca la hace «administración». */
+const QUIEN_MARCA = "administración";
+const sinMarcas: Marcas = {};
+const leerCalibracion = () => leer(CLAVE_CALIBRACION);
+
+/** { radarId: { notaId: Marca } }, descartando lo que no tenga la forma esperada. */
+function interpretarCalibracion(raw: string | null): Record<string, Marcas> {
+  try {
+    const g = raw ? JSON.parse(raw) : null;
+    if (!g || typeof g !== "object") return {};
+    const todas: Record<string, Marcas> = {};
+    for (const [radarId, marcas] of Object.entries(g)) {
+      if (!marcas || typeof marcas !== "object") continue;
+      const validas: Marcas = {};
+      for (const [notaId, m] of Object.entries(marcas as Record<string, Partial<Marca>>)) {
+        if (m && esValorMarca(m.marca)) validas[notaId] = { marca: m.marca, por: typeof m.por === "string" ? m.por : QUIEN_MARCA, fecha: typeof m.fecha === "string" ? m.fecha : "" };
+      }
+      todas[radarId] = validas;
+    }
+    return todas;
+  } catch {
+    return {};
+  }
+}
+
+function guardarCalibracion(todas: Record<string, Marcas>) {
+  try {
+    localStorage.setItem(CLAVE_CALIBRACION, JSON.stringify(todas));
+  } catch {
+    toast.error("No se pudo guardar la marca", { description: "El navegador se quedó sin espacio." });
+  } finally {
+    avisar();
+  }
+}
+
 interface EstadoApp {
   campanaId: string;
   setCampanaId: (id: string) => void;
@@ -254,6 +295,10 @@ interface EstadoApp {
   /** Cambia campos de un radar existente. false si no hubo espacio. */
   actualizarRadar: (id: string, cambios: Partial<Radar>) => boolean;
   eliminarRadar: (id: string) => void;
+  /** Marcas de calibración del radar activo (nunca las de otro radar). */
+  marcas: Marcas;
+  /** Marca una nota en el radar activo; null borra la marca. */
+  marcar: (notaId: string, valor: ValorMarca | null) => void;
 }
 
 const Ctx = createContext<EstadoApp | null>(null);
@@ -296,8 +341,29 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
     (id: string, cambios: Partial<Radar>) => guardarRadares(radares.map((r) => (r.id === id ? { ...r, ...cambios, id: r.id, ejemplo: r.ejemplo } : r)), activo),
     [radares, activo],
   );
+  const crudoCalibracion = useSyncExternalStore(suscribir, leerCalibracion, () => null);
+  const calibracion = useMemo(() => interpretarCalibracion(crudoCalibracion), [crudoCalibracion]);
+  const marcas = calibracion[radarActivo.id] ?? sinMarcas;
+  const marcar = useCallback(
+    (notaId: string, valor: ValorMarca | null) => {
+      const delRadar = { ...(calibracion[radarActivo.id] ?? {}) };
+      if (valor) delRadar[notaId] = { marca: valor, por: QUIEN_MARCA, fecha: new Date().toISOString() };
+      else delete delRadar[notaId];
+      guardarCalibracion({ ...calibracion, [radarActivo.id]: delRadar });
+    },
+    [calibracion, radarActivo.id],
+  );
   const eliminarRadar = useCallback(
-    (id: string) => void guardarRadares(radares.filter((r) => r.id !== id || r.ejemplo), activo === id ? radarEjemplo.id : activo),
+    (id: string) => {
+      const borrado = radares.some((r) => r.id === id && !r.ejemplo);
+      if (!guardarRadares(radares.filter((r) => r.id !== id || r.ejemplo), activo === id ? radarEjemplo.id : activo) || !borrado) return;
+      /* Sus marcas se van con él; las de los demás radares quedan intactas. */
+      const todas = interpretarCalibracion(leerCalibracion());
+      if (id in todas) {
+        delete todas[id];
+        guardarCalibracion(todas);
+      }
+    },
     [radares, activo],
   );
   const ocultoParaUsuario = useCallback((id: IdElemento) => !visibleParaUsuario(radarActivo.vista, id), [radarActivo.vista]);
@@ -360,8 +426,10 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       guardarRadar,
       actualizarRadar,
       eliminarRadar,
+      marcas,
+      marcar,
     }),
-    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar],
+    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar, marcas, marcar],
   );
 
   return (

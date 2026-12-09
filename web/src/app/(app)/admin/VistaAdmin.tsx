@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Eye, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Eye, Plus, RotateCcw, Target, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EditorDiscurso } from "@/app/onboarding/EditorDiscurso";
 import { EditorOtrosNombres, EditorRelaciones } from "@/app/onboarding/EditorEntorno";
 import { nombreLectura } from "@/app/onboarding/PasoMedios";
-import { Boton, Chip } from "@/components/ui/Boton";
+import { Boton, Chip, clasesBoton } from "@/components/ui/Boton";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { useApp } from "@/components/shell/Estado";
 import { EditorVista } from "@/components/shell/EditorVista";
@@ -115,8 +115,15 @@ export function VistaAdmin() {
 
             {/* Lo que usa el criterio de selección para decidir qué notas entran. Solo administradores. */}
             <Tarjeta>
-              <h2 className="text-chico font-semibold">Criterio de selección</h2>
-              <p className="text-dato text-muted">Decide qué notas entran a este radar y con qué nivel. Solo administradores: el cliente no ve las relaciones.</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-chico font-semibold">Criterio de selección</h2>
+                  <p className="text-dato text-muted">Decide qué notas entran a este radar y con qué nivel. Solo administradores: el cliente no ve las relaciones.</p>
+                </div>
+                <Link href="/calibrar" className={clasesBoton("secundario", "shrink-0", "sm")}>
+                  <Target size={14} strokeWidth={2} aria-hidden /> Calibrar criterio
+                </Link>
+              </div>
               <p className="mt-4 text-chico font-medium">Territorio</p>
               {r.territorioIds.length ? (
                 <p className="text-chico">{r.territorio}</p>

@@ -99,6 +99,9 @@ export function contieneFrase(textoNormalizado: string, frase: string): boolean 
 export const TERRITORIO_NACIONAL = "Todo el territorio nacional";
 const todosLosCodigos = departamentos.map((d) => d.id);
 
+/** Nombre para mostrar del territorio de una nota: «Nacional» o el del departamento. */
+export const nombreTerritorio = (id: string) => (id === "nacional" ? "Nacional" : (departamentos.find((d) => d.id === id)?.nombre ?? id));
+
 /**
  * Convierte el texto de territorio de un radar viejo en códigos. «Todo el
  * territorio nacional» da todos; cada nombre separado por comas debe coincidir
