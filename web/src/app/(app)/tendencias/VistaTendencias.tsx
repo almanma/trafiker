@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { useReducirMovimiento } from "@/lib/movimiento";
 import { dias30, dias7, enAscenso, horas24, interesTrends, temas } from "@/mocks/tendencias";
 import type { SerieTema } from "@/mocks/tipos";
+import { PanelSemana } from "./PanelSemana";
 
 type Serie = Pick<SerieTema, "tema" | "h24" | "d7" | "d30">;
 
@@ -257,6 +258,7 @@ export function VistaTendencias() {
     [
       { id: "medios", nombre: "Medios", funcion: "tendencias:medios" },
       { id: "trends", nombre: "Google Trends", funcion: "tendencias:trends" },
+      { id: "semana", nombre: "Semana", funcion: "tendencias:semana" },
     ] as const satisfies readonly { id: string; nombre: string; funcion: IdFuncion }[]
   ).filter((o) => puedeUsar(o.funcion));
   const [elegida, setSenal] = useState("medios");
@@ -439,6 +441,11 @@ export function VistaTendencias() {
               </Tarjeta>
             )}
           </div>
+        </PanelPestana>
+
+        {/* Semana: esta semana contra la anterior, con el criterio del radar activo */}
+        <PanelPestana value="semana" className="pt-6 outline-none">
+          <PanelSemana />
         </PanelPestana>
       </Pestanas>
     </div>

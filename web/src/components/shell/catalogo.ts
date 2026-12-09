@@ -14,6 +14,7 @@ export type IdFuncion =
   | "matriz:matriz"
   | "tendencias:medios"
   | "tendencias:trends"
+  | "tendencias:semana"
   | "tendencias:mapa"
   | "ideas:convertir";
 export type IdElemento = IdSeccion | IdFuncion;
@@ -64,6 +65,7 @@ export const catalogo: Seccion[] = [
     funciones: [
       { id: "tendencias:medios", nombre: "Señal de medios", ayuda: "Notas publicadas por tema", vista: true },
       { id: "tendencias:trends", nombre: "Google Trends", ayuda: "Interés de búsqueda", vista: true },
+      { id: "tendencias:semana", nombre: "Semana", ayuda: "Esta semana contra la anterior, por tema y nivel", vista: true },
       { id: "tendencias:mapa", nombre: "Mapa de actores", ayuda: "Dentro de las pestañas de Tendencias", vista: false },
     ],
   },

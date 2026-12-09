@@ -22,6 +22,8 @@ import { PasoAlcance, alcanceInicial, resumenAlcance, todosLosDepartamentos, typ
 import { MIN_ACTORES, PasoActores, nombreActor, type ActorPropio } from "./PasoActores";
 import { PasoBrief, entregaLista, type Entrega } from "./PasoBrief";
 import { EditorDiscurso } from "./EditorDiscurso";
+import { EditorOtrosNombres } from "./EditorEntorno";
+import type { Relacion } from "@/lib/criterio";
 import { PasoMedios, nombreLectura, type MedioPropio } from "./PasoMedios";
 import { actividades, briefs, gruposTemas, MAX_POSTURA, MIN_TEMAS, objetivos, profesiones } from "./opciones";
 
@@ -96,6 +98,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   // 1
   const [nombreRadar, setNombreRadar] = useState("");
   const [protagonista, setProtagonista] = useState("");
+  const [otrosNombres, setOtrosNombres] = useState<string[]>([]);
   const [territorio, setTerritorio] = useState<string[]>(["bogota"]);
   const [objetivo, setObjetivo] = useState("Campaña electoral");
   const [objetivoOtro, setObjetivoOtro] = useState("");
@@ -110,6 +113,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   // 2.1
   const [actores, setActores] = useState<string[]>([]);
   const [actoresPropios, setActoresPropios] = useState<ActorPropio[]>([]);
+  const [relaciones, setRelaciones] = useState<Record<string, Relacion>>({});
   // 3
   const [temas, setTemas] = useState<string[]>(["Seguridad", "Movilidad", "Salud"]);
   // 4
@@ -126,6 +130,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   const roles = rol.valores.map((v) => (v === "Otro" ? rol.otro.trim() : v)).filter(Boolean);
   const valorRol = roles.join(", ");
   const valorObjetivo = objetivo === "Otro" ? objetivoOtro.trim() : objetivo;
+  const nombresActores = [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)];
 
   /* Qué falta para seguir en cada paso (vacío = se puede seguir). */
   const falta: Record<number, string> = {
@@ -158,13 +163,17 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
         id: `r-${Date.now()}`,
         nombre: nombreRadar.trim(),
         protagonista: protagonista.trim(),
+        otrosNombres,
         creado: new Date().toISOString().slice(0, 10),
         territorio: nacional ? "Todo el territorio nacional" : territorio.map(nombreDep).join(", "),
+        territorioIds: [...territorio],
         objetivo: valorObjetivo,
         tamano: resumenAlcance(alcance, territorio),
         roles: valorRol,
         temas,
-        actores: [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)],
+        actores: nombresActores,
+        /* Solo de los actores que quedaron elegidos. */
+        relaciones: Object.fromEntries(Object.entries(relaciones).filter(([a]) => nombresActores.includes(a))),
         lecturas,
         mediosPropios: propios,
         claves,
@@ -186,12 +195,13 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   const resumen: { et: string; val: ReactNode }[] = [
     { et: "Nombre del radar", val: nombreRadar.trim() },
     { et: "Protagonista", val: protagonista.trim() },
+    { et: "Otros nombres", val: otrosNombres.join(", ") || "Ninguno" },
     { et: "Territorio", val: nacional ? "Todo el territorio nacional" : territorio.map(nombreDep).join(", ") },
     { et: "Objetivo", val: valorObjetivo },
     { et: "Tamaño", val: resumenAlcance(alcance, territorio) },
     { et: rol.tipo === "natural" ? (roles.length > 1 ? "Profesiones" : "Profesión") : roles.length > 1 ? "Actividades" : "Actividad", val: valorRol || "Sin elegir" },
     { et: "Medios", val: [...lecturas.map(nombreLectura), ...propios.map((p) => `${p.nombre} (${p.alcance})`)].join(", ") },
-    { et: "Actores clave", val: [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)].join(", ") },
+    { et: "Actores clave", val: nombresActores.join(", ") },
     { et: "Temas", val: temas.join(", ") },
     { et: "Tono y palabras clave", val: `${tono} · ${claves.join(", ") || "sin palabras clave"}` },
     { et: "Cliente", val: vista.cliente.trim() || protagonista.trim() },
@@ -285,6 +295,9 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
                     </label>
                     <p className="text-dato text-muted">La persona o marca de la que trata. Es el centro del mapa de actores.</p>
                     <Entrada id="protagonista" value={protagonista} onChange={(e) => setProtagonista(e.target.value)} placeholder="Ej.: nombre del candidato, la persona o la marca" className="mt-1.5" />
+                    <div className="mt-4">
+                      <EditorOtrosNombres valor={otrosNombres} onCambio={setOtrosNombres} />
+                    </div>
                     <h1 className="mt-6 text-hero">¿Dónde se hará el radar?</h1>
                     <p className="mt-2 text-cuerpo text-muted">Elige territorio y objetivo del radar.</p>
 
@@ -373,7 +386,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
 
               {paso === 3 && <PasoMedios lecturas={lecturas} onLecturas={setLecturas} propios={propios} onPropios={setPropios} />}
 
-              {paso === 4 && <PasoActores elegidos={actores} onElegidos={setActores} propios={actoresPropios} onPropios={setActoresPropios} />}
+              {paso === 4 && <PasoActores elegidos={actores} onElegidos={setActores} propios={actoresPropios} onPropios={setActoresPropios} relaciones={relaciones} onRelaciones={setRelaciones} />}
 
               {paso === 5 && (
                 <div className="mt-1">

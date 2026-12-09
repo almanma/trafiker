@@ -2,12 +2,14 @@
 
 import { Newspaper } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { Evaluacion } from "@/lib/criterio";
 import type { Noticia, Veredicto } from "@/mocks/tipos";
 import { verificaciones } from "@/mocks/verificaciones";
 import { ChipFuente } from "../ui/ChipFuente";
 import { Insignia } from "../ui/Insignia";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
 import { DeltaTendencia } from "./Basicos";
+import { EntroPor, InsigniaNivel } from "./Incidencia";
 import { SelloVeredicto } from "./SelloVeredicto";
 
 /** Veredicto más grave entre las verificaciones ligadas a la noticia (o «sin verificar»). */
@@ -31,6 +33,7 @@ export function TarjetaNoticia({
   destacada = false,
   compacta = false,
   rango,
+  evaluacion,
   className,
 }: {
   noticia: Noticia;
@@ -45,8 +48,10 @@ export function TarjetaNoticia({
    * Sin resumen ni chips de fuentes (están en el detalle). ~40 % menos de alto.
    */
   compacta?: boolean;
-  /** Posición por relevancia (1 = la más cubierta). */
+  /** Posición en la lista (1 = la primera). */
   rango?: number;
+  /** Nivel y motivos con que la nota entró al radar activo (criterio de selección). */
+  evaluacion?: Evaluacion;
   className?: string;
 }) {
   const medios = Array.from(new Set(noticia.articulos.map((a) => a.medioId)));
@@ -65,10 +70,11 @@ export function TarjetaNoticia({
       >
         <div className="flex items-center gap-2">
           {rango !== undefined && (
-            <span className="text-dato font-semibold text-muted tabular" aria-label={`Relevancia ${rango}`}>
+            <span className="text-dato font-semibold text-muted tabular" aria-label={`Posición ${rango}`}>
               #{rango}
             </span>
           )}
+          {evaluacion && <InsigniaNivel nivel={evaluacion.nivel} />}
           <Insignia>{noticia.tema}</Insignia>
           <span className="truncate text-dato text-muted">{noticia.territorio}</span>
           <DeltaTendencia tendencia={noticia.tendencia} delta={noticia.delta} className="ml-auto shrink-0" />
@@ -84,6 +90,7 @@ export function TarjetaNoticia({
             {noticia.titular}
           </button>
         </h3>
+        {evaluacion && <EntroPor evaluacion={evaluacion} className="line-clamp-2" />}
         <div className="mt-auto flex items-center gap-3">
           <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} compacta className="min-w-0 flex-1" />
           <span className="inline-flex shrink-0 items-center gap-1 text-dato text-muted">
@@ -108,10 +115,11 @@ export function TarjetaNoticia({
     >
       <div className="flex flex-wrap items-center gap-2">
         {rango !== undefined && (
-          <span className="text-dato font-semibold text-muted tabular" aria-label={`Relevancia ${rango}`}>
+          <span className="text-dato font-semibold text-muted tabular" aria-label={`Posición ${rango}`}>
             #{rango}
           </span>
         )}
+        {evaluacion && <InsigniaNivel nivel={evaluacion.nivel} />}
         <Insignia>{noticia.tema}</Insignia>
         <span className="text-dato text-muted">{noticia.territorio}</span>
         <DeltaTendencia tendencia={noticia.tendencia} delta={noticia.delta} className="ml-auto" />
@@ -126,6 +134,7 @@ export function TarjetaNoticia({
           {noticia.titular}
         </button>
       </h3>
+      {evaluacion && <EntroPor evaluacion={evaluacion} />}
       {conResumen && <p className={destacada ? "line-clamp-3 max-w-lectura text-cuerpo text-muted" : "line-clamp-2 text-chico text-muted"}>{noticia.resumen}</p>}
       <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} compacta={!destacada} className={destacada ? "relative mt-1 max-w-md" : undefined} />
       <div className="relative flex flex-wrap items-center gap-1.5">
