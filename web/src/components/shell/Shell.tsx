@@ -1,7 +1,7 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Eye, Info, Menu, Moon, Plus, Search, ShieldCheck, Sun } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Eye, EyeOff, Info, Lock, Menu, Moon, Plus, Search, ShieldCheck, Sun } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -17,8 +17,10 @@ import { DetalleNoticia } from "../firma/DetalleNoticia";
 import { Wordmark } from "../firma/Wordmark";
 import { Dialogo, Drawer } from "../ui/Dialogo";
 import { Tooltip } from "../ui/Tooltip";
+import { seccionDeRuta, type IdElemento } from "./catalogo";
 import { useApp } from "./Estado";
-import { administracion, atajos, herramientas, secciones, secundarias } from "./Navegacion";
+import { MarcaOculto } from "./MarcaOculto";
+import { administracion, atajos, herramientas, secciones, seccionesEnOrden, secundarias } from "./Navegacion";
 
 function activa(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
@@ -41,7 +43,7 @@ function MarcaK({ className }: { className?: string }) {
   );
 }
 
-function ItemRiel({ href, nombre, Icono, tecla, secundario = false }: { href: string; nombre: string; Icono: (typeof secciones)[number]["Icono"] | (typeof secundarias)[number]["Icono"]; tecla?: string; secundario?: boolean }) {
+function ItemRiel({ href, nombre, Icono, tecla, secundario = false, marca }: { href: string; nombre: string; Icono: (typeof secciones)[number]["Icono"] | (typeof secundarias)[number]["Icono"]; tecla?: string; secundario?: boolean; marca?: IdElemento }) {
   const pathname = usePathname();
   const on = activa(pathname, href);
   return (
@@ -69,6 +71,7 @@ function ItemRiel({ href, nombre, Icono, tecla, secundario = false }: { href: st
           <span className="lg:hidden">{nombre.split(" ")[0]}</span>
           <span className="hidden lg:inline">{nombre}</span>
         </span>
+        {marca && <MarcaOculto id={marca} compacta className="relative max-lg:absolute max-lg:right-1 max-lg:top-1" />}
         {tecla && (
           <kbd className="relative ml-auto hidden font-sans text-dato text-muted opacity-0 transition-opacity group-hover:opacity-100 lg:inline" aria-hidden>
             G {tecla}
@@ -90,7 +93,7 @@ function useVerComoUsuario() {
 }
 
 function Riel() {
-  const { modo, puedeVer } = useApp();
+  const { modo, puedeUsar, radarActivo } = useApp();
   const verComoUsuario = useVerComoUsuario();
   return (
     <nav
@@ -111,9 +114,11 @@ function Riel() {
       )}
       <p className="mb-1 hidden px-2.5 text-dato font-medium text-muted lg:block">Radar</p>
       <ul className="flex flex-col gap-0.5">
-        {secciones.filter((s) => puedeVer(s.href)).map((s) => (
-          <ItemRiel key={s.href} href={s.href} nombre={s.nombre} Icono={s.Icono} tecla={s.tecla} />
-        ))}
+        {seccionesEnOrden(radarActivo.vista.orden)
+          .filter((s) => puedeUsar(s.href))
+          .map((s) => (
+            <ItemRiel key={s.href} href={s.href} nombre={s.nombre} Icono={s.Icono} tecla={s.tecla} marca={s.href} />
+          ))}
       </ul>
       {modo === "admin" && (
         <ul className="mt-auto flex flex-col gap-0.5 border-t border-border pt-3">
@@ -142,14 +147,15 @@ function Riel() {
 function BarraInferior() {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
-  const { modo, puedeVer } = useApp();
+  const { modo, puedeUsar, radarActivo } = useApp();
   const verComoUsuario = useVerComoUsuario();
+  const visibles = seccionesEnOrden(radarActivo.vista.orden).filter((s) => puedeUsar(s.href));
   return (
     <>
       <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-6">
-          {secciones
-            .filter((s) => s.movil && puedeVer(s.href))
+          {visibles
+            .filter((s) => s.movil)
             .map((s) => {
               const on = activa(pathname, s.href);
               return (
@@ -169,6 +175,7 @@ function BarraInferior() {
                         />
                       )}
                       <s.Icono size={20} strokeWidth={1.75} aria-hidden className="relative" />
+                      <MarcaOculto id={s.href} compacta className="absolute -right-1 -top-1" />
                     </span>
                     <span className="max-w-full truncate text-[0.6875rem] tracking-tighter min-[400px]:text-dato min-[400px]:tracking-tight">{s.nombre === "Verificación" ? "Verificar" : s.nombre}</span>
                   </Link>
@@ -187,11 +194,12 @@ function BarraInferior() {
       </nav>
       <Dialogo abierto={menu} onCambio={setMenu} titulo="Menú">
         <ul className="flex flex-col">
-          {[secciones[5], ...(modo === "admin" ? secundarias : [])].filter((s) => puedeVer(s.href) || modo === "admin").map((s) => (
+          {[...visibles.filter((s) => !s.movil), ...(modo === "admin" ? secundarias : [])].map((s) => (
             <li key={s.href}>
               <Link href={s.href} onClick={() => setMenu(false)} className="flex min-h-12 items-center gap-3 border-b border-border text-cuerpo last:border-b-0">
                 <s.Icono size={18} strokeWidth={1.75} aria-hidden className="text-muted" />
                 {s.nombre}
+                {"tecla" in s && <MarcaOculto id={s.href} className="ml-auto" />}
               </Link>
             </li>
           ))}
@@ -216,7 +224,7 @@ function Selector({ icono, valor, children, etiqueta }: { icono?: ReactNode; val
     <Popover.Root open={abierto} onOpenChange={setAbierto}>
       <Popover.Trigger
         aria-label={etiqueta}
-        className="inline-flex min-h-11 max-w-[11rem] items-center gap-1.5 rounded-control px-2.5 text-chico font-medium text-text transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2 md:min-h-9 md:max-w-none"
+        className="inline-flex min-h-11 min-w-0 max-w-[11rem] items-center gap-1.5 rounded-control px-2.5 text-chico font-medium text-text transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2 md:min-h-9 md:max-w-none"
       >
         {icono}
         <span className="truncate">{valor}</span>
@@ -301,6 +309,7 @@ function BarraSuperior() {
             </>
           )}
         </Selector>
+        <IdentidadCliente />
         <div className="hidden sm:block">
           <Selector etiqueta="Fecha del brief" icono={<CalendarDays size={14} strokeWidth={1.5} className="text-muted" aria-hidden />} valor={fechaCorta(fecha)}>
             {(cerrar) =>
@@ -375,11 +384,12 @@ function esCampoDeTexto(t: EventTarget | null) {
 }
 
 function AtajosGlobales() {
-  const { setPaletaAbierta, setAyudaAbierta } = useApp();
+  const { setPaletaAbierta, setAyudaAbierta, puedeUsar } = useApp();
   const router = useRouter();
   const g = useRef<number>(0);
   useEffect(() => {
-    const rutas: Record<string, string> = { h: "/hoy", m: "/matriz", t: "/tendencias", i: "/ideas", f: "/fuentes", v: "/verificacion" };
+    /* Solo las secciones que se ven en el radar activo (el admin las ve todas). */
+    const rutas = Object.fromEntries(secciones.filter((s) => puedeUsar(s.href)).map((s) => [s.tecla.toLowerCase(), s.href])) as Record<string, string>;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -408,16 +418,16 @@ function AtajosGlobales() {
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [router, setPaletaAbierta, setAyudaAbierta]);
+  }, [router, setPaletaAbierta, setAyudaAbierta, puedeUsar]);
   return null;
 }
 
 function Ayuda() {
-  const { ayudaAbierta, setAyudaAbierta } = useApp();
+  const { ayudaAbierta, setAyudaAbierta, puedeUsar } = useApp();
   return (
     <Dialogo abierto={ayudaAbierta} onCambio={setAyudaAbierta} titulo="Atajos de teclado" descripcion="Trafiker se maneja sin soltar el teclado.">
       <dl className="grid grid-cols-[auto_1fr] gap-x-6">
-        {atajos.map((a) => (
+        {atajos.filter((a) => !a.requiere || puedeUsar(a.requiere)).map((a) => (
           <div key={a.que} className="contents">
             <dt className="flex gap-1 border-b border-border py-2">
               {a.teclas.map((t) => (
@@ -446,14 +456,14 @@ function DrawerGlobal() {
 
 /** Franja fija en modo usuario: deja claro qué se ve y cómo volver. */
 function FranjaUsuario() {
-  const { modo, setModo, vistaUsuario, radarActivo } = useApp();
+  const { modo, setModo, radarActivo } = useApp();
   const router = useRouter();
   if (modo !== "usuario") return null;
   return (
     <div className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-text px-4 py-2 text-chico text-bg">
       <Eye size={14} strokeWidth={2} aria-hidden />
       <span>
-        Vista de usuario: así lo ve <span className="font-semibold">{vistaUsuario.cliente}</span> · radar <span className="font-semibold">{radarActivo.nombre}</span>
+        Vista de usuario: así lo ve <span className="font-semibold">{nombreCliente(radarActivo)}</span> · radar <span className="font-semibold">{radarActivo.nombre}</span>
       </span>
       <button
         type="button"
@@ -470,6 +480,55 @@ function FranjaUsuario() {
   );
 }
 
+/** Nombre del cliente del radar: el que puso el admin o, si no, el protagonista. */
+export function nombreCliente(r: { vista: { cliente: string }; protagonista?: string; nombre: string }) {
+  return r.vista.cliente.trim() || r.protagonista?.trim() || r.nombre;
+}
+
+/** Logo y nombre del cliente del radar activo, en el encabezado. Sin logo, solo el nombre. */
+function IdentidadCliente() {
+  const { radarActivo } = useApp();
+  const cliente = nombreCliente(radarActivo);
+  const { logo } = radarActivo.vista;
+  return (
+    /* En el celular, sin logo no se muestra nada: el nombre ya está en el saludo de Hoy. */
+    <span className={cn("min-w-0 shrink-0 items-center gap-2 border-l border-border pl-2 md:pl-3", logo ? "flex" : "hidden sm:flex")}>
+      {logo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- imagen incrustada (data URL) que sube el admin; no pasa por el optimizador.
+        <img src={logo} alt={cliente} className="h-6 max-w-12 object-contain sm:h-7 sm:max-w-24" />
+      ) : (
+        <span className="hidden max-w-40 truncate text-chico font-medium text-text sm:inline">{cliente}</span>
+      )}
+    </span>
+  );
+}
+
+const rutasAdmin = [...administracion, ...herramientas].map((s) => s.href as string);
+
+/**
+ * Aviso en lugar de la pantalla cuando se entra por la dirección a algo que el
+ * usuario de este radar no tiene habilitado (o a una pantalla de administrador).
+ */
+function Contenido({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { modo, puedeUsar } = useApp();
+  const seccion = seccionDeRuta(pathname);
+  const deAdmin = modo === "usuario" && rutasAdmin.some((h) => pathname === h || pathname.startsWith(h + "/"));
+  if (!deAdmin && (!seccion || puedeUsar(seccion))) return <>{children}</>;
+  return (
+    <div role="status" className="mx-auto flex max-w-lectura flex-col items-center gap-3 py-16 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-pildora bg-surface-2 text-muted">
+        {deAdmin ? <Lock size={20} strokeWidth={1.75} aria-hidden /> : <EyeOff size={20} strokeWidth={1.75} aria-hidden />}
+      </span>
+      <h1 className="text-tarjeta">{deAdmin ? "Esta pantalla es solo para administradores" : "Esta sección no está habilitada para este radar"}</h1>
+      <p className="text-cuerpo text-muted">{deAdmin ? "Vuelve al modo administrador desde la franja de arriba." : "El administrador decide qué secciones ve cada radar."}</p>
+      <Link href="/hoy" className="inline-flex min-h-11 items-center rounded-control px-3 text-chico font-medium text-signal hover:bg-surface-2 md:min-h-9">
+        Ir a Hoy
+      </Link>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="relative z-10 flex min-h-dvh">
@@ -478,7 +537,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <FranjaUsuario />
         <BarraSuperior />
         <main id="contenido" className="mx-auto max-w-contenido px-4 pb-28 pt-6 md:px-8 md:pb-16 md:pt-8">
-          {children}
+          <Contenido>{children}</Contenido>
           {/* Pie común a la vista de administrador y a la de usuario */}
           <footer className="mt-12 border-t border-border pt-4 text-center text-dato text-muted">
             © 2026 Trafiker · Todos los derechos están reservados sobre este producto.

@@ -8,6 +8,7 @@ import { mediosPorLinea, medioPorId } from "@/mocks/medios";
 import type { Noticia } from "@/mocks/tipos";
 import { Boton } from "../ui/Boton";
 import { useApp } from "../shell/Estado";
+import { MarcaOculto } from "../shell/MarcaOculto";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
 import { ConfianzaIA, DeltaTendencia, EtiquetaLinea, FilaMeta, Meta } from "./Basicos";
 import { GlifoTono } from "./CeldaMatriz";
@@ -15,7 +16,7 @@ import { GlifoTono } from "./CeldaMatriz";
 const tono = { favor: "a favor", neutral: "neutral", contra: "en contra" } as const;
 
 export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia; enDrawer?: boolean }) {
-  const { convertirEnIdea } = useApp();
+  const { convertirEnIdea, puedeUsar } = useApp();
   const grupos = mediosPorLinea()
     .map((g) => ({ ...g, articulos: noticia.articulos.filter((a) => medioPorId[a.medioId].linea === g.id) }))
     .filter((g) => g.articulos.length);
@@ -132,10 +133,16 @@ export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia
       </div>
 
       <div className="mt-10 flex flex-wrap gap-2">
-        <Boton variante="primario" onClick={() => convertirEnIdea(noticia.id)}>
-          <Lightbulb size={16} strokeWidth={1.5} aria-hidden />
-          Convertir en idea
-        </Boton>
+        {/* Solo si el radar tiene Ideas y la función «Convertir en idea» */}
+        {puedeUsar("ideas:convertir") && (
+          <span className="flex flex-wrap items-center gap-2">
+            <Boton variante="primario" onClick={() => convertirEnIdea(noticia.id)}>
+              <Lightbulb size={16} strokeWidth={1.5} aria-hidden />
+              Convertir en idea
+            </Boton>
+            <MarcaOculto id="ideas:convertir" />
+          </span>
+        )}
         {enDrawer && (
           <Link href={`/noticia/${noticia.id}`} className="inline-flex min-h-11 items-center rounded-control px-3 text-chico text-muted hover:bg-surface-2 hover:text-text md:min-h-9">
             Abrir como página

@@ -238,7 +238,7 @@ function geometria(ramas: Rama[], ancho: number, alto: number) {
 }
 
 export function MapaActores({ alto = 380, titulo = "Mapa de actores", className }: { alto?: number; titulo?: string; className?: string }) {
-  const { abrirNoticia, radarActivo, vistaUsuario, tema } = useApp();
+  const { abrirNoticia, radarActivo, tema } = useApp();
   const p = PALETAS[tema];
   const ref = useRef<HTMLDivElement>(null);
   const uid = useId().replace(/:/g, "");
@@ -255,7 +255,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
     return () => ro.disconnect();
   }, []);
 
-  const protagonista = radarActivo.protagonista?.trim() || vistaUsuario.cliente;
+  const protagonista = radarActivo.protagonista?.trim() || radarActivo.vista.cliente.trim() || radarActivo.nombre;
   const { ramas, arcos } = useMemo(() => construir(radarActivo.actores, p), [radarActivo.actores, p]);
   const geo = useMemo(() => (ancho ? geometria(ramas, ancho, alto) : null), [ramas, ancho, alto]);
   /* Solo actores clave (sin el ecosistema ni el grupo «otros»). */

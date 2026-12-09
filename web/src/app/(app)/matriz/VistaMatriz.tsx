@@ -12,6 +12,8 @@ import { Boton, Chip } from "@/components/ui/Boton";
 import { Selector } from "@/components/ui/Campo";
 import { ChipFuente } from "@/components/ui/ChipFuente";
 import { PanelPestana, Pestanas } from "@/components/ui/Pestanas";
+import { MarcaOculto } from "@/components/shell/MarcaOculto";
+import type { IdFuncion } from "@/components/shell/catalogo";
 import { cn } from "@/lib/cn";
 import { medioPorId, medios, mediosPorLinea, nombreLinea } from "@/mocks/medios";
 import { noticias } from "@/mocks/noticias";
@@ -33,8 +35,16 @@ const tinte: Record<Linea, string> = {
 };
 
 export function VistaMatriz() {
-  const { abrirNoticia } = useApp();
-  const [vista, setVista] = useState("miradas");
+  const { abrirNoticia, puedeUsar } = useApp();
+  /* Solo las vistas que el radar tiene habilitadas; si la elegida se apaga, se abre la primera que quede. */
+  const vistas = (
+    [
+      { id: "miradas", nombre: "Mismo hecho, tres miradas", funcion: "matriz:miradas" },
+      { id: "matriz", nombre: "Matriz", funcion: "matriz:matriz" },
+    ] as const satisfies readonly { id: string; nombre: string; funcion: IdFuncion }[]
+  ).filter((o) => puedeUsar(o.funcion));
+  const [elegida, setVista] = useState("miradas");
+  const vista = vistas.some((o) => o.id === elegida) ? elegida : (vistas[0]?.id ?? elegida);
   const [tema, setTema] = useState<string>("");
   const [alcance, setAlcance] = useState<"nacional" | "regional" | null>(null);
   const [lineasOn, setLineasOn] = useState<Linea[]>(["izquierda", "centro", "derecha", "a-validar"]);
@@ -93,10 +103,7 @@ export function VistaMatriz() {
         onCambio={setVista}
         etiqueta="Vista"
         variante="segmentado"
-        opciones={[
-          { id: "miradas", nombre: "Mismo hecho, tres miradas" },
-          { id: "matriz", nombre: "Matriz" },
-        ]}
+        opciones={vistas.map((o) => ({ id: o.id, nombre: <>{o.nombre}<MarcaOculto id={o.funcion} compacta /></> }))}
       >
         <PanelPestana value="matriz" className="pt-5 outline-none">
           <div className="flex flex-col gap-3 pb-4 lg:flex-row lg:flex-wrap lg:items-center" role="group" aria-label="Filtros">
