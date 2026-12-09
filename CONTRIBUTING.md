@@ -12,6 +12,30 @@ git switch main && git pull          # parte de main actualizado
 git switch -c feat/mi-cambio         # crea la rama
 ```
 
+## Especificaciones (OpenSpec)
+Todo cambio de lógica o funcionalidad se escribe antes de programarlo, con [OpenSpec](https://openspec.dev).
+
+Instalación, una vez por computador (requiere Node 22.20 o más nuevo):
+```bash
+npm install -g @fission-ai/openspec@latest
+openspec config set telemetry.enabled false   # el proyecto es privado
+```
+Las skills de Claude Code (`/openspec-*`) ya vienen en el repo, en `.agents/skills/` y `.claude/skills/`. Si faltan o se desactualizan: `openspec update`.
+
+Ciclo de un cambio, en la misma rama y el mismo PR:
+
+| Paso | En Claude Code | Qué pasa |
+|---|---|---|
+| 1. Explorar | `/openspec-explore` | Se piensa la idea, sin tocar código. |
+| 2. Proponer | `/openspec-propose` | Crea `openspec/changes/<nombre>/`: `proposal.md`, `specs/`, `design.md` y `tasks.md`. Se sube como PR en borrador. |
+| 3. Revisar | — | La autora (y la otra persona, si quiere) lee y ajusta la propuesta. |
+| 4. Aplicar | `/openspec-apply-change` | Se programa y se marcan las casillas de `tasks.md`. |
+| 5. Archivar | `/openspec-archive-change` | Los requisitos pasan a `openspec/specs/` y la carpeta se mueve a `openspec/changes/archive/`. Se hace antes del merge. |
+
+Comandos útiles: `openspec list` (cambios en curso), `openspec show <nombre>`, `openspec validate --all`.
+
+Se puede saltar OpenSpec en arreglos pequeños sin cambio de comportamiento: erratas, estilos o dependencias.
+
 ## Commits (Conventional Commits)
 Formato: `tipo: descripción corta en minúscula`
 

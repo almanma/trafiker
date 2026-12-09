@@ -23,6 +23,7 @@ python scripts/reportar.py     # → reportes/AAAA-MM-DD.md
 trafiker/
 ├── CLAUDE.md        reglas del proyecto (memoria para Claude)
 ├── config/          fuentes (medios.yaml), temas y verificación
+├── openspec/        especificaciones: cómo funciona Trafiker y cambios en curso
 ├── scripts/         recolección y reporte
 ├── data/            notas crudas por día (ignorado en git)
 └── reportes/        resúmenes diarios (ignorado en git)
