@@ -79,26 +79,33 @@ Si `gh` no está instalado, avisa y pide OK antes de instalarlo (`brew install g
    Si coinciden, avisa a la usuaria antes de seguir. Lo mejor es coordinarse con la otra persona o esperar a que se una su PR.
 
    Para **ver** cómo va la rama de la otra persona, no hagas `git switch` a su rama: dale a la usuaria el enlace del preview de Vercel que está en el PR (`gh pr view <número> --comments`). Ver "Ver una rama sin bajarla" en `CONTRIBUTING.md`.
-3. **Commits con Conventional Commits:** `tipo: descripción corta en minúscula`, por ejemplo `feat: leer feeds de medios.yaml`. Un commit es un cambio con sentido propio. Agrega los archivos por nombre (`git add ruta/archivo`), nunca con `git add -A` a ciegas.
-4. **Antes de cada push, haz rebase sobre `origin/main`:**
+3. **Si el cambio toca lógica o funcionalidad, primero la propuesta de OpenSpec.** OpenSpec es la forma de escribir un cambio antes de programarlo, y todo queda en la carpeta `openspec/`.
+   - `/openspec-propose` crea `openspec/changes/<nombre>/` con `proposal.md` (por qué y qué), `specs/` (requisitos con escenarios CUANDO → ENTONCES), `design.md` si hace falta, y `tasks.md` (tareas con casillas).
+   - Haz commit de la propuesta (`docs: propuesta <nombre>`) y ábrela como **PR en borrador**. Así la otra persona ve qué viene antes de que exista el código.
+   - Espera el OK de la usuaria sobre la propuesta. Luego programa con `/openspec-apply-change`, que va marcando las casillas de `tasks.md`.
+   - Antes de pedir el merge, cierra el cambio con `/openspec-archive-change`. Ese paso pasa los requisitos a `openspec/specs/` y mueve la carpeta a `openspec/changes/archive/`. Así `main` siempre tiene las specs al día.
+   - `openspec validate --all` revisa que todo esté bien escrito. `openspec list` muestra los cambios en curso. Si la otra persona tiene un cambio en curso que toca la misma capacidad (la misma carpeta dentro de `specs/`), avisa antes de seguir.
+   - Se puede saltar OpenSpec en arreglos pequeños sin cambio de comportamiento: erratas, estilos o dependencias.
+4. **Commits con Conventional Commits:** `tipo: descripción corta en minúscula`, por ejemplo `feat: leer feeds de medios.yaml`. Un commit es un cambio con sentido propio. Agrega los archivos por nombre (`git add ruta/archivo`), nunca con `git add -A` a ciegas.
+5. **Antes de cada push, haz rebase sobre `origin/main`:**
    ```bash
    git fetch origin
    git rebase origin/main
    ```
    Si hay conflictos, para y explícale a la usuaria qué choca con qué. No los resuelvas borrando el cambio de la otra persona.
-5. **Sube solo tu propia rama:**
+6. **Sube solo tu propia rama:**
    ```bash
    git push -u origin majo/feat-mi-cambio
    ```
    Si la rama ya estaba en GitHub y le hiciste rebase, usa `git push --force-with-lease`, que es la versión segura del force push. Solo se puede en tu propia rama, nunca en `main` ni en ramas ajenas.
-6. **Abre el PR con `gh`:**
+7. **Abre el PR con `gh`:**
    ```bash
    gh pr create --fill                      # usa --draft si está a medias
    ```
    **Vista previa sin localhost:** Vercel publica cada rama sola en cada push, con una URL fija por rama (la `/` del nombre pasa a `-`):
    `https://trafiker-git-<rama>-atraffic.vercel.app`, por ejemplo `https://trafiker-git-alejo-feat-interfaz-visual-atraffic.vercel.app`.
    Pon esa URL en el cuerpo del PR para que la otra persona pruebe sin correr nada en local. Mientras «Deployment Protection» esté activa en Vercel, pide iniciar sesión con una cuenta del equipo `atraffic`.
-7. **Une el PR con squash merge** (`gh pr merge --squash --delete-branch`) solo si la otra persona lo revisó y aprobó, o si la usuaria da un OK explícito en ese momento. Nunca lo unas por iniciativa propia. Después: `git switch main && git pull --rebase origin main`.
+8. **Une el PR con squash merge** (`gh pr merge --squash --delete-branch`) solo si la otra persona lo revisó y aprobó, o si la usuaria da un OK explícito en ese momento. Nunca lo unas por iniciativa propia. Después: `git switch main && git pull --rebase origin main`.
 
 ---
 
@@ -116,7 +123,7 @@ Si alguna de estas acciones parece necesaria, detente, explica por qué y espera
 
 ## 5. Cierre de sesión
 
-1. Haz commit de lo que esté listo y súbelo a tu rama (siguiendo el paso 4 del flujo).
+1. Haz commit de lo que esté listo y súbelo a tu rama (siguiendo el paso 5 del flujo).
 2. Si el trabajo está a medias, abre o deja el PR **en borrador**: `gh pr create --draft --fill`. Así la otra persona ve en qué estás trabajando.
 3. Deja un resumen de 3 líneas:
    - **Hecho:** qué cambió hoy.
@@ -136,3 +143,5 @@ Si alguna de estas acciones parece necesaria, detente, explica por qué y espera
 - [ ] Lo que cambié funciona o está marcado como borrador.
 - [ ] `npx next build` (en `web/`) pasa: Vercel compila en producción y falla con cosas que `npm run dev` no detecta.
 - [ ] Si reescribí la rama, uso `--force-with-lease`, y nunca contra `main`.
+- [ ] Si el cambio toca lógica, tiene su propuesta en `openspec/changes/` y `openspec validate --all` pasa.
+- [ ] Antes del merge, el cambio está archivado con `/openspec-archive-change`.
