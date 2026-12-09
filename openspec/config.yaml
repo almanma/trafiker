@@ -1,0 +1,51 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Proyecto: Trafiker, radar diario de noticias y tendencias políticas en Colombia, con IA.
+  Privado, de uso interno. Lo trabajan dos personas (Majo y Alejandro), cada una con su Claude Code.
+  Majo está aprendiendo: los artefactos se escriben en español simple y explican cada concepto técnico en una frase.
+
+  Estado: la interfaz web (Next.js en web/) funciona con datos de ejemplo de web/src/mocks/.
+  El modelo de datos está en web/src/mocks/tipos.ts (Medio, Noticia, Verificacion, Idea, SerieTema, Campana).
+  Todavía no existen los scripts de recolección (scripts/recolectar.py) ni de reporte (scripts/reportar.py).
+  Hay una base de datos Supabase en preparación (rama majo/feat-supabase-db).
+
+  Arquitectura objetivo: un "radar general" que recoge y clasifica cada nota una sola vez;
+  cada radar de cliente es un filtro sobre esa base común, más su propio brief.
+  Separación estricta entre clientes: la postura y las palabras clave de uno nunca se ven en otro.
+
+  Reglas que ningún cambio puede romper:
+  - Privacidad: nada se publica ni se envía a nadie. data/ y reportes/ nunca van a git.
+  - Veracidad: no inventar datos, cifras ni citas. Todo hallazgo lleva el enlace de su fuente.
+  - Línea editorial: nunca asignarla por cuenta propia; queda "a validar" hasta que la usuaria la ponga.
+  - Fuentes: RSS de El Tiempo y Google News solo en este piloto interno. Nada de scraping de X/Twitter.
+  - GDELT: máximo 1 petición cada 5 segundos.
+  - Secretos: las claves van en .env (ignorado); .env.example solo lleva nombres de variables.
+
+rules:
+  proposal:
+    - Escribir el "por qué" en lenguaje de negocio, no técnico.
+    - Decir siempre qué queda fuera del alcance.
+    - Nombrar las pantallas y archivos afectados (por ejemplo web/src/app/(app)/hoy/VistaHoy.tsx).
+    - Si el cambio toca recolección, radares o datos, explicar cómo encaja con el radar general.
+  specs:
+    - Escribir los escenarios desde lo que la usuaria ve y hace en la plataforma.
+    - Si un requisito muestra datos, decir de dónde salen y que llevan enlace a su fuente.
+  design:
+    - Solo crear design.md si hay decisiones técnicas reales; explicar cada una en español simple.
+  tasks:
+    - Tareas pequeñas, de una sesión como máximo.
+    - Si el cambio toca web/, la última tarea es correr `npx next build` dentro de web/ y que pase.
+
+operations:
+  apply:
+    guidance:
+      - Seguir la skill trafiker-flujo-git; trabajar en la rama majo/<tipo>-<nombre-del-cambio> o alejo/<tipo>-<nombre-del-cambio>.
+      - Antes de editar, revisar con `gh pr list` que ningún PR abierto toque los mismos archivos.
+  archive:
+    guidance:
+      - Archivar en la misma rama y el mismo PR del cambio, justo antes de pedir el merge, para que main siempre tenga las specs al día.
