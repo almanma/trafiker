@@ -9,6 +9,9 @@ import { MapaActores } from "@/components/firma/MapaActores";
 import { Sparkline } from "@/components/firma/Sparkline";
 import { Chip } from "@/components/ui/Boton";
 import { PanelPestana, Pestanas } from "@/components/ui/Pestanas";
+import { MarcaOculto } from "@/components/shell/MarcaOculto";
+import { useApp } from "@/components/shell/Estado";
+import type { IdFuncion } from "@/components/shell/catalogo";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
 import { useReducirMovimiento } from "@/lib/movimiento";
@@ -248,7 +251,17 @@ function BarraDelta({ delta, max }: { delta: number; max: number }) {
 
 export function VistaTendencias() {
   const [periodo, setPeriodo] = useState<Periodo>("h24");
-  const [senal, setSenal] = useState("medios");
+  const { puedeUsar } = useApp();
+  /* Solo las señales que el radar tiene habilitadas; si la elegida se apaga, se abre la primera que quede. */
+  const senales = (
+    [
+      { id: "medios", nombre: "Medios", funcion: "tendencias:medios" },
+      { id: "trends", nombre: "Google Trends", funcion: "tendencias:trends" },
+    ] as const satisfies readonly { id: string; nombre: string; funcion: IdFuncion }[]
+  ).filter((o) => puedeUsar(o.funcion));
+  const [elegida, setSenal] = useState("medios");
+  const senal = senales.some((o) => o.id === elegida) ? elegida : (senales[0]?.id ?? elegida);
+  const conMapa = puedeUsar("tendencias:mapa");
   const ranking = [...temas].sort((a, b) => b.delta - a.delta);
   const [elegido, setElegido] = useState(ranking[0].tema);
   const maxDelta = Math.max(...temas.map((t) => Math.abs(t.delta)));
@@ -268,14 +281,11 @@ export function VistaTendencias() {
         valor={senal}
         onCambio={setSenal}
         etiqueta="Señal"
-        opciones={[
-          { id: "medios", nombre: "Medios" },
-          { id: "trends", nombre: "Google Trends" },
-        ]}
+        opciones={senales.map((o) => ({ id: o.id, nombre: <>{o.nombre}<MarcaOculto id={o.funcion} compacta /></> }))}
       >
         <PanelPestana value="medios" className="pt-6 outline-none">
           {/* Arriba: la tendencia a la izquierda y el mapa de actores a la derecha */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className={cn("grid grid-cols-1 gap-6", conMapa && "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
             <Tarjeta className="min-w-0 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -303,9 +313,12 @@ export function VistaTendencias() {
               </div>
             </Tarjeta>
 
-            <Tarjeta className="min-w-0 md:p-6">
-              <MapaActores alto={380} />
-            </Tarjeta>
+            {conMapa && (
+              <Tarjeta className="min-w-0 md:p-6">
+                <MarcaOculto id="tendencias:mapa" className="mb-3" />
+                <MapaActores alto={380} />
+              </Tarjeta>
+            )}
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -386,7 +399,7 @@ export function VistaTendencias() {
 
         {/* Google Trends: solo la línea de tendencia y el mapa de actores */}
         <PanelPestana value="trends" className="pt-6 outline-none">
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className={cn("grid grid-cols-1 gap-6", conMapa && "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
             <Tarjeta className="min-w-0 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -419,9 +432,12 @@ export function VistaTendencias() {
               </div>
             </Tarjeta>
 
-            <Tarjeta className="min-w-0 md:p-6">
-              <MapaActores alto={380} />
-            </Tarjeta>
+            {conMapa && (
+              <Tarjeta className="min-w-0 md:p-6">
+                <MarcaOculto id="tendencias:mapa" className="mb-3" />
+                <MapaActores alto={380} />
+              </Tarjeta>
+            )}
           </div>
         </PanelPestana>
       </Pestanas>

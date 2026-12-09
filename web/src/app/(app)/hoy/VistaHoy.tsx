@@ -3,7 +3,7 @@
 import { motion, type Variants } from "framer-motion";
 import { ArrowDown, ArrowRight, Newspaper, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Boton } from "@/components/ui/Boton";
 import { DatosEjemplo } from "@/components/firma/Basicos";
@@ -14,6 +14,8 @@ import { RadarRetro } from "@/components/firma/RadarRetro";
 import { SelloVeredicto } from "@/components/firma/SelloVeredicto";
 import { TarjetaNoticia, veredictoDe } from "@/components/firma/TarjetaNoticia";
 import { useApp, type BloqueHoy } from "@/components/shell/Estado";
+import { MarcaOculto } from "@/components/shell/MarcaOculto";
+import { nombreCliente } from "@/components/shell/Shell";
 import { useNavegacionNoticias } from "@/components/shell/useNavegacionNoticias";
 import { Insignia } from "@/components/ui/Insignia";
 import { Tarjeta } from "@/components/ui/Tarjeta";
@@ -206,9 +208,16 @@ function BarraBrief({
 const enlaceSeccion ="inline-flex min-h-11 items-center gap-1 text-chico font-medium text-signal hover:text-signal-hover md:min-h-0";
 
 export function VistaHoy() {
-  const { abrirNoticia, ideas, modo, vistaUsuario, puedeVer, radarActivo } = useApp();
-  /* El admin ve todo; el usuario, solo los bloques que el admin dejó encendidos. */
-  const ver = (b: BloqueHoy) => modo === "admin" || vistaUsuario.bloquesHoy[b];
+  const { abrirNoticia, ideas, modo, puedeUsar, radarActivo } = useApp();
+  /* El admin ve todo; el usuario, solo los bloques que el admin dejó encendidos en este radar. */
+  const ver = (b: BloqueHoy) => puedeUsar(`hoy:${b}`);
+  /* Bloques en el orden que eligió el admin para este radar. */
+  const orden = radarActivo.vista.ordenHoy.filter(ver);
+  const conFuentes = orden.includes("fuentes");
+  const principales = orden.filter((b) => b !== "fuentes");
+  /* Si las cifras van primero, ocupan todo el ancho, como siempre; la columna de medios empieza debajo. */
+  const cifrasArriba = conFuentes && principales[0] === "cifras";
+  const filaMedios = { "--fila": `${cifrasArriba ? 2 : 1} / span ${Math.max(1, principales.length - (cifrasArriba ? 1 : 0))}` } as CSSProperties;
   const primera = useEsPrimeraCarga();
   const { clave, resto } = useMemo(() => hechosClave(porRelevancia(noticias)), []);
   /* J/K recorren las noticias en el mismo orden en que se ven. */
@@ -263,19 +272,31 @@ export function VistaHoy() {
             <RadarRetro className="h-14 w-14 md:h-20 md:w-20" />
           </div>
           <p className="mt-1 text-cuerpo text-muted">
-            ¡<span className="font-medium text-text">{vistaUsuario.cliente}</span>, aquí está tu radar!
+            ¡<span className="font-medium text-text">{nombreCliente(radarActivo)}</span>, aquí está tu radar!
           </p>
         </div>
         <DatosEjemplo className="lg:hidden" />
       </motion.header>
 
-      {/* Cifras del día: todas se cuentan de los datos, ninguna es inventada */}
-      {/* Hechos clave arriba y grande; debajo, en 2×2: Tendencias · Ideas / Fuentes · Por verificar */}
-      {ver("cifras") && (
+      {/* Los bloques van en el orden del radar. En escritorio, Medios es una columna a la derecha. */}
+      <div className={cn("mt-6 grid gap-8", conFuentes && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
+      {orden.map((b) => (
+        <div
+          key={b}
+          className={cn("min-w-0", b === "fuentes" ? "lg:col-start-2 lg:self-start lg:[grid-row:var(--fila)]" : "lg:col-start-1", b === "cifras" && cifrasArriba && "lg:col-span-2")}
+          style={b === "fuentes" ? filaMedios : undefined}
+        >
+          <MarcaOculto id={`hoy:${b}`} className="mb-2" />
+          {/* Solo se arma el bloque que toca en esta vuelta. */}
+          {
+            {
+              cifras: () => (
+      /* Cifras del día: todas se cuentan de los datos, ninguna es inventada.
+         Hechos clave arriba y grande; debajo, en 2×2: Tendencias · Ideas / Fuentes · Por verificar */
       <motion.div
         variants={pieza}
         /* Si queda un recuadro pequeño solo en su fila, ocupa todo el ancho. */
-        className={cn("mt-5 grid grid-cols-2 gap-2 md:gap-3", ver("hechos") ? "[&>:last-child:nth-child(even)]:col-span-2" : "[&>:last-child:nth-child(odd)]:col-span-2")}
+        className={cn("grid grid-cols-2 gap-2 md:gap-3", ver("hechos") ? "[&>:last-child:nth-child(even)]:col-span-2" : "[&>:last-child:nth-child(odd)]:col-span-2")}
       >
         {ver("hechos") && <Cifra
           principal
@@ -294,23 +315,19 @@ export function VistaHoy() {
             </ul>
           }
         />}
-        {puedeVer("/tendencias") && <Cifra
+        {puedeUsar("/tendencias") && <Cifra
           etiqueta="Tendencias"
           valor={<><Contador valor={temasEnAlza.length} /><span className="text-lectura font-medium text-muted"> de {temasTendencia.length}</span></>}
           detalle={<>Temas en alza · <span className="whitespace-nowrap"><span className="font-medium text-text">{mayorAlza.tema}</span> <span className="tabular text-signal">+{mayorAlza.delta}&nbsp;%</span></span></>}
           href="/tendencias"
           extra={<Sparkline datos={mayorAlza.d7} ancho={72} alto={32} acento etiqueta={`${mayorAlza.tema}, últimos 7 días`} className="hidden sm:block" />}
         />}
-        {puedeVer("/ideas") && <Cifra etiqueta="Ideas de contenido" valor={<Contador valor={sugeridas.length} />} detalle="Listas para revisar" href="/ideas" />}
+        {puedeUsar("/ideas") && <Cifra etiqueta="Ideas de contenido" valor={<Contador valor={sugeridas.length} />} detalle="Listas para revisar" href="/ideas" />}
         {ver("fuentes") && <Cifra etiqueta="Medios" valor={<><Contador valor={responden} /><span className="text-lectura font-medium text-muted"> de {medios.length}</span></>} detalle={`${medios.length - responden} sin responder`} destino="seccion-medios" />}
-        {puedeVer("/verificacion") && <Cifra etiqueta="Por verificar" valor={<Contador valor={porVerificar.length} />} detalle={`${falsos} marcados como falsos`} href="/verificacion" />}
+        {puedeUsar("/verificacion") && <Cifra etiqueta="Por verificar" valor={<Contador valor={porVerificar.length} />} detalle={`${falsos} marcados como falsos`} href="/verificacion" />}
       </motion.div>
-      )}
-
-      <div className={cn("mt-8 grid gap-8", ver("fuentes") && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
-        <div className="flex min-w-0 flex-col gap-8">
-          {/* Resumen ejecutivo */}
-          {ver("resumen") && (
+              ),
+              resumen: () => (
           <motion.section variants={pieza} aria-labelledby="resumen">
             <Tarjeta className="md:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -334,10 +351,9 @@ export function VistaHoy() {
               </ol>
             </Tarjeta>
           </motion.section>
-          )}
-
-          {/* Hechos clave por relevancia */}
-          {ver("hechos") && (
+              ),
+              hechos: () => (
+          /* Hechos clave por relevancia */
           <section id="seccion-hechos" tabIndex={-1} className={destinoSeccion} aria-labelledby="hechos">
             <motion.div variants={pieza}>
               <EncabezadoSeccion
@@ -345,7 +361,7 @@ export function VistaHoy() {
                 titulo="Hechos clave"
                 ayuda={`Hasta ${MAX_POR_TEMA} por tema, ${MAX_CLAVE} en total, por relevancia.`}
                 accion={
-                  puedeVer("/matriz") && (
+                  puedeUsar("/matriz") && (
                     <Link href="/matriz" className={enlaceSeccion}>
                       Ver en la matriz <ArrowRight size={14} strokeWidth={2} aria-hidden />
                     </Link>
@@ -369,10 +385,9 @@ export function VistaHoy() {
               ))}
             </div>
           </section>
-          )}
-
-          {/* El resto, en lista compacta */}
-          {ver("otros") && (
+              ),
+              otros: () => (
+          /* El resto, en lista compacta */
           <motion.section variants={pieza} aria-labelledby="otros">
             <EncabezadoSeccion
               id="otros"
@@ -414,11 +429,9 @@ export function VistaHoy() {
               </ol>
             </Tarjeta>
           </motion.section>
-          )}
-        </div>
-
-        {/* Columna derecha: fuentes del día. Verificar e ideas viven en sus pestañas. */}
-        {ver("fuentes") && (
+              ),
+              fuentes: () => (
+        /* Fuentes del día. Verificar e ideas viven en sus pestañas. */
         <aside className="flex flex-col gap-6 lg:self-start" aria-label="Medios del día">
           <motion.section variants={pieza} id="seccion-medios" tabIndex={-1} className={destinoSeccion} aria-labelledby="medios-hoy">
             <Tarjeta relleno={false}>
@@ -426,7 +439,7 @@ export function VistaHoy() {
                 <h2 id="medios-hoy" className="text-chico font-semibold">
                   Medios
                 </h2>
-                {puedeVer("/fuentes") && (
+                {puedeUsar("/fuentes") && (
                   <Link href="/fuentes" className={enlaceSeccion}>
                     Ver todo
                   </Link>
@@ -464,7 +477,11 @@ export function VistaHoy() {
             <kbd className="rounded-[4px] border border-border bg-surface px-1">?</kbd> todos los atajos.
           </motion.p>
         </aside>
-        )}
+              ),
+            }[b]()
+          }
+        </div>
+      ))}
       </div>
     </motion.div>
   );

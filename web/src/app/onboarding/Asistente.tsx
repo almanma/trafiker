@@ -1,28 +1,31 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Briefcase, Check, Globe2, User, X } from "lucide-react";
+import { Briefcase, Check, Globe2, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DatosEjemplo } from "@/components/firma/Basicos";
 import { MapaColombia } from "@/components/firma/MapaColombia";
 import { Wordmark } from "@/components/firma/Wordmark";
 import { Boton, Chip } from "@/components/ui/Boton";
-import { Entrada, claseCampo } from "@/components/ui/Campo";
+import { Entrada } from "@/components/ui/Campo";
 import { Insignia } from "@/components/ui/Insignia";
 import { useApp } from "@/components/shell/Estado";
+import { EditorVista } from "@/components/shell/EditorVista";
+import { catalogo, visibleParaUsuario, vistaInicial, type VistaRadar } from "@/components/shell/catalogo";
 import { cn } from "@/lib/cn";
 import { transPanel } from "@/lib/movimiento";
 import { departamentos } from "@/mocks/campanas";
 import { PasoAlcance, alcanceInicial, resumenAlcance, todosLosDepartamentos, type Alcance } from "./PasoAlcance";
 import { MIN_ACTORES, PasoActores, nombreActor, type ActorPropio } from "./PasoActores";
 import { PasoBrief, entregaLista, type Entrega } from "./PasoBrief";
+import { EditorDiscurso } from "./EditorDiscurso";
 import { PasoMedios, nombreLectura, type MedioPropio } from "./PasoMedios";
-import { actividades, briefs, gruposTemas, MAX_POSTURA, MIN_TEMAS, objetivos, profesiones, tonos } from "./opciones";
+import { actividades, briefs, gruposTemas, MAX_POSTURA, MIN_TEMAS, objetivos, profesiones } from "./opciones";
 
-/** 1.1, 1.2 y 2.1 son subpasos; el usuario ve «Paso X de 5». */
+/** 1.1, 1.2 y 2.1 son subpasos; el usuario ve «Paso X de 6». */
 const pasos = [
   { num: "1", nombre: "Territorio" },
   { num: "1.1", nombre: "Tamaño" },
@@ -31,9 +34,12 @@ const pasos = [
   { num: "2.1", nombre: "Actores" },
   { num: "3", nombre: "Temas" },
   { num: "4", nombre: "Discurso" },
-  { num: "5", nombre: "Recepción" },
+  { num: "5", nombre: "Acceso y vista" },
+  { num: "6", nombre: "Recepción" },
 ];
-const TOTAL = 5;
+const TOTAL = 6;
+const PASO_DISCURSO = 6;
+const PASO_VISTA = 7;
 const ULTIMO = pasos.length - 1;
 
 /** 1.2 admite varias profesiones o actividades a la vez. */
@@ -107,11 +113,11 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   // 3
   const [temas, setTemas] = useState<string[]>(["Seguridad", "Movilidad", "Salud"]);
   // 4
-  const [tono, setTono] = useState("Firme");
-  const [claves, setClaves] = useState<string[]>(["seguridad", "Bogotá", "comercio"]);
-  const [nuevaClave, setNuevaClave] = useState("");
-  const [postura, setPostura] = useState("Gestión con resultados medibles; tono firme y sin ataques personales.");
+  const [discurso, setDiscurso] = useState({ tono: "Firme", claves: ["seguridad", "Bogotá", "comercio"], postura: "Gestión con resultados medibles; tono firme y sin ataques personales." });
+  const { tono, claves, postura } = discurso;
   // 5
+  const [vista, setVista] = useState<VistaRadar>(() => vistaInicial());
+  // 6
   const [entrega, setEntrega] = useState<Entrega>({ briefs: ["manana"], correo: true, email: "", whatsapp: false, telefono: "", whatsappSolicitado: false });
 
   const nacional = territorio.length === departamentos.length;
@@ -121,12 +127,6 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   const valorRol = roles.join(", ");
   const valorObjetivo = objetivo === "Otro" ? objetivoOtro.trim() : objetivo;
 
-  const agregarClave = () => {
-    const c = nuevaClave.trim();
-    if (c && !claves.includes(c)) setClaves([...claves, c]);
-    setNuevaClave("");
-  };
-
   /* Qué falta para seguir en cada paso (vacío = se puede seguir). */
   const falta: Record<number, string> = {
     0: !nombreRadar.trim() ? "Ponle nombre al radar." : !protagonista.trim() ? "Escribe quién es el protagonista del radar." : !territorio.length ? "Elige al menos un territorio." : !valorObjetivo ? "Elige el objetivo del radar." : "",
@@ -135,7 +135,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
     4: actores.length + actoresPropios.length < MIN_ACTORES ? `Ingresa al menos ${MIN_ACTORES} actores (llevas ${actores.length + actoresPropios.length}).` : "",
     5: temas.length < MIN_TEMAS ? `Elige al menos ${MIN_TEMAS} temas (llevas ${temas.length}).` : "",
     6: postura.length > MAX_POSTURA ? `La postura pasa de ${MAX_POSTURA} caracteres.` : "",
-    7: !entregaLista(entrega) ? "Elige un brief y completa los datos del canal." : "",
+    8: !entregaLista(entrega) ? "Elige un brief y completa los datos del canal." : "",
   };
   const bloqueo = falta[paso] ?? "";
 
@@ -146,11 +146,15 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
       setAlcance(alcanceInicial(territorio));
       setTerritorioDelAlcance(territorio.join());
     }
+    /* Al llegar a «Acceso y vista», el nombre del cliente arranca igual al protagonista. */
+    if (paso === PASO_DISCURSO && !vista.cliente.trim()) setVista({ ...vista, cliente: protagonista.trim() });
     if (paso === ULTIMO) {
       /* Se guarda como un radar más; queda activo y aparece en el selector de radares.
          Recomendación: cuando exista el radar general, esta configuración debe
          guardarse como un FILTRO sobre la base común, no disparar su propia recolección. */
-      guardarRadar({
+      /* Todo lo que pidió el asistente, menos el correo y el teléfono de Recepción
+         (datos personales: esperan al servidor). */
+      const guardado = guardarRadar({
         id: `r-${Date.now()}`,
         nombre: nombreRadar.trim(),
         protagonista: protagonista.trim(),
@@ -161,8 +165,15 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
         roles: valorRol,
         temas,
         actores: [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)],
+        lecturas,
+        mediosPropios: propios,
+        claves,
+        tono,
+        postura,
         briefs: briefs.filter((b) => entrega.briefs.includes(b.id)).map((b) => b.nombre).join(", "),
+        vista: { ...vista, cliente: vista.cliente.trim() || protagonista.trim() },
       });
+      if (!guardado) return;
       toast.success(`Radar «${nombreRadar.trim()}» guardado`, { description: "Queda activo. Guardado solo en este navegador; nada se envía." });
       router.push(incrustado ? "/admin" : "/hoy");
       return;
@@ -183,6 +194,14 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
     { et: "Actores clave", val: [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)].join(", ") },
     { et: "Temas", val: temas.join(", ") },
     { et: "Tono y palabras clave", val: `${tono} · ${claves.join(", ") || "sin palabras clave"}` },
+    { et: "Cliente", val: vista.cliente.trim() || protagonista.trim() },
+    {
+      et: "Secciones que verá",
+      val: vista.orden
+        .filter((s) => visibleParaUsuario(vista, s))
+        .map((s) => catalogo.find((c) => c.id === s)?.nombre)
+        .join(", "),
+    },
     { et: "Briefs", val: briefs.filter((b) => entrega.briefs.includes(b.id)).map((b) => b.nombre).join(", ") || "Ninguno" },
   ];
 
@@ -216,7 +235,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
 
       <div className={cn("mx-auto w-full max-w-4xl flex-1", incrustado ? "pt-5" : "px-4 pb-28 pt-8")}>
         <nav aria-label="Pasos">
-          <ol className="grid grid-cols-8 gap-1.5">
+          <ol className="grid grid-cols-9 gap-1.5">
             {pasos.map((p, i) => {
               const hecho = i < paso;
               const actual = i === paso;
@@ -382,7 +401,7 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
                 </div>
               )}
 
-              {paso === 6 && (
+              {paso === PASO_DISCURSO && (
                 <div className="mt-1">
                   <h1 className="text-hero">¿Cuál es el tono buscado?</h1>
                   <ul className="mt-3 flex max-w-lectura list-disc flex-col gap-1.5 pl-5 text-cuerpo text-muted marker:text-signal">
@@ -391,59 +410,25 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
                     <li>Las palabras clave se buscan tal cual: si pones «seguridad», «Bogotá» o «comercio», el radar rastrea esas palabras.</li>
                     <li>Esta configuración la manejan los administradores.</li>
                   </ul>
-                  <div className="mt-6 flex flex-col gap-5">
-                    <div>
-                      <p className="text-chico font-medium">Tono</p>
-                      <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Tono">
-                        {tonos.map((t) => (
-                          <Chip key={t} role="radio" aria-checked={tono === t} activo={tono === t} onClick={() => setTono(t)}>
-                            {t}
-                          </Chip>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <label htmlFor="clave" className="text-chico font-medium">
-                        Palabras clave
-                      </label>
-                      <div className="mt-1.5 flex gap-2">
-                        <Entrada
-                          id="clave"
-                          value={nuevaClave}
-                          onChange={(e) => setNuevaClave(e.target.value)}
-                          onKeyDown={(e: KeyboardEvent) => e.key === "Enter" && (e.preventDefault(), agregarClave())}
-                          placeholder="Escribe y pulsa Enter"
-                        />
-                        <Boton onClick={agregarClave} className="md:min-h-10">
-                          Agregar
-                        </Boton>
-                      </div>
-                      <ul className="mt-2.5 flex flex-wrap gap-2">
-                        {claves.map((c) => (
-                          <li key={c}>
-                            <Chip activo onClick={() => setClaves(claves.filter((x) => x !== c))} aria-label={`Quitar ${c}`}>
-                              {c}
-                              <X size={14} strokeWidth={2} aria-hidden />
-                            </Chip>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <label className="flex flex-col gap-1.5 text-chico font-medium">
-                      <span className="flex items-baseline justify-between gap-3">
-                        Postura
-                        <span className="text-dato font-normal text-muted">Máximo ¼ de página</span>
-                      </span>
-                      <textarea value={postura} onChange={(e) => setPostura(e.target.value.slice(0, MAX_POSTURA))} maxLength={MAX_POSTURA} rows={5} className={cn(claseCampo, "h-auto py-2.5 font-normal")} />
-                      <span className={cn("self-end text-dato font-normal tabular", postura.length >= MAX_POSTURA ? "text-falso" : "text-muted")}>
-                        {postura.length}/{MAX_POSTURA}
-                      </span>
-                    </label>
+                  <div className="mt-6">
+                    <EditorDiscurso valor={discurso} onCambio={setDiscurso} />
                   </div>
                 </div>
               )}
 
-              {paso === 7 && (
+              {paso === PASO_VISTA && (
+                <div className="mt-1">
+                  <h1 className="text-hero">¿Qué verá el cliente?</h1>
+                  <p className="mt-2 max-w-lectura text-cuerpo text-muted">
+                    Elige las secciones y funciones de este radar, su orden, y el nombre y logo del cliente. Ya viene una vista de partida; después la puedes cambiar en «Configurar vista».
+                  </p>
+                  <div className="mt-6">
+                    <EditorVista vista={vista} onCambio={setVista} protagonista={protagonista.trim()} />
+                  </div>
+                </div>
+              )}
+
+              {paso === ULTIMO && (
                 <PasoBrief
                   entrega={entrega}
                   onCambio={setEntrega}

@@ -1,62 +1,66 @@
 "use client";
 
 import { MotionConfig } from "framer-motion";
-import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { campanas } from "@/mocks/campanas";
 import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
+import type { MedioPropio } from "@/app/onboarding/PasoMedios";
+import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, vistaInicial, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";
 
-/** admin = ve y configura todo; usuario = ve lo que el admin dejó visible. */
+/** admin = ve y configura todo; usuario = ve lo que el admin dejó visible en el radar activo. */
 export type Modo = "admin" | "usuario";
-export type BloqueHoy = "cifras" | "resumen" | "hechos" | "otros" | "fuentes";
-export interface VistaUsuario {
-  cliente: string;
-  /** hrefs de las pestañas que ve el usuario (Hoy siempre). */
-  pestanas: string[];
-  bloquesHoy: Record<BloqueHoy, boolean>;
-}
-export const vistaUsuarioInicial: VistaUsuario = {
-  cliente: brief.cliente,
-  pestanas: ["/hoy", "/tendencias", "/ideas"],
-  bloquesHoy: { cifras: true, resumen: true, hechos: true, otros: false, fuentes: false },
-};
-const CLAVE_VISTA = "trafiker-vista-v1";
+export type { BloqueHoy } from "./catalogo";
 
-/* Modo y vista viven en localStorage (solo este navegador; nada se envía).
-   Se leen con useSyncExternalStore, igual que el tema. */
-const oyentesVista = new Set<() => void>();
-function suscribirVista(cb: () => void) {
-  oyentesVista.add(cb);
+/* El MODO vive en localStorage (solo este navegador; nada se envía) y se lee con
+   useSyncExternalStore, igual que el tema. La vista de usuario ya no es global:
+   cada radar tiene la suya (ver Radar.vista). */
+const CLAVE_VISTA = "trafiker-vista-v1";
+const oyentes = new Set<() => void>();
+function suscribir(cb: () => void) {
+  oyentes.add(cb);
   window.addEventListener("storage", cb);
   return () => {
-    oyentesVista.delete(cb);
+    oyentes.delete(cb);
     window.removeEventListener("storage", cb);
   };
 }
-function leerVistaGuardada() {
+const avisar = () => oyentes.forEach((f) => f());
+function leer(clave: string) {
   try {
-    return localStorage.getItem(CLAVE_VISTA);
+    return localStorage.getItem(clave);
   } catch {
     return null;
   }
 }
-function guardarVista(modo: Modo, vista: VistaUsuario) {
+const leerModoGuardado = () => leer(CLAVE_VISTA);
+/** Cambia solo el modo y conserva lo demás de la clave v1, por si se vuelve a la versión anterior. */
+function guardarModo(modo: Modo) {
   try {
-    localStorage.setItem(CLAVE_VISTA, JSON.stringify({ modo, vista }));
+    const previo = JSON.parse(localStorage.getItem(CLAVE_VISTA) ?? "{}");
+    localStorage.setItem(CLAVE_VISTA, JSON.stringify({ ...(previo && typeof previo === "object" ? previo : {}), modo }));
   } catch {}
-  oyentesVista.forEach((f) => f());
+  avisar();
 }
+function interpretarModo(raw: string | null): Modo {
+  try {
+    return JSON.parse(raw ?? "{}")?.modo === "usuario" ? "usuario" : "admin";
+  } catch {
+    return "admin";
+  }
+}
+
 /* ───────── Radares: cada cliente o campaña tiene el suyo ─────────
    RECOMENDACIÓN DE ARQUITECTURA (pendiente, ver CLAUDE.md «Arquitectura objetivo»):
    montar una base común con un RADAR GENERAL que recolecte y clasifique cada nota
    una sola vez; cada Radar de esta lista debería ser solo un FILTRO sobre esa base
-   (territorio, temas, actores, medios) más su propio brief. No recolectar por radar.
-   Hoy esto es un prototipo en localStorage; el paso real necesita servidor, usuarios
-   y separación estricta entre clientes. */
+   (territorio, temas, actores, medios, palabras clave) más su propio brief y su vista.
+   No recolectar por radar. Hoy esto es un prototipo en localStorage; el paso real
+   necesita servidor, usuarios y separación estricta entre clientes. */
 export interface Radar {
   id: string;
   nombre: string;
@@ -69,7 +73,17 @@ export interface Radar {
   roles: string;
   temas: string[];
   actores: string[];
+  /** Medios elegidos con su canal: «medio:canal», p. ej. «noticias-uno:youtube». */
+  lecturas: string[];
+  /** Medios que el administrador agregó a mano, con su enlace. */
+  mediosPropios: MedioPropio[];
+  /** Solo para administradores: nunca se muestran en la vista de usuario. */
+  claves: string[];
+  tono: string;
+  postura: string;
   briefs: string;
+  /** Qué ve el usuario de este radar: secciones, funciones, orden e identidad. */
+  vista: VistaRadar;
   /** Radar de muestra que trae el prototipo. */
   ejemplo?: boolean;
 }
@@ -85,42 +99,104 @@ export const radarEjemplo: Radar = {
   temas: ["Seguridad", "Movilidad", "Salud"],
   /* Actores que sí aparecen en las noticias de ejemplo, para que el mapa tenga datos. */
   actores: ["Concejo de Bogotá", "Ministerio de Hacienda", "Gobernación del Cauca", "Ministerio de Salud", "Registraduría Nacional", "Banco de la República"],
+  lecturas: ["el-tiempo:prensa", "la-silla-vacia:prensa", "noticias-uno:youtube"],
+  mediosPropios: [],
+  claves: ["seguridad", "Bogotá", "comercio"],
+  tono: "Firme",
+  postura: "Gestión con resultados medibles; tono firme y sin ataques personales.",
   briefs: "Brief mañana",
+  vista: vistaInicial(brief.cliente),
   ejemplo: true,
 };
-const CLAVE_RADARES = "trafiker-radares-v1";
-function leerRadaresGuardados() {
+
+/* Formato v2: { radares, activo }, con el radar de ejemplo incluido (así su vista
+   también se puede editar). La clave v1 NO se toca: si se vuelve a la versión
+   anterior, esa versión la sigue leyendo (ver design.md, decisión 4). */
+const CLAVE_RADARES = "trafiker-radares-v2";
+const CLAVE_RADARES_V1 = "trafiker-radares-v1";
+
+const texto = (x: unknown) => (typeof x === "string" ? x : "");
+const lista = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : []);
+
+/** Completa un radar guardado: lo que falte queda vacío («sin dato»), nunca inventado. */
+function normalizarRadar(r: Partial<Radar>, vistaVieja?: Partial<VistaRadar>): Radar {
+  const protagonista = texto(r.protagonista);
+  return {
+    id: texto(r.id),
+    nombre: texto(r.nombre),
+    protagonista,
+    creado: texto(r.creado),
+    territorio: texto(r.territorio),
+    objetivo: texto(r.objetivo),
+    tamano: texto(r.tamano),
+    roles: texto(r.roles),
+    temas: lista(r.temas),
+    actores: lista(r.actores),
+    lecturas: lista(r.lecturas),
+    mediosPropios: Array.isArray(r.mediosPropios) ? r.mediosPropios.filter((m) => m && typeof m.nombre === "string") : [],
+    claves: lista(r.claves),
+    tono: texto(r.tono),
+    postura: texto(r.postura),
+    briefs: texto(r.briefs),
+    vista: normalizarVista(r.vista ?? vistaVieja, protagonista),
+    ejemplo: r.ejemplo === true || undefined,
+  };
+}
+
+/**
+ * Convierte el formato v1 al v2, sin escribir nada. Cada radar viejo recibe la
+ * vista global que el administrador había configurado (clave trafiker-vista-v1);
+ * si no había, la vista de partida.
+ */
+function convertirDesdeV1(rawV1: string | null, rawVista: string | null): string | null {
+  if (!rawV1) return null;
   try {
-    return localStorage.getItem(CLAVE_RADARES);
+    const g = JSON.parse(rawV1);
+    const vieja = JSON.parse(rawVista ?? "{}")?.vista;
+    const vistaVieja: Partial<VistaRadar> | undefined =
+      vieja && typeof vieja === "object"
+        ? {
+            cliente: texto(vieja.cliente),
+            apagadas: [
+              ...ordenInicial.filter((s) => s !== "/hoy" && !lista(vieja.pestanas).includes(s)),
+              ...ordenHoyInicial.filter((b) => vieja.bloquesHoy?.[b] === false).map((b) => `hoy:${b}` as const),
+            ],
+          }
+        : undefined;
+    const viejos: Partial<Radar>[] = Array.isArray(g?.radares) ? g.radares.filter((r: Partial<Radar>) => r && r.id && r.nombre && !r.ejemplo) : [];
+    const ejemplo = { ...radarEjemplo, vista: vistaVieja ? normalizarVista(vistaVieja, brief.cliente) : radarEjemplo.vista };
+    return JSON.stringify({ radares: [ejemplo, ...viejos.map((r) => normalizarRadar(r, vistaVieja))], activo: g?.activo });
   } catch {
     return null;
   }
 }
-function guardarRadares(radares: Radar[], activo: string) {
+
+/** Lo guardado en v2; si todavía no existe, lo convertido desde v1 (sin escribirlo). */
+const leerRadaresGuardados = () => leer(CLAVE_RADARES) ?? convertirDesdeV1(leer(CLAVE_RADARES_V1), leer(CLAVE_VISTA));
+
+/** Guarda la lista. Devuelve false si el navegador no tiene espacio (p. ej. por los logos). */
+function guardarRadares(radares: Radar[], activo: string): boolean {
   try {
     localStorage.setItem(CLAVE_RADARES, JSON.stringify({ radares, activo }));
-  } catch {}
-  oyentesVista.forEach((f) => f());
+    return true;
+  } catch {
+    toast.error("No se pudo guardar", { description: "El navegador se quedó sin espacio. Prueba con un logo más liviano o elimina un radar." });
+    return false;
+  } finally {
+    avisar();
+  }
 }
+
 function interpretarRadares(raw: string | null): { radares: Radar[]; activo: string } {
   try {
     const g = raw ? JSON.parse(raw) : null;
-    const propios: Radar[] = Array.isArray(g?.radares) ? g.radares.filter((r: Radar) => r && r.id && r.nombre && !r.ejemplo) : [];
-    const radares = [radarEjemplo, ...propios];
+    const guardados: Radar[] = Array.isArray(g?.radares) ? g.radares.filter((r: Radar) => r && r.id && r.nombre).map((r: Radar) => normalizarRadar(r)) : [];
+    const ejemplo = guardados.find((r) => r.ejemplo) ?? radarEjemplo;
+    const radares = [ejemplo, ...guardados.filter((r) => !r.ejemplo)];
     const activo = radares.some((r) => r.id === g?.activo) ? g.activo : radares[radares.length - 1].id;
     return { radares, activo };
   } catch {
     return { radares: [radarEjemplo], activo: radarEjemplo.id };
-  }
-}
-
-function interpretarVista(raw: string | null): { modo: Modo; vista: VistaUsuario } {
-  try {
-    const g = raw ? JSON.parse(raw) : null;
-    const vista = g?.vista ? { ...vistaUsuarioInicial, ...g.vista, bloquesHoy: { ...vistaUsuarioInicial.bloquesHoy, ...g.vista.bloquesHoy } } : vistaUsuarioInicial;
-    return { modo: g?.modo === "usuario" ? "usuario" : "admin", vista };
-  } catch {
-    return { modo: "admin", vista: vistaUsuarioInicial };
   }
 }
 
@@ -140,15 +216,17 @@ interface EstadoApp {
   setAyudaAbierta: (v: boolean) => void;
   modo: Modo;
   setModo: (m: Modo) => void;
-  vistaUsuario: VistaUsuario;
-  setVistaUsuario: (v: VistaUsuario) => void;
-  /** ¿Se ve esta pestaña en el modo actual? */
-  puedeVer: (href: string) => boolean;
+  /** ¿Se ve esta sección o función en el modo actual y en el radar activo? Admin: todo. */
+  puedeUsar: (id: IdElemento) => boolean;
+  /** true si el elemento está apagado para el usuario del radar activo (para marcarlo al admin). */
+  ocultoParaUsuario: (id: IdElemento) => boolean;
   radares: Radar[];
   radarActivo: Radar;
   setRadarActivo: (id: string) => void;
-  /** Guarda un radar nuevo y lo deja activo. */
-  guardarRadar: (r: Radar) => void;
+  /** Guarda un radar nuevo y lo deja activo. false si no hubo espacio. */
+  guardarRadar: (r: Radar) => boolean;
+  /** Cambia campos de un radar existente. false si no hubo espacio. */
+  actualizarRadar: (id: string, cambios: Partial<Radar>) => boolean;
   eliminarRadar: (id: string) => void;
 }
 
@@ -174,18 +252,30 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
   const [ideas, setIdeas] = useState<Idea[]>(ideasIniciales);
   const [paletaAbierta, setPaletaAbierta] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
-  const crudo = useSyncExternalStore(suscribirVista, leerVistaGuardada, () => null);
-  const { modo, vista: vistaUsuario } = useMemo(() => interpretarVista(crudo), [crudo]);
-  const setModo = useCallback((m: Modo) => guardarVista(m, vistaUsuario), [vistaUsuario]);
-  const setVistaUsuario = useCallback((v: VistaUsuario) => guardarVista(modo, v), [modo]);
-  const crudoRadares = useSyncExternalStore(suscribirVista, leerRadaresGuardados, () => null);
+  const modo = interpretarModo(useSyncExternalStore(suscribir, leerModoGuardado, () => null));
+  const setModo = useCallback((m: Modo) => guardarModo(m), []);
+  const crudoRadares = useSyncExternalStore(suscribir, leerRadaresGuardados, () => null);
   const { radares, activo } = useMemo(() => interpretarRadares(crudoRadares), [crudoRadares]);
   const radarActivo = radares.find((r) => r.id === activo) ?? radares[0];
-  const propios = useMemo(() => radares.filter((r) => !r.ejemplo), [radares]);
-  const setRadarActivo = useCallback((id: string) => guardarRadares(propios, id), [propios]);
-  const guardarRadar = useCallback((r: Radar) => guardarRadares([...propios, r], r.id), [propios]);
-  const eliminarRadar = useCallback((id: string) => guardarRadares(propios.filter((r) => r.id !== id), activo === id ? radarEjemplo.id : activo), [propios, activo]);
-  const puedeVer = useCallback((href: string) => modo === "admin" || href === "/hoy" || vistaUsuario.pestanas.includes(href), [modo, vistaUsuario]);
+  /* La primera vez con esta versión, deja escrito en v2 lo convertido desde v1 (una sola vez). */
+  useEffect(() => {
+    if (leer(CLAVE_RADARES) === null && leer(CLAVE_RADARES_V1) !== null) {
+      const { radares: r, activo: a } = interpretarRadares(leerRadaresGuardados());
+      guardarRadares(r, a);
+    }
+  }, []);
+  const setRadarActivo = useCallback((id: string) => void guardarRadares(radares, id), [radares]);
+  const guardarRadar = useCallback((r: Radar) => guardarRadares([...radares, r], r.id), [radares]);
+  const actualizarRadar = useCallback(
+    (id: string, cambios: Partial<Radar>) => guardarRadares(radares.map((r) => (r.id === id ? { ...r, ...cambios, id: r.id, ejemplo: r.ejemplo } : r)), activo),
+    [radares, activo],
+  );
+  const eliminarRadar = useCallback(
+    (id: string) => void guardarRadares(radares.filter((r) => r.id !== id || r.ejemplo), activo === id ? radarEjemplo.id : activo),
+    [radares, activo],
+  );
+  const ocultoParaUsuario = useCallback((id: IdElemento) => !visibleParaUsuario(radarActivo.vista, id), [radarActivo.vista]);
+  const puedeUsar = useCallback((id: IdElemento) => modo === "admin" || !ocultoParaUsuario(id), [modo, ocultoParaUsuario]);
 
   const alternarTema = useCallback(() => {
     const nuevo = leerTema() === "dark" ? "light" : "dark";
@@ -236,16 +326,16 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       setAyudaAbierta,
       modo,
       setModo,
-      vistaUsuario,
-      setVistaUsuario,
-      puedeVer,
+      puedeUsar,
+      ocultoParaUsuario,
       radares,
       radarActivo,
       setRadarActivo,
       guardarRadar,
+      actualizarRadar,
       eliminarRadar,
     }),
-    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, vistaUsuario, setVistaUsuario, puedeVer, radares, radarActivo, setRadarActivo, guardarRadar, eliminarRadar],
+    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar],
   );
 
   return (

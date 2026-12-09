@@ -1,61 +1,35 @@
 "use client";
 
-import { Check, Eye, Lock, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Eye, Plus, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { EditorDiscurso } from "@/app/onboarding/EditorDiscurso";
+import { nombreLectura } from "@/app/onboarding/PasoMedios";
 import { Boton, Chip } from "@/components/ui/Boton";
-import { Entrada } from "@/components/ui/Campo";
 import { Tarjeta } from "@/components/ui/Tarjeta";
-import { useApp, vistaUsuarioInicial, type BloqueHoy } from "@/components/shell/Estado";
+import { useApp } from "@/components/shell/Estado";
+import { EditorVista } from "@/components/shell/EditorVista";
+import { bloquesHoy, visibleParaUsuario, vistaInicial } from "@/components/shell/catalogo";
+import { seccionesEnOrden } from "@/components/shell/Navegacion";
+import { nombreCliente } from "@/components/shell/Shell";
 import { Insignia } from "@/components/ui/Insignia";
-import { secciones } from "@/components/shell/Navegacion";
 import { cn } from "@/lib/cn";
 
-const bloques: { id: BloqueHoy; nombre: string; ayuda: string }[] = [
-  { id: "cifras", nombre: "Recuadros de cifras", ayuda: "Hechos clave, tendencias, ideas, fuentes, verificar" },
-  { id: "resumen", nombre: "Resumen ejecutivo", ayuda: "Los 3 puntos generados por IA" },
-  { id: "hechos", nombre: "Hechos clave", ayuda: "6 noticias, 2 por tema" },
-  { id: "otros", nombre: "Otros hechos", ayuda: "Lista compacta del resto" },
-  { id: "fuentes", nombre: "Medios", ayuda: "Estado de cada medio" },
-];
-
-/** Interruptor accesible (role=switch). */
-function Interruptor({ on, onClick, etiqueta, ayuda, bloqueado }: { on: boolean; onClick?: () => void; etiqueta: string; ayuda?: string; bloqueado?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={bloqueado}
-      onClick={onClick}
-      className="flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-b-0 hover:bg-surface-2 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-chico font-medium">
-          {etiqueta}
-          {bloqueado && <Lock size={12} strokeWidth={2} aria-label="Siempre visible" className="text-muted" />}
-        </span>
-        {ayuda && <span className="block text-dato text-muted">{ayuda}</span>}
-      </span>
-      <span className={cn("relative h-5 w-9 shrink-0 rounded-pildora transition-colors", on ? "bg-signal" : "bg-border-strong", bloqueado && "opacity-60")} aria-hidden>
-        <span className={cn("absolute top-0.5 h-4 w-4 rounded-pildora bg-surface shadow-e1 transition-transform", on ? "translate-x-4" : "translate-x-0.5")} />
-      </span>
-    </button>
-  );
-}
+const esEnlace = (u: string) => /^https?:\/\//i.test(u);
 
 export function VistaAdmin() {
-  const { vistaUsuario: v, setVistaUsuario, setModo, radares, radarActivo, setRadarActivo, eliminarRadar } = useApp();
+  const { setModo, radares, radarActivo: r, setRadarActivo, actualizarRadar, eliminarRadar } = useApp();
+  const router = useRouter();
   /* Abre la vista de usuario del radar elegido. */
   const verRadar = (id: string) => {
     setRadarActivo(id);
     setModo("usuario");
     router.push("/hoy");
   };
-  const router = useRouter();
-  const alternarPestana = (href: string) =>
-    setVistaUsuario({ ...v, pestanas: v.pestanas.includes(href) ? v.pestanas.filter((p) => p !== href) : [...v.pestanas, href] });
-  const visibles = secciones.filter((s) => s.href === "/hoy" || v.pestanas.includes(s.href));
+  const v = r.vista;
+  const visibles = seccionesEnOrden(v.orden).filter((s) => visibleParaUsuario(v, s.href));
+  const bloquesVisibles = v.ordenHoy.filter((b) => visibleParaUsuario(v, `hoy:${b}`));
+  const medios = [...r.lecturas.map((l) => ({ nombre: nombreLectura(l), url: "" })), ...r.mediosPropios.map((m) => ({ nombre: `${m.nombre} (propio)`, url: m.url }))];
 
   return (
     <div>
@@ -63,19 +37,13 @@ export function VistaAdmin() {
         <div>
           <p className="text-dato font-medium text-signal">Administrador</p>
           <h1 className="mt-1 text-hero">Vista de usuario</h1>
-          <p className="mt-1 max-w-lectura text-cuerpo text-muted">Decide qué ve tu cliente. Los cambios se guardan solos en este navegador.</p>
+          <p className="mt-1 max-w-lectura text-cuerpo text-muted">Decide qué ve cada cliente, radar por radar. Los cambios se guardan solos en este navegador.</p>
         </div>
-        <div className="flex gap-2">
-          <Boton variante="fantasma" onClick={() => setVistaUsuario(vistaUsuarioInicial)}>
-            <RotateCcw size={14} strokeWidth={2} aria-hidden /> Restablecer
+        <div className="flex flex-wrap gap-2">
+          <Boton variante="fantasma" onClick={() => actualizarRadar(r.id, { vista: vistaInicial(r.protagonista ?? "") })}>
+            <RotateCcw size={14} strokeWidth={2} aria-hidden /> Restablecer este radar
           </Boton>
-          <Boton
-            variante="primario"
-            onClick={() => {
-              setModo("usuario");
-              router.push("/hoy");
-            }}
-          >
+          <Boton variante="primario" onClick={() => verRadar(r.id)}>
             <Eye size={14} strokeWidth={2} aria-hidden /> Ver como usuario
           </Boton>
         </div>
@@ -89,39 +57,40 @@ export function VistaAdmin() {
               <h2 id="titulo-radares" className="text-chico font-semibold">
                 Radares <span className="font-normal text-muted tabular">({radares.length})</span>
               </h2>
-              <p className="text-dato text-muted">Toca el nombre de un radar para abrir su vista de usuario.</p>
+              <p className="text-dato text-muted">Toca el nombre de un radar para abrir su vista de usuario. «Activar» lo deja listo para configurarlo aquí abajo.</p>
             </div>
             <Link href="/configurar" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-chico font-medium shadow-e1 hover:bg-surface-2">
               <Plus size={14} strokeWidth={2} aria-hidden /> Nuevo radar
             </Link>
           </div>
           <ul>
-            {radares.map((r) => {
-              const activo = r.id === radarActivo.id;
+            {radares.map((x) => {
+              const activo = x.id === r.id;
               return (
-                <li key={r.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-3 last:border-b-0", activo && "bg-signal-suave/50")}>
+                <li key={x.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-3 last:border-b-0", activo && "bg-signal-suave/50")}>
                   <div className="min-w-0 flex-1">
-                    <button type="button" onClick={() => verRadar(r.id)} className="text-left text-cuerpo font-semibold text-signal underline-offset-2 hover:underline">
-                      {r.nombre}
+                    <button type="button" onClick={() => verRadar(x.id)} className="text-left text-cuerpo font-semibold text-signal underline-offset-2 hover:underline">
+                      {x.nombre}
                     </button>
                     <p className="text-dato text-muted">
-                      {r.protagonista ? `${r.protagonista} · ` : ""}{r.territorio} · {r.objetivo} · {r.tamano}
+                      {x.protagonista ? `${x.protagonista} · ` : ""}
+                      {x.territorio} · {x.objetivo} · {x.tamano}
                     </p>
                     <p className="text-dato text-muted">
-                      {r.temas.length} temas · {r.actores.length} actores · {r.briefs || "sin brief"}
+                      {x.temas.length} temas · {x.actores.length} actores · {x.lecturas.length + x.mediosPropios.length} medios · {x.briefs || "sin brief"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {r.ejemplo && <Insignia>Ejemplo</Insignia>}
+                    {x.ejemplo && <Insignia>Ejemplo</Insignia>}
                     {activo ? (
                       <Insignia tono="marca">Activo</Insignia>
                     ) : (
-                      <Boton tamano="sm" variante="secundario" onClick={() => setRadarActivo(r.id)}>
+                      <Boton tamano="sm" variante="secundario" onClick={() => setRadarActivo(x.id)}>
                         Activar
                       </Boton>
                     )}
-                    {!r.ejemplo && (
-                      <Boton tamano="sm" variante="fantasma" onClick={() => eliminarRadar(r.id)} aria-label={`Eliminar ${r.nombre}`}>
+                    {!x.ejemplo && (
+                      <Boton tamano="sm" variante="fantasma" onClick={() => eliminarRadar(x.id)} aria-label={`Eliminar ${x.nombre}`}>
                         <Trash2 size={14} strokeWidth={2} aria-hidden />
                       </Boton>
                     )}
@@ -133,69 +102,75 @@ export function VistaAdmin() {
         </Tarjeta>
       </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex flex-col gap-6">
-          <Tarjeta>
-            <label htmlFor="cliente" className="text-chico font-semibold">
-              Nombre del cliente
-            </label>
-            <p className="text-dato text-muted">Aparece en el saludo de Hoy.</p>
-            <Entrada id="cliente" value={v.cliente} onChange={(e) => setVistaUsuario({ ...v, cliente: e.target.value })} className="mt-2 max-w-sm" />
-          </Tarjeta>
+      <section aria-labelledby="titulo-config" className="mt-8">
+        <h2 id="titulo-config" className="text-tarjeta">
+          Configuración de «{r.nombre}»
+        </h2>
+        <p className="mt-1 text-dato text-muted">Solo afecta a este radar. Para configurar otro, actívalo en la lista de arriba.</p>
 
-          <Tarjeta relleno={false}>
-            <div className="border-b border-border px-4 py-3">
-              <h2 className="text-chico font-semibold">Pestañas del menú</h2>
-              <p className="text-dato text-muted">Las que apagues desaparecen del menú y de los recuadros de Hoy.</p>
-            </div>
-            {secciones.map((s) => (
-              <Interruptor key={s.href} etiqueta={s.nombre} on={s.href === "/hoy" || v.pestanas.includes(s.href)} bloqueado={s.href === "/hoy"} onClick={() => alternarPestana(s.href)} />
-            ))}
-          </Tarjeta>
+        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <EditorVista vista={v} protagonista={r.protagonista} onCambio={(vista) => actualizarRadar(r.id, { vista })} />
 
-          <Tarjeta relleno={false}>
-            <div className="border-b border-border px-4 py-3">
-              <h2 className="text-chico font-semibold">Bloques de Hoy</h2>
-              <p className="text-dato text-muted">Lo que se muestra en la pestaña principal.</p>
-            </div>
-            {bloques.map((b) => (
-              <Interruptor
-                key={b.id}
-                etiqueta={b.nombre}
-                ayuda={b.ayuda}
-                on={v.bloquesHoy[b.id]}
-                onClick={() => setVistaUsuario({ ...v, bloquesHoy: { ...v.bloquesHoy, [b.id]: !v.bloquesHoy[b.id] } })}
-              />
-            ))}
-          </Tarjeta>
+            {/* Datos del radar que el usuario nunca ve */}
+            <Tarjeta>
+              <h2 className="text-chico font-semibold">Discurso y medios</h2>
+              <p className="text-dato text-muted">Solo administradores: el cliente no ve estos datos. Lo vacío aparece como «sin dato».</p>
+              <div className="mt-4">
+                <EditorDiscurso sinDato valor={{ tono: r.tono, claves: r.claves, postura: r.postura }} onCambio={(d) => actualizarRadar(r.id, d)} />
+              </div>
+              <p className="mt-5 text-chico font-medium">Medios</p>
+              {medios.length ? (
+                <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                  {medios.map((m) => (
+                    <li key={m.nombre} className="rounded-pildora border border-border px-2.5 py-0.5 text-dato">
+                      {m.url && esEnlace(m.url) ? (
+                        <a href={m.url} target="_blank" rel="noreferrer" className="text-signal underline-offset-2 hover:underline">
+                          {m.nombre}
+                        </a>
+                      ) : (
+                        m.nombre
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-dato text-muted">Sin dato.</p>
+              )}
+            </Tarjeta>
+          </div>
+
+          {/* Resumen en vivo de lo que verá el usuario */}
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <Tarjeta>
+              <h2 className="text-chico font-semibold">Así lo verá {nombreCliente(r)}</h2>
+              <p className="mt-3 text-dato font-medium text-muted">Menú</p>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                {visibles.map((s) => (
+                  <li key={s.href}>
+                    <Chip activo>
+                      <s.Icono size={14} strokeWidth={1.75} aria-hidden /> {s.nombre}
+                    </Chip>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-dato font-medium text-muted">En Hoy, en este orden</p>
+              <ul className="mt-1.5 flex flex-col gap-1">
+                {v.ordenHoy.map((b) => {
+                  const on = bloquesVisibles.includes(b);
+                  return (
+                    <li key={b} className={cn("flex items-center gap-2 text-chico", on ? "text-text" : "text-muted line-through")}>
+                      <Check size={14} strokeWidth={2} aria-hidden className={on ? "text-signal" : "invisible"} />
+                      {bloquesHoy.find((x) => x.id === b)?.nombre}
+                      <span className="sr-only">{on ? "(visible)" : "(oculto)"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Tarjeta>
+          </aside>
         </div>
-
-        {/* Resumen en vivo de lo que verá el usuario */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <Tarjeta>
-            <h2 className="text-chico font-semibold">Así lo verá {v.cliente || "el cliente"}</h2>
-            <p className="mt-3 text-dato font-medium text-muted">Menú</p>
-            <ul className="mt-1.5 flex flex-wrap gap-1.5">
-              {visibles.map((s) => (
-                <li key={s.href}>
-                  <Chip activo>
-                    <s.Icono size={14} strokeWidth={1.75} aria-hidden /> {s.nombre}
-                  </Chip>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-dato font-medium text-muted">En Hoy</p>
-            <ul className="mt-1.5 flex flex-col gap-1">
-              {bloques.map((b) => (
-                <li key={b.id} className={cn("flex items-center gap-2 text-chico", v.bloquesHoy[b.id] ? "text-text" : "text-muted line-through")}>
-                  <Check size={14} strokeWidth={2} aria-hidden className={v.bloquesHoy[b.id] ? "text-signal" : "invisible"} />
-                  {b.nombre}
-                </li>
-              ))}
-            </ul>
-          </Tarjeta>
-        </aside>
-      </div>
+      </section>
     </div>
   );
 }

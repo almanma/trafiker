@@ -6,14 +6,16 @@ import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { noticias } from "@/mocks/noticias";
 import { useApp } from "./Estado";
-import { secciones, secundarias } from "./Navegacion";
+import { seccionesEnOrden, secundarias } from "./Navegacion";
 
 /**
  * Paleta de comandos (⌘K). Vive en su propio archivo para que cmdk (~19 KB)
  * se descargue solo la primera vez que alguien la abre, no en cada página.
  */
 export function Paleta() {
-  const { paletaAbierta, setPaletaAbierta, abrirNoticia, alternarTema, setAyudaAbierta } = useApp();
+  const { paletaAbierta, setPaletaAbierta, abrirNoticia, alternarTema, setAyudaAbierta, puedeUsar, radarActivo, modo } = useApp();
+  /* Solo lo que se ve en el radar activo; las pantallas de administrador, solo para el admin. */
+  const destinos = [...seccionesEnOrden(radarActivo.vista.orden).filter((s) => puedeUsar(s.href)), ...(modo === "admin" ? secundarias : [])];
   const router = useRouter();
   const ir = (href: string) => {
     setPaletaAbierta(false);
@@ -38,7 +40,7 @@ export function Paleta() {
             <Command.List className="max-h-[60vh] overflow-y-auto py-2">
               <Command.Empty className="px-4 py-6 text-chico text-muted">Nada con ese nombre. Prueba con un tema o un medio.</Command.Empty>
               <Command.Group heading="Ir a" className={grupoCls}>
-                {[...secciones, ...secundarias].map((s) => (
+                {destinos.map((s) => (
                   <Command.Item key={s.href} value={`ir ${s.nombre}`} onSelect={() => ir(s.href)} className={itemCls}>
                     <s.Icono size={16} strokeWidth={1.5} aria-hidden className="text-muted" />
                     {s.nombre}
