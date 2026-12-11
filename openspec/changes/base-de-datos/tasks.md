@@ -13,7 +13,7 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 ## 2. Red de seguridad para la lógica del criterio
 
 - [x] 2.1 Mover `web/src/lib/criterio.ts` y `web/src/lib/calibracion.ts` a `web/src/dominio/`, junto con el catálogo de departamentos que hoy está en `mocks/campanas.ts`, sin cambiar su comportamiento. Verificar que `npx next build` pasa y que Hoy, Tendencias y Calibrar se ven igual que antes.
-- [ ] 2.2 Escribir pruebas con Vitest del criterio: coincidencia por nombre, otros nombres, actor, tema y palabra clave; notas nacionales; nivel; orden; y el texto de «Entró por…» en las versiones de administrador y de usuario. Verificar que `npx vitest run` pasa y que la versión de usuario nunca contiene la palabra clave.
+- [x] 2.2 Escribir pruebas con Vitest del criterio: coincidencia por nombre, otros nombres, actor, tema y palabra clave; notas nacionales; nivel; orden; y el texto de «Entró por…» en las versiones de administrador y de usuario. Verificar que `npx vitest run` pasa y que la versión de usuario nunca contiene la palabra clave.
 - [ ] 2.3 Escribir pruebas con Vitest de la calibración: medir, sugerir y aplicar un ajuste, incluido el caso «8 de 10» de la spec y el caso sin marcas. Verificar que `npx vitest run` pasa.
 
 ## 3. Modelo de datos
