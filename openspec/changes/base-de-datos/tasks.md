@@ -30,7 +30,7 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 
 - [x] 4.1 Completar la sección «Seguridad» de `design.md`: las funciones `private.is_admin()` y `private.has_radar_access()` y una regla de lectura y escritura por tabla, a partir de las columnas «Lee» y «Escribe». Verificar que `openspec validate base-de-datos --strict` sigue pasando y que Majo lo revisó.
 - [x] 4.2 Crear la migración de permisos (RLS) con esas funciones y reglas. Verificar con `supabase db reset`.
-- [ ] 4.3 Agregar los triggers que escriben en `audit_log` cada cambio de configuración de radares, clientes y pertenencias, con quién, cuándo y qué cambió. Verificar con una prueba pgTAP que quitar la palabra clave «metro» deja una fila con la cuenta y la fecha.
+- [x] 4.3 Agregar los triggers que escriben en `audit_log` cada cambio de configuración de radares, clientes y pertenencias, con quién, cuándo y qué cambió. Verificar con una prueba pgTAP que quitar la palabra clave «metro» deja una fila con la cuenta y la fecha.
 - [ ] 4.4 Escribir las pruebas pgTAP de la spec `cuentas-y-permisos`: un cliente no ve radares, ideas ni briefs de otro cliente; no recibe palabras clave, postura, relaciones, motivos completos, marcas ni el registro de cambios aunque los pida directamente; no puede cambiar su propio rol; y un asesor de dos clientes ve los dos. Verificar que `supabase test db` pasa.
 - [ ] 4.5 Escribir las pruebas pgTAP de la spec `base-comun-de-notas`: un cliente no puede escribir medios, notas, hechos, verificaciones ni tendencias, y dos radares leen la misma verificación. Verificar que `supabase test db` pasa.
 
