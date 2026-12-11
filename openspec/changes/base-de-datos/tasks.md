@@ -8,7 +8,7 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 - [x] 1.2 Revisar con `gh pr list` y `gh pr diff --name-only` que ningún PR abierto de Alejandro toque `VistaHoy.tsx`, `Estado.tsx`, `Shell.tsx` o `web/src/lib/`, y avisarle que este cambio los va a tocar. Verificar que el aviso quedó como comentario en el PR de este cambio.
 - [x] 1.3 Con OK de Majo, instalar en `web/` `@supabase/supabase-js`, `@supabase/ssr` y `zod`, y como dependencia de desarrollo `vitest` (versión 4: la 5 pide tipos de Node 22 y el proyecto usa los de Node 20). Verificar que `npm run lint` y `npx next build` siguen pasando.
 - [x] 1.4 Crear `.env.example` en la raíz y en `web/`, solo con nombres de variables (en `web/`: `DATA_SOURCE`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`; en la raíz, para la recolección: `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`), y explicar cada una en `CONTRIBUTING.md`: qué es, en qué ambiente se usa y cuál nunca va al navegador. Verificar que ningún `.env.example` tiene valores.
-- [ ] 1.5 Con OK de Majo, arrancar la base local con `supabase start`. Verificar que Supabase Studio abre en `http://127.0.0.1:54323`.
+- [x] 1.5 Con OK de Majo, arrancar la base local con `supabase start`. Verificar que Supabase Studio abre en `http://127.0.0.1:54323`.
 
 ## 2. Red de seguridad para la lógica del criterio
 
