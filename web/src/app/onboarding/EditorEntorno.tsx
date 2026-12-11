@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Entrada, Selector } from "@/components/ui/Campo";
-import { relacionesActor, type Relacion } from "@/lib/criterio";
+import { relacionesActor, type Relacion } from "@/dominio/criterio";
 
 /**
  * Otros nombres del protagonista (apodo, nombre corto o cuenta). Una nota que

@@ -8,8 +8,8 @@ import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
-import { esRelacion, territorioDesdeTexto, type Relacion } from "@/lib/criterio";
-import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/lib/calibracion";
+import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
+import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
 import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, vistaInicial, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";

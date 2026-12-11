@@ -24,7 +24,7 @@ import { useEsPrimeraCarga } from "@/lib/movimiento";
 import { fechaLarga } from "@/lib/fecha";
 import { medios } from "@/mocks/medios";
 import { brief, notasDeHoy } from "@/mocks/noticias";
-import { seleccionar } from "@/lib/criterio";
+import { seleccionar } from "@/dominio/criterio";
 import { EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
 import { temas as temasTendencia } from "@/mocks/tendencias";
 import { Sparkline } from "@/components/firma/Sparkline";

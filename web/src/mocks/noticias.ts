@@ -1,5 +1,5 @@
 import { urlEjemplo } from "./medios";
-import type { NotaComun } from "@/lib/criterio";
+import type { NotaComun } from "@/dominio/criterio";
 import type { Articulo, Noticia, Tono } from "./tipos";
 
 /* Noticias FICTICIAS y genéricas (sin personas reales). Solo para la UI. */
