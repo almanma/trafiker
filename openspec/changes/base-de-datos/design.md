@@ -323,6 +323,20 @@ Los permisos (RLS, funciones `private.is_admin()` y `private.has_radar_access()`
 | `departamentos` | `territories` | id, nombre, abr | la posición en el mapa se queda en el código | `abr` → `abreviatura` | D6 y D2. |
 | `Modo` (`localStorage`) | `memberships.rol` | — | — | `admin` / `usuario` → `admin` / `cliente` | Deja de ser una preferencia y pasa a ser un permiso. |
 
+### Ajustes al implementar (grupo 3)
+
+Lo que cambió frente a las fichas de arriba al escribir las migraciones:
+
+- **Nombres de archivo:** las migraciones usan el formato de Supabase (`AAAAMMDDHHMMSS_tenencia.sql` … `_salida.sql`) en lugar de `0001_` … `0005_`. El orden y los temas son los mismos.
+- **`private.normalizar()`:** normaliza igual que `normalizar()` de `criterio.ts` (minúsculas, sin tildes, solo letras y números). Las columnas `normalizada`, `normalizado` y `nombre_normalizado` se calculan solas con ella, así que la base garantiza que no se repitan.
+- **`private.limpiar_url()`:** un trigger limpia la URL de cada nota antes de guardarla (quita el `#…` y los parámetros de seguimiento) y calcula `url_hash`. Así, la misma nota con `?utm_source=` choca con la que ya existe.
+- **`public.fecha_colombia()`:** da la fecha de Colombia de un momento (D7).
+- **`view_elements`** suma `nombre`, `ayuda` y `orden`, copiados de `catalogo.ts`.
+- **`stories.es_ejemplo` y `trend_points.es_ejemplo`:** marcan los datos de ejemplo, para que la pantalla diga «Datos de ejemplo».
+- **`media`:** un `check` impide una línea editorial distinta de «a validar» si no es de ejemplo o si no la validó una persona.
+- **`radar_media.media_id`:** la llave hacia `media` se agrega en la migración de fuentes, porque `media` se crea después.
+- **`alcance`** es una sola lista (`local`, `regional`, `nacional`, `internacional`) para medios, medios propios y hechos.
+
 ## Seguridad
 
 *Se completa en la Fase 2: funciones `private.is_admin()` y `private.has_radar_access()`, una política por tabla y pruebas pgTAP. Las columnas «Lee» y «Escribe» de arriba son el punto de partida.*
