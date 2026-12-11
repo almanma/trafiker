@@ -339,7 +339,82 @@ Lo que cambió frente a las fichas de arriba al escribir las migraciones:
 
 ## Seguridad
 
-*Se completa en la Fase 2: funciones `private.is_admin()` y `private.has_radar_access()`, una política por tabla y pruebas pgTAP. Las columnas «Lee» y «Escribe» de arriba son el punto de partida.*
+Los permisos viven **dentro de la base**, con RLS. RLS es una regla por tabla que la base revisa en cada consulta: «esta persona solo ve, o solo cambia, estas filas». Así, aunque alguien pida los datos sin pasar por las pantallas, la base no le entrega lo que no le corresponde (spec `cuentas-y-permisos`).
+
+### Quién es quién
+
+- **Sin sesión (`anon`):** no ve ni cambia nada. Ninguna regla menciona a `anon`.
+- **Con sesión (`authenticated`):** lo que ve sale de sus filas en `memberships`.
+  - **Administradora:** pertenece a una agencia. Ve y configura todo lo de esa agencia, y nada de otras agencias.
+  - **Cuenta de cliente:** pertenece a uno o más clientes. Ve solo los radares no archivados de esos clientes y lo que entró a ellos. Nunca ve lo privado.
+- **Servidor (`service_role`):** la recolección, el análisis y las acciones del servidor. Se salta RLS y nunca llega al navegador.
+
+### Funciones de apoyo
+
+Viven en el esquema `private`, que la API no expone. Son `security definer`: leen `memberships` sin chocar con las reglas de esa misma tabla. Todas usan `auth.uid()`, nunca un dato que mande el navegador.
+
+| Función | Devuelve verdadero si quien consulta… |
+|---|---|
+| `private.is_admin_of_org(org)` | es administradora de esa agencia |
+| `private.is_admin_of_client(cliente)` | es administradora de la agencia de ese cliente |
+| `private.is_admin_of_radar(radar)` | es administradora de la agencia dueña del radar |
+| `private.is_any_admin()` | es administradora de alguna agencia |
+| `private.has_client_access(cliente)` | es administradora de su agencia o pertenece a ese cliente |
+| `private.has_radar_access(radar)` | es administradora del radar, o pertenece a su cliente y el radar no está archivado |
+| `private.can_see_story(hecho)` | es administradora de alguna agencia, o el hecho entró a un radar al que tiene acceso |
+| `private.section_visible(radar, elemento)` | ese elemento de la vista está prendido en el radar (sin fila = prendido) |
+
+### Regla por tabla
+
+**L** = leer · **E** = crear, cambiar o borrar · 🔒 = solo administradoras · «—» = nadie con sesión (solo el servidor).
+
+| Tabla | L | E |
+|---|---|---|
+| `organizations` | admin de esa agencia | — |
+| `clients` | `has_client_access` | admin de la agencia (crear y cambiar; no borrar: se archiva) |
+| `profiles` | el propio, o admin de una agencia donde esa persona tiene pertenencia | el propio (solo `nombre`) |
+| `memberships` | las propias, o admin de la agencia | admin de la agencia, **nunca sobre su propia fila** |
+| `territories`, `view_elements` | cualquiera con sesión | — (migraciones) |
+| `topics` | cualquiera con sesión | cualquier admin |
+| `radars` | `has_radar_access` | admin del radar (incluye borrar) |
+| `radar_aliases`, `radar_actors`, `radar_topics`, `radar_territories`, `radar_media`, `radar_sections` | `has_radar_access` | admin del radar |
+| 🔒 `radar_strategy`, `radar_keywords`, `radar_actor_relations` | admin del radar | admin del radar |
+| `media` | cualquiera con sesión | admin: solo la línea editorial y quién la validó (permiso por columna) |
+| `media_health` (vista) | cualquiera con sesión: solo estado, última lectura y conteo de hoy | — |
+| `ingestion_runs` | cualquier admin | — |
+| `articles` | admin, o si su hecho cumple `can_see_story` | — |
+| `stories`, `story_articles`, `story_actors`, `story_timeline`, `story_facts`, `story_perspectives` | `can_see_story` | — |
+| `claims`, `fact_checks` | `can_see_story` del hecho | — |
+| `trend_points` | cualquiera con sesión (son agregados) | — |
+| `radar_story_matches` | `has_radar_access` | — |
+| 🔒 `radar_match_reasons` | admin del radar | — |
+| `radar_weekly_counts` (vista) | lo mismo que `radar_story_matches` | — |
+| `briefs` | admin del radar; cliente solo si está `listo` o `enviado` | — |
+| `deliveries` | admin del radar | — |
+| `content_ideas` | admin del radar; cliente si «Ideas» está prendida en su radar | admin del radar; el cliente **solo puede mover la idea de columna** |
+| 🔒 `calibration_marks` | admin del radar | admin del radar; `marked_by` tiene que ser ella misma |
+| 🔒 `audit_log` | admin de la agencia | — (lo escriben triggers) |
+
+### Decisiones
+
+- **`media_health` se lee como dueña (`security_invoker = false`).** Así, una cuenta de cliente ve el estado de los medios de su bloque «Medios» sin leer `ingestion_runs` ni todas las notas. Solo expone el estado, la hora de la última lectura y el conteo de hoy: nada de ningún radar.
+- **Ideas: el cliente puede moverlas de columna,** como hoy en la vista de usuario. Un trigger rechaza cualquier otro cambio que venga de una cuenta que no es admin.
+- **El rol nunca se cambia desde la cuenta propia:** la regla de escritura de `memberships` exige `user_id <> auth.uid()`. Además, solo una admin de la misma agencia puede crear pertenencias, así que nadie se suma solo a una agencia ni a un cliente.
+- **`audit_log`:** lo llenan triggers `security definer` en `clients`, `memberships`, `radars` y las tablas `radar_*`. Guardan quién (`auth.uid()`), cuándo, qué tabla y fila, y el antes y el después.
+- **Los temas son de todas las agencias:** cualquier admin puede agregarlos. Si un día hay varias agencias que no deben compartirlos, `topics` suma `organization_id`.
+- **Archivar no es borrar:** un cliente no ve radares archivados. La admin sí los ve, para poder restaurarlos.
+
+### Pruebas (pgTAP)
+
+Cada regla tiene su prueba en `supabase/tests/`, con tres cuentas de prueba: una administradora, una cuenta del cliente A y una del cliente B. Lo mínimo que se prueba:
+
+- `anon` no ve nada.
+- A no ve nada de B: radares, hechos, briefs ni ideas.
+- Ningún cliente recibe nada de las tablas 🔒, aunque las pida directo.
+- Nadie se cambia su propio rol.
+- Un cliente no escribe en la base común.
+- Un cliente solo mueve ideas.
+- Cada cambio de configuración deja su fila en `audit_log`.
 
 ## Risks / Trade-offs
 
