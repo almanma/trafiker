@@ -36,6 +36,24 @@ Comandos útiles: `openspec list` (cambios en curso), `openspec show <nombre>`, 
 
 Se puede saltar OpenSpec en arreglos pequeños sin cambio de comportamiento: erratas, estilos o dependencias.
 
+## Variables de entorno
+Las claves nunca van en git ni en el chat. Cada carpeta tiene un `.env.example` con los **nombres** de las variables. Cópialo y pon los valores en la copia, que git ignora:
+- `web/.env.example` → `web/.env.local` (la app web)
+- `.env.example` → `.env` (la recolección y el análisis)
+
+| Variable | Dónde | Qué es | ¿Llega al navegador? |
+|---|---|---|---|
+| `DATA_SOURCE` | `web/` | De dónde lee la app: `mocks` (datos de ejemplo, el valor por defecto) o `supabase`. | No |
+| `NEXT_PUBLIC_SUPABASE_URL` | `web/` | Dirección de la base de datos. En local la da `supabase status`. | Sí: no es secreta |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `web/` | Llave pública. Solo deja hacer lo que permiten las reglas de la base (RLS). | Sí: no es secreta |
+| `SUPABASE_SERVICE_ROLE_KEY` | `web/` y raíz | Llave del servidor. **Se salta las reglas de la base**: solo la usa código de servidor. | **Nunca** |
+| `SUPABASE_URL` | raíz | Dirección de la base de datos, para la recolección y el análisis. | No |
+| `GOOGLE_FACTCHECK_API_KEY` | raíz | Google Fact Check Tools, para buscar verificaciones. | No |
+
+Ambientes:
+- **Local:** valores de `supabase status`, después de `supabase start`.
+- **Vercel (previews y producción):** mientras no se conecte el proyecto remoto, `DATA_SOURCE=mocks` y sin llaves de Supabase.
+
 ## Commits (Conventional Commits)
 Formato: `tipo: descripción corta en minúscula`
 
