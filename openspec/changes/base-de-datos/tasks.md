@@ -24,7 +24,7 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 - [x] 3.4 Crear la migración de análisis: `stories` y sus tablas hijas, `radar_story_matches`, `radar_match_reasons`, `claims`, `fact_checks`, `trend_points` y la vista `radar_weekly_counts`, con las fechas de hechos en hora de Colombia. Verificar con `supabase db reset` y con una consulta que una nota de las 11:30 p. m. hora de Bogotá cae en su día.
 - [x] 3.5 Crear la migración de salida y auditoría: `briefs`, `deliveries` (sin correo ni teléfono), `content_ideas` (con radar), `calibration_marks` y `audit_log`, más el trigger `set_updated_at`. Verificar con `supabase db reset`.
 - [x] 3.6 Generar los tipos de la base en `web/src/lib/db/database.types.ts` con `supabase gen types typescript --local`. Agregar una prueba que compare `view_elements` con `catalogo.ts` y falle si se separan. Verificar que `npx vitest run` y `npx next build` pasan.
-- [ ] 3.7 Escribir en `CONTRIBUTING.md` cómo se crea una migración sin pisarse (una por tema, nunca editar una ya aplicada, `supabase migration new`) y qué lleva toda tabla nueva (RLS activado, `created_at` y `updated_at`). Verificar siguiendo la guía para crear y borrar una migración de prueba.
+- [x] 3.7 Escribir en `CONTRIBUTING.md` cómo se crea una migración sin pisarse (una por tema, nunca editar una ya aplicada, `supabase migration new`) y qué lleva toda tabla nueva (RLS activado, `created_at` y `updated_at`). Verificar siguiendo la guía para crear y borrar una migración de prueba.
 
 ## 4. Permisos dentro de la base
 
