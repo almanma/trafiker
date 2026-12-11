@@ -6,7 +6,7 @@ import { EnlaceFuente, EntroPor, InsigniaNivel } from "@/components/firma/Incide
 import { useApp } from "@/components/shell/Estado";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
-import { niveles, nombreTerritorio, normalizar, seleccionar, type Nivel } from "@/lib/criterio";
+import { niveles, nombreTerritorio, normalizar, seleccionar, type Nivel } from "@/dominio/criterio";
 import { fechaLarga } from "@/lib/fecha";
 import { notasSemana, semanas } from "@/mocks/semana";
 

@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { useApp } from "@/components/shell/Estado";
 import { Insignia } from "@/components/ui/Insignia";
 import { cn } from "@/lib/cn";
-import { nombreNivel, textoEntrada, type Evaluacion, type Nivel, type NotaComun } from "@/lib/criterio";
+import { nombreNivel, textoEntrada, type Evaluacion, type Nivel, type NotaComun } from "@/dominio/criterio";
 import { medioPorId } from "@/mocks/medios";
 
 /** Nivel de incidencia de una nota en el candidato. «Directa» se destaca con el color de marca. */

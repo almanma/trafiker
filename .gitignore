@@ -15,3 +15,6 @@ reportes/
 
 # macOS
 .DS_Store
+
+# Supabase CLI (archivos temporales locales)
+supabase/.temp

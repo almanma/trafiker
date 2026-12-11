@@ -36,6 +36,57 @@ Comandos útiles: `openspec list` (cambios en curso), `openspec show <nombre>`, 
 
 Se puede saltar OpenSpec en arreglos pequeños sin cambio de comportamiento: erratas, estilos o dependencias.
 
+## Variables de entorno
+Las claves nunca van en git ni en el chat. Cada carpeta tiene un `.env.example` con los **nombres** de las variables. Cópialo y pon los valores en la copia, que git ignora:
+- `web/.env.example` → `web/.env.local` (la app web)
+- `.env.example` → `.env` (la recolección y el análisis)
+
+| Variable | Dónde | Qué es | ¿Llega al navegador? |
+|---|---|---|---|
+| `DATA_SOURCE` | `web/` | De dónde lee la app: `mocks` (datos de ejemplo, el valor por defecto) o `supabase`. | No |
+| `NEXT_PUBLIC_SUPABASE_URL` | `web/` | Dirección de la base de datos. En local la da `supabase status`. | Sí: no es secreta |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `web/` | Llave pública. Solo deja hacer lo que permiten las reglas de la base (RLS). | Sí: no es secreta |
+| `SUPABASE_SERVICE_ROLE_KEY` | `web/` y raíz | Llave del servidor. **Se salta las reglas de la base**: solo la usa código de servidor. | **Nunca** |
+| `SUPABASE_URL` | raíz | Dirección de la base de datos, para la recolección y el análisis. | No |
+| `GOOGLE_FACTCHECK_API_KEY` | raíz | Google Fact Check Tools, para buscar verificaciones. | No |
+
+Ambientes:
+- **Local:** valores de `supabase status`, después de `supabase start`.
+- **Vercel (previews y producción):** mientras no se conecte el proyecto remoto, `DATA_SOURCE=mocks` y sin llaves de Supabase.
+
+## Base de datos (Supabase)
+La base corre primero en tu computador, dentro de Docker. Todo se hace desde la raíz del repo.
+
+```bash
+supabase start      # arranca la base local (Docker tiene que estar abierto)
+supabase db reset   # borra la base local y la arma de nuevo con todas las migraciones y el seed
+supabase status     # direcciones y llaves locales (van en web/.env.local, nunca en el chat)
+supabase stop       # la apaga
+```
+Studio, el panel para mirar las tablas, queda en http://127.0.0.1:54323.
+
+### Migraciones
+Una **migración** es un archivo SQL en `supabase/migrations/` con un paso de la construcción de la base. Se aplican en orden, según la fecha y hora que lleva el nombre.
+
+- **Una por tema.** Ejemplo: `20261211205135_radar.sql`. Se crea con `supabase migration new <tema>`, o a mano con el mismo formato (`AAAAMMDDHHMMSS_tema.sql`, hora UTC).
+- **Nunca se edita una migración que ya está en `main`.** Para cambiar algo, se escribe una migración nueva que lo cambie. En las de tu rama, mientras el PR esté abierto, sí puedes editarlas.
+- **Antes de abrir el PR,** corre `supabase db reset`: tiene que terminar sin errores.
+- **Si los dos crean migraciones a la vez,** gana el orden de las fechas. Después de hacer rebase sobre `main`, vuelve a correr `supabase db reset`. Si tu migración depende de una de la otra persona y quedó antes en el orden, renómbrala con una hora más nueva.
+
+### Qué lleva toda tabla nueva
+- `alter table ... enable row level security;` en la misma migración. **RLS** son las reglas que la base revisa en cada consulta («esta persona solo ve estas filas»). Sin reglas, nadie fuera del servidor ve nada.
+- `id uuid primary key default gen_random_uuid()`, salvo los catálogos con código legible.
+- `created_at` y, si la tabla se edita, `updated_at` con el trigger `private.set_updated_at()`.
+- Si guarda algo privado de un radar (palabras clave, postura, relaciones o marcas), va en **una tabla aparte**, nunca como columna de una tabla que lee el cliente.
+- Si suma una sección o función de la vista, o un territorio, agrega su fila con una migración. `npm test` revisa que coincida con `catalogo.ts` y con `dominio/territorios.ts`.
+
+### Tipos de TypeScript
+Después de cambiar el esquema, regenera los tipos y haz commit del archivo:
+```bash
+supabase gen types typescript --local > web/src/lib/db/database.types.ts
+```
+Si el comando se queda esperando después de escribir el archivo, ciérralo con Ctrl + C.
+
 ## Commits (Conventional Commits)
 Formato: `tipo: descripción corta en minúscula`
 

@@ -2,7 +2,7 @@
 
 import { Newspaper } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { Evaluacion } from "@/lib/criterio";
+import type { Evaluacion } from "@/dominio/criterio";
 import type { Noticia, Veredicto } from "@/mocks/tipos";
 import { verificaciones } from "@/mocks/verificaciones";
 import { ChipFuente } from "../ui/ChipFuente";

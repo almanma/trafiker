@@ -8,7 +8,7 @@
  *   territorio) se aplica aquí como filtro y nunca se guarda en la nota.
  */
 
-import { departamentos } from "@/mocks/campanas";
+import { departamentos } from "./territorios";
 
 /* ───────── Tipos ───────── */
 

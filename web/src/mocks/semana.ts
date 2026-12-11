@@ -1,4 +1,4 @@
-import type { NotaComun } from "@/lib/criterio";
+import type { NotaComun } from "@/dominio/criterio";
 import { a, brief, notasDeHoy } from "./noticias";
 
 /*
