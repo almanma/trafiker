@@ -12,6 +12,7 @@ import { hechosClave } from "@/dominio/hoy";
 import type { Database } from "@/lib/db/database.types";
 import { notasDeHoy } from "@/mocks/noticias";
 import { radarEjemplo } from "@/mocks/radar";
+import { repositorioMocks } from "./mocks";
 import { crearRepositorioSupabase } from "./supabase";
 
 const activa = process.env.PRUEBAS_BASE === "1";
@@ -58,6 +59,15 @@ describe.skipIf(!activa)("repositorio de Supabase (base local con seed)", () => 
       expect(n.lineaDeTiempo).toEqual(mock.lineaDeTiempo);
       expect(n.tresMiradas).toEqual(mock.tresMiradas);
       expect(n.tema).toBe(mock.tema);
+    }
+  });
+
+  it("los artículos de cada hecho salen en el mismo orden que con los mocks, en cada lectura", async () => {
+    const repo = await entrar("admin@trafiker.test");
+    const mocks = (await repositorioMocks.hoy())!;
+    for (let vez = 0; vez < 3; vez++) {
+      const datos = (await repo.hoy({ radarId: RADAR_A, rol: "admin" }))!;
+      for (const n of datos.notas) expect(n.articulos.map((a) => a.url), n.id).toEqual(mocks.notas.find((m) => m.id === n.id)!.articulos.map((a) => a.url));
     }
   });
 

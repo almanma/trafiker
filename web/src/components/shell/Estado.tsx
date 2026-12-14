@@ -8,8 +8,8 @@ import { campanas } from "@/mocks/campanas";
 import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
 import { medios as mediosEjemplo } from "@/mocks/medios";
-import type { ColumnaIdea, Idea, Medio } from "@/mocks/tipos";
-import type { ClienteAgencia } from "@/datos/tipos";
+import type { ColumnaIdea, Idea } from "@/mocks/tipos";
+import type { ClienteAgencia, MedioIdentidad } from "@/datos/tipos";
 import { archivarRadar as archivarEnServidor, crearCliente, guardarRadar as guardarEnServidor, restaurarRadar as restaurarEnServidor } from "@/servicios/acciones";
 import type { MotivoFallo } from "@/servicios/radares";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
@@ -291,7 +291,7 @@ interface EstadoApp {
   /** Con la base: clientes de la agencia, para el asistente. Con mocks, ninguno. */
   clientes: ClienteAgencia[];
   /** Medios que ofrece el asistente: los de la base o, con mocks, los de ejemplo. */
-  mediosAsistente: Medio[];
+  mediosAsistente: MedioIdentidad[];
   /**
    * Guarda un radar nuevo y lo deja activo. Con la base, `cliente` dice de quién es:
    * uno que ya existe (`id`) o uno nuevo (`nuevo`, su nombre). false si no se guardó.
@@ -379,7 +379,7 @@ export function ProveedorApp({
   radaresServidor?: Radar[] | null;
   activoInicial?: string;
   clientesServidor?: ClienteAgencia[];
-  mediosServidor?: Medio[] | null;
+  mediosServidor?: MedioIdentidad[] | null;
 }) {
   const router = useRouter();
   const [campanaId, setCampanaId] = useState(campanas[0].id);

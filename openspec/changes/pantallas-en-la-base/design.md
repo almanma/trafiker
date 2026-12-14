@@ -111,3 +111,15 @@ Lo hace con la administradora y con el cliente A, a 1280 y 360 px. Con supabase 
 2. Con mocks, las pantallas siguen leyendo los mismos datos, ahora por el repositorio, más el filtro por radar.
 3. **Remoto:** nada se sube en este cambio.
 4. **Cómo volver atrás:** revertir el PR; no hay datos que convertir.
+
+## Notas de implementación
+
+### Grupo 1
+
+- **Los artículos de cada nota salen en un orden fijo: primero el que se publicó antes**, y si empatan, por medio y por enlace (`ordenarArticulos` en `dominio/hoy.ts`). La base no guarda un orden para los artículos y los devolvía distinto en cada lectura: la tarjeta y la ficha cambiaban el orden de los medios al recargar. Ya pasaba en `main`. Con la base se ordena por `publicado_at`. Con mocks, que solo traen la hora, una hora desde las 12:00 en las notas de Hoy cuenta como del día anterior, la misma regla con la que `generar-seed` fecha los artículos. Así las dos fuentes dan el mismo orden. Con mocks, el orden de los medios en las tarjetas cambia un poco respecto del que estaba escrito a mano.
+- **Las series de Tendencias se leen en el orden del catálogo de temas**, por la misma razón: con horas empatadas, la base las devolvía en otro orden en cada lectura.
+- **«Actores y términos en ascenso» con la base: todavía sin dato** (`enAscenso: null`). En los mocks las cifras están escritas a mano, y la base no tiene con qué calcularlas sin inventar. La pantalla dirá «sin dato» (grupo 3). Calcularlas queda para cuando haya recolección real.
+- **Con «Matriz» apagada para un cliente, solo viajan las notas que citan las tres miradas**, que es lo que muestra «Mismo hecho, tres miradas». Con «Mismo hecho, tres miradas» apagada, no viajan las miradas.
+- **La ficha de una nota sigue al radar activo también para la administradora**: si la nota no entró a ese radar, responde «no existe», como pide la spec («la ficha muestra solo las notas que entraron al radar activo»).
+- **`medios()` devuelve el tipo `MedioIdentidad`** (código, nombre, inicial, tipo, región, alcance y línea). El estado (última lectura, errores, notas de hoy) solo sale de `estadoMedios()`, y a un cliente solo si su radar tiene «Medios» prendida.
+- **Las pruebas de la base (`datos/pantallas.integracion.test.ts`) prenden y apagan secciones del radar A** con la llave de servicio, y al terminar dejan la vista y la auditoría como estaban.

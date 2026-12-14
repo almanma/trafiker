@@ -3,7 +3,7 @@ import { briefs as edicionesBrief, gruposTemas } from "@/app/onboarding/opciones
 import type { Radar } from "@/components/shell/Estado";
 import { normalizarVista, visibleParaUsuario, type BloqueHoy, type IdElemento, type IdSeccion } from "@/components/shell/catalogo";
 import { ordenar, TERRITORIO_NACIONAL, type Motivo, type NotaEvaluada, type Relacion } from "@/dominio/criterio";
-import { hechosClave } from "@/dominio/hoy";
+import { hechosClave, ordenarArticulos } from "@/dominio/hoy";
 import { departamentos } from "@/dominio/territorios";
 import type { Database } from "@/lib/db/database.types";
 import type { Articulo, Linea, Medio, Mirada, SerieTema, Tendencia, Verificacion } from "@/mocks/tipos";
@@ -93,132 +93,16 @@ function datos<T>(r: { data: T | null; error: { message: string } | null }, que:
 export function crearRepositorioSupabase(db: Cliente): Repositorio {
   return {
     async hoy(opciones = {}) {
-      /* Radar: el pedido o el primero que la cuenta puede ver. */
-      let consultaRadar = db.from("radars").select("id, nombre, nombre_cliente, es_ejemplo").order("es_ejemplo", { ascending: false }).order("created_at").order("id").limit(1);
-      if (opciones.radarId) consultaRadar = consultaRadar.eq("id", opciones.radarId);
-      const radar = datos(await consultaRadar, "el radar")[0];
-      if (!radar) return null;
+      const dia = await radarDelDia(db, opciones.radarId);
+      if (!dia) return null;
+      const { radar, briefFila, fecha } = dia;
 
-      /* Brief más reciente; sin brief, el día de la última nota que entró. */
-      const briefFila = datos(
-        await db.from("briefs").select("fecha, edicion, resumen, updated_at, ventana_desde, ventana_hasta").eq("radar_id", radar.id).order("fecha", { ascending: false }).order("updated_at", { ascending: false }).limit(1),
-        "el brief",
-      )[0];
+      const catalogos = await leerCatalogos(db);
+      const hechos = await leerHechos(db, radar.id, { desde: fecha, hasta: fecha }, opciones.rol, catalogos);
+      let { notas: notasOrdenadas, entradas } = hechos;
+      const { verificaciones } = hechos;
 
-      const matches = datos(await db.from("radar_story_matches").select("story_id, nivel, entro_por_usuario").eq("radar_id", radar.id), "lo que entró al radar");
-      const idsTodos = matches.map((m) => m.story_id);
-      let fecha = briefFila?.fecha;
-      if (!fecha) {
-        const ultima = idsTodos.length ? datos(await db.from("stories").select("fecha").in("id", idsTodos).order("fecha", { ascending: false }).limit(1), "la última nota")[0] : undefined;
-        fecha = ultima?.fecha ?? fechaBogota(new Date().toISOString());
-      }
-
-      const stories = idsTodos.length ? datos(await db.from("stories").select("*").in("id", idsTodos).eq("fecha", fecha), "los hechos") : [];
-      const ids = stories.map((s) => s.id);
-
-      const [enlaces, actores, linea_tiempo, hechosDatos, miradas, topicos, territorios, mediosFilas, salud, afirmaciones] = await Promise.all([
-        db.from("story_articles").select("story_id, article_id, tono, intensidad").in("story_id", ids),
-        db.from("story_actors").select("story_id, nombre, rol, menciones").in("story_id", ids).order("menciones", { ascending: false }),
-        db.from("story_timeline").select("story_id, ocurrido_at, texto, orden").in("story_id", ids).order("orden"),
-        db.from("story_facts").select("story_id, dato, fuente, url, orden").in("story_id", ids).order("orden"),
-        db.from("story_perspectives").select("story_id, linea, article_id, resaltar").in("story_id", ids),
-        db.from("topics").select("id, nombre"),
-        db.from("territories").select("id, nombre"),
-        db.from("media").select("*").order("nombre"),
-        db.from("media_health").select("*"),
-        db.from("claims").select("id, story_id, texto, quien, media_id, dicho_url, dicho_at").in("story_id", ids),
-      ]);
-      const filasEnlaces = datos(enlaces, "las notas de cada hecho");
-      const idsArticulos = [...new Set(filasEnlaces.map((e) => e.article_id))];
-      const articulos = idsArticulos.length ? datos(await db.from("articles").select("id, media_id, url, titular, publicado_at").in("id", idsArticulos), "las notas") : [];
-      const claims = datos(afirmaciones, "las afirmaciones");
-      const checks = claims.length ? datos(await db.from("fact_checks").select("*").in("claim_id", claims.map((c) => c.id)).order("checked_at", { ascending: false }), "las verificaciones") : [];
-
-      const medios = datos(mediosFilas, "los medios");
-      const saludPorMedio = new Map(datos(salud, "el estado de los medios").map((s) => [s.media_id, s]));
-      const slugMedio = new Map(medios.map((m) => [m.id, m.slug]));
-      const articuloPorId = new Map(articulos.map((a) => [a.id, a]));
-      const tema = new Map(datos(topicos, "los temas").map((t) => [t.id, t.nombre]));
-      const territorio = new Map(datos(territorios, "los territorios").map((t) => [t.id, t.nombre]));
-
-      const aArticulo = (e: (typeof filasEnlaces)[number]): Articulo | null => {
-        const a = articuloPorId.get(e.article_id);
-        if (!a) return null;
-        return { medioId: slugMedio.get(a.media_id) ?? "", titular: a.titular, hora: horaBogota(a.publicado_at), url: a.url, tono: e.tono ?? "neutral", intensidad: (e.intensidad ?? 1) as 1 | 2 | 3 };
-      };
-
-      const notas: NotaHoy[] = stories.map((s) => {
-        const propias = filasEnlaces.filter((e) => e.story_id === s.id);
-        const articulosNota = propias.map(aArticulo).filter((a): a is Articulo => a !== null);
-        const mirada = (l: "izquierda" | "centro" | "derecha"): Mirada | undefined => {
-          const m = datos(miradas, "las tres miradas").find((x) => x.story_id === s.id && x.linea === l);
-          const a = m && articuloPorId.get(m.article_id);
-          return m && a ? { medioId: slugMedio.get(a.media_id) ?? "", titular: a.titular, resaltar: m.resaltar ?? [] } : undefined;
-        };
-        const [izquierda, centro, derecha] = [mirada("izquierda"), mirada("centro"), mirada("derecha")];
-        return {
-          id: s.slug,
-          titular: s.titular,
-          resumen: s.resumen ?? "",
-          resumenIA: s.resumen_ia ?? "",
-          confianzaIA: s.confianza_ia ?? 0,
-          tema: (s.topic_id && tema.get(s.topic_id)) || "",
-          territorio: (s.territory_id && territorio.get(s.territory_id)) || "",
-          territorioId: s.territory_id ?? "nacional",
-          alcance: s.alcance === "nacional" || s.alcance === "internacional" ? "nacional" : "regional",
-          tendencia: s.tendencia ?? "estable",
-          delta: s.delta ?? 0,
-          fecha: s.fecha,
-          canal: s.canal,
-          articulos: articulosNota,
-          lineaDeTiempo: datos(linea_tiempo, "la línea de tiempo")
-            .filter((l) => l.story_id === s.id)
-            .map((l) => ({ hora: l.ocurrido_at ? horaBogota(l.ocurrido_at) : "", texto: l.texto })),
-          actores: datos(actores, "los actores")
-            .filter((a) => a.story_id === s.id)
-            .map((a) => ({ nombre: a.nombre, rol: a.rol ?? "", menciones: a.menciones })),
-          datosClave: datos(hechosDatos, "los datos clave")
-            .filter((d) => d.story_id === s.id)
-            .map((d) => ({ dato: d.dato, fuente: d.fuente, url: d.url })),
-          tresMiradas: izquierda && centro && derecha ? { izquierda, centro, derecha } : undefined,
-        };
-      });
-
-      const slugHecho = new Map(stories.map((s) => [s.id, s.slug]));
-      /* Motivos completos: la base solo se los da a una administradora (a un cliente, ninguno). */
-      const motivosPorHecho = await leerMotivos(db, radar.id, opciones.rol);
-      const deHoy = matches.filter((m) => slugHecho.has(m.story_id));
-      const notaPorSlug = new Map(notas.map((n) => [n.id, n]));
-      /* Mismo orden que el criterio de la app: nivel, canal, cobertura y hora. */
-      const ordenadas: NotaEvaluada<NotaHoy>[] = ordenar(
-        deHoy.map((m) => ({ nota: notaPorSlug.get(slugHecho.get(m.story_id)!)!, evaluacion: { nivel: m.nivel, motivos: motivosPorHecho.get(m.story_id) ?? [], textoUsuario: m.entro_por_usuario } })),
-      );
-      let entradas: Entrada[] = ordenadas.map(({ nota, evaluacion }) => ({
-        notaId: nota.id,
-        nivel: evaluacion.nivel,
-        entroPor: evaluacion.textoUsuario!,
-        ...(opciones.rol === "admin" ? { motivos: evaluacion.motivos } : {}),
-      }));
-      let notasOrdenadas = ordenadas.map((x) => x.nota);
-
-      /* Una verificación por afirmación: el contraste más reciente. Sin contraste, no se muestra. */
-      const verificaciones: Verificacion[] = claims.flatMap((c) => {
-        const f = checks.find((x) => x.claim_id === c.id);
-        if (!f) return [];
-        return [
-          {
-            id: c.id,
-            dato: c.texto,
-            noticiaId: slugHecho.get(c.story_id) ?? "",
-            dicho: { medioId: (c.media_id && slugMedio.get(c.media_id)) || "", hora: c.dicho_at ? horaBogota(c.dicho_at) : "", url: c.dicho_url, quien: c.quien ?? "" },
-            contraste: { fuente: f.fuente, tipo: f.fuente_tipo === "oficial" ? "oficial" : "fact-checker", dice: f.dice ?? "", url: f.url },
-            veredicto: veredicto(f.veredicto),
-            confianza: f.confianza ?? 0,
-          },
-        ];
-      });
-
-      const temas = await leerTemas(db, fecha, tema);
+      const temas = await leerTemas(db, fecha, catalogos.tema);
 
       const edicion = edicionesBrief.find((e) => e.id === (briefFila?.edicion ?? "manana"))!;
       const brief: BriefDelDia = {
@@ -230,8 +114,8 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
         enTreintaSegundos: briefFila?.resumen ?? [],
       };
 
-      const ejemplo = radar.es_ejemplo || stories.some((s) => s.es_ejemplo);
-      let resultado: DatosHoy = { brief, notas: notasOrdenadas, entradas, medios: medios.map((m) => aMedio(m, saludPorMedio.get(m.id))), verificaciones, temas, esEjemplo: ejemplo };
+      const ejemplo = radar.es_ejemplo || hechos.esEjemplo;
+      let resultado: DatosHoy = { brief, notas: notasOrdenadas, entradas, medios: catalogos.medios.map((m) => aMedio(m, catalogos.salud.get(m.id))), verificaciones, temas, esEjemplo: ejemplo };
 
       /* Una cuenta de cliente no recibe lo que su radar tiene apagado: ni oculto ni vacío en pantalla. */
       if (opciones.rol !== "admin") {
@@ -253,11 +137,88 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       return resultado;
     },
 
+    async matriz(opciones = {}) {
+      const dia = await radarDelDia(db, opciones.radarId);
+      if (!dia) return null;
+      const visible = await visiblesPara(db, dia.radar.id, opciones.rol);
+      if (!visible("/matriz")) return null;
+      const hechos = await leerHechos(db, dia.radar.id, { desde: dia.fecha, hasta: dia.fecha }, opciones.rol, await leerCatalogos(db));
+      let notas = hechos.notas;
+      if (!visible("matriz:miradas")) notas = notas.map((n) => ({ ...n, tresMiradas: undefined }));
+      /* Sin «Matriz» no viaja qué contó cada medio: solo las notas que citan las tres miradas. */
+      if (!visible("matriz:matriz")) notas = notas.map((n) => ({ ...n, articulos: n.articulos.filter((a) => citadaEnMiradas(n, a)) }));
+      return { fecha: dia.fecha, notas, entradas: hechos.entradas, esEjemplo: dia.radar.es_ejemplo || hechos.esEjemplo };
+    },
+
+    async verificaciones(opciones = {}) {
+      const dia = await radarDelDia(db, opciones.radarId);
+      if (!dia) return null;
+      if (!(await visiblesPara(db, dia.radar.id, opciones.rol))("/verificacion")) return null;
+      const hechos = await leerHechos(db, dia.radar.id, { desde: dia.fecha, hasta: dia.fecha }, opciones.rol, await leerCatalogos(db));
+      return { fecha: dia.fecha, notas: hechos.notas, entradas: hechos.entradas, verificaciones: hechos.verificaciones, esEjemplo: dia.radar.es_ejemplo || hechos.esEjemplo };
+    },
+
+    async tendencias(opciones = {}) {
+      const dia = await radarDelDia(db, opciones.radarId);
+      if (!dia) return null;
+      const { radar, fecha } = dia;
+      const visible = await visiblesPara(db, radar.id, opciones.rol);
+      if (!visible("/tendencias")) return null;
+      const catalogos = await leerCatalogos(db);
+      const [medios, trends, hechosDia, hechosSemana] = await Promise.all([
+        visible("tendencias:medios") ? leerSeries(db, fecha, catalogos.tema, "medios") : null,
+        visible("tendencias:trends") ? leerSeries(db, fecha, catalogos.tema, "google_trends") : null,
+        visible("tendencias:mapa") ? leerHechos(db, radar.id, { desde: fecha, hasta: fecha }, opciones.rol, catalogos) : null,
+        visible("tendencias:semana") ? leerHechos(db, radar.id, { desde: sumarDias(fecha, -13), hasta: fecha }, opciones.rol, catalogos) : null,
+      ]);
+      const delRadar = (h: Awaited<ReturnType<typeof leerHechos>>) => ({ fecha, notas: h.notas, entradas: h.entradas, esEjemplo: radar.es_ejemplo || h.esEjemplo });
+      const dias30 = Array.from({ length: 30 }, (_, k) => sumarDias(fecha, k - 29)).map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`);
+      return {
+        etiquetas: { h24: medios?.horas ?? trends?.horas ?? horasDelDia, d7: dias30.slice(-7), d30: dias30 },
+        temas: medios?.series ?? [],
+        trends: (trends?.series ?? []).map(({ tema, h24, d7, d30 }) => ({ tema, h24, d7, d30 })),
+        /* Todavía no se calcula con la base: la pantalla dice «sin dato», nunca inventa cifras. */
+        enAscenso: null,
+        mapa: hechosDia && delRadar(hechosDia),
+        semana: hechosSemana && {
+          ...delRadar(hechosSemana),
+          semanas: { actual: { desde: sumarDias(fecha, -6), hasta: fecha }, anterior: { desde: sumarDias(fecha, -13), hasta: sumarDias(fecha, -7) } },
+        },
+        esEjemplo: radar.es_ejemplo || Boolean(hechosDia?.esEjemplo || hechosSemana?.esEjemplo),
+      };
+    },
+
+    async noticia(id, opciones = {}) {
+      const radar = await elegirRadar(db, opciones.radarId);
+      if (!radar) return null;
+      /* Solo si entró al radar: la ficha de una nota ajena responde igual que una que no existe. */
+      const hechos = await leerHechos(db, radar.id, { slug: id }, opciones.rol, await leerCatalogos(db));
+      return hechos.notas[0] ?? null;
+    },
+
     async radares() {
       return leerRadares(db);
     },
     async medios() {
-      return datos(await db.from("media").select("*").order("nombre"), "los medios").map((m) => aMedio(m, undefined));
+      return datos(await db.from("media").select("slug, nombre, inicial, fuente_tipo, region, alcance, linea, linea_es_ejemplo").order("nombre"), "los medios").map((m) => ({
+        id: m.slug,
+        nombre: m.nombre,
+        inicial: m.inicial ?? m.nombre.slice(0, 2).toUpperCase(),
+        tipo: tipoMedio[m.fuente_tipo],
+        region: m.region ?? "",
+        alcance: m.alcance === "nacional" || m.alcance === "internacional" ? ("nacional" as const) : ("regional" as const),
+        linea: linea(m.linea),
+        lineaEjemplo: m.linea_es_ejemplo,
+      }));
+    },
+    async estadoMedios(opciones = {}) {
+      /* El estado de la lectura solo va a la página Medios: a un cliente, si su radar la tiene prendida. */
+      if (opciones.rol !== "admin") {
+        const radar = await elegirRadar(db, opciones.radarId);
+        if (!radar || !(await leerVisibles(db, radar.id))("/fuentes")) return null;
+      }
+      const { medios, salud } = await leerCatalogos(db);
+      return medios.map((m) => aMedio(m, salud.get(m.id)));
     },
     async clientes() {
       /* Las reglas solo le dejan ver a una administradora los clientes de su agencia; a un cliente, ninguno. */
@@ -269,6 +230,181 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       return datos(await db.from("clients").select("id, nombre").in("organization_id", ids).order("nombre"), "los clientes");
     },
   };
+}
+
+/* ───────── Lectura común: el radar, los catálogos y los hechos que entraron ───────── */
+
+/** El radar pedido, o el primero que la cuenta puede ver. null si no ve ninguno. */
+async function elegirRadar(db: Cliente, radarId?: string) {
+  let consulta = db.from("radars").select("id, nombre, nombre_cliente, es_ejemplo").order("es_ejemplo", { ascending: false }).order("created_at").order("id").limit(1);
+  if (radarId) consulta = consulta.eq("id", radarId);
+  return datos(await consulta, "el radar")[0] ?? null;
+}
+
+/** El radar y su día: el del brief más reciente o, sin brief, el de la última nota que entró. */
+async function radarDelDia(db: Cliente, radarId?: string) {
+  const radar = await elegirRadar(db, radarId);
+  if (!radar) return null;
+  const briefFila = datos(
+    await db.from("briefs").select("fecha, edicion, resumen, updated_at, ventana_desde, ventana_hasta").eq("radar_id", radar.id).order("fecha", { ascending: false }).order("updated_at", { ascending: false }).limit(1),
+    "el brief",
+  )[0];
+  return { radar, briefFila, fecha: briefFila?.fecha ?? (await ultimoDia(db, radar.id)) };
+}
+
+/** Qué ve la cuenta: una administradora, todo; un cliente, lo que su radar tiene prendido. */
+async function visiblesPara(db: Cliente, radarId: string, rol: RolLectura | undefined): Promise<(id: IdElemento) => boolean> {
+  return rol === "admin" ? () => true : leerVisibles(db, radarId);
+}
+
+/** ¿La nota de este medio es la que cita alguna de las tres miradas? */
+function citadaEnMiradas(n: NotaHoy, a: Articulo) {
+  const m = n.tresMiradas;
+  return Boolean(m && [m.izquierda, m.centro, m.derecha].some((x) => x.medioId === a.medioId && x.titular === a.titular));
+}
+
+/** Día de la última nota que entró al radar (o hoy, si no entró ninguna). */
+async function ultimoDia(db: Cliente, radarId: string): Promise<string> {
+  const ultima = datos(
+    await db.from("radar_story_matches").select("stories!inner(fecha)").eq("radar_id", radarId),
+    "la última nota",
+  )
+    .map((m) => m.stories.fecha)
+    .sort()
+    .at(-1);
+  return ultima ?? fechaBogota(new Date().toISOString());
+}
+
+/** Medios, su estado, temas y territorios: lo que se usa para traducir cualquier hecho. */
+async function leerCatalogos(db: Cliente) {
+  const [mediosFilas, salud, topicos, territorios] = await Promise.all([
+    db.from("media").select("*").order("nombre"),
+    db.from("media_health").select("*"),
+    db.from("topics").select("id, nombre"),
+    db.from("territories").select("id, nombre"),
+  ]);
+  const medios = datos(mediosFilas, "los medios");
+  return {
+    medios,
+    salud: new Map(datos(salud, "el estado de los medios").map((s) => [s.media_id, s])),
+    slugMedio: new Map(medios.map((m) => [m.id, m.slug])),
+    tema: new Map(datos(topicos, "los temas").map((t) => [t.id, t.nombre])),
+    territorio: new Map(datos(territorios, "los territorios").map((t) => [t.id, t.nombre])),
+  };
+}
+type Catalogos = Awaited<ReturnType<typeof leerCatalogos>>;
+
+/**
+ * Los hechos que entraron al radar entre dos fechas (de Colombia), o uno por su código, en el orden del
+ * criterio, con sus entradas («Entró por…») y las verificaciones de esos hechos.
+ * Los motivos completos solo van para una administradora.
+ */
+async function leerHechos(db: Cliente, radarId: string, filtro: { desde: string; hasta: string } | { slug: string }, rol: RolLectura | undefined, catalogos: Catalogos) {
+  const matches = datos(await db.from("radar_story_matches").select("story_id, nivel, entro_por_usuario").eq("radar_id", radarId), "lo que entró al radar");
+  const idsTodos = matches.map((m) => m.story_id);
+  let consulta = db.from("stories").select("*").in("id", idsTodos);
+  consulta = "slug" in filtro ? consulta.eq("slug", filtro.slug) : consulta.gte("fecha", filtro.desde).lte("fecha", filtro.hasta);
+  const stories = idsTodos.length ? datos(await consulta, "los hechos") : [];
+  const ids = stories.map((s) => s.id);
+  const { slugMedio, tema, territorio } = catalogos;
+
+  const [enlaces, actores, linea_tiempo, hechosDatos, miradas, afirmaciones] = await Promise.all([
+    db.from("story_articles").select("story_id, article_id, tono, intensidad").in("story_id", ids),
+    db.from("story_actors").select("story_id, nombre, rol, menciones").in("story_id", ids).order("menciones", { ascending: false }),
+    db.from("story_timeline").select("story_id, ocurrido_at, texto, orden").in("story_id", ids).order("orden"),
+    db.from("story_facts").select("story_id, dato, fuente, url, orden").in("story_id", ids).order("orden"),
+    db.from("story_perspectives").select("story_id, linea, article_id, resaltar").in("story_id", ids),
+    db.from("claims").select("id, story_id, texto, quien, media_id, dicho_url, dicho_at").in("story_id", ids),
+  ]);
+  const filasEnlaces = datos(enlaces, "las notas de cada hecho");
+  const idsArticulos = [...new Set(filasEnlaces.map((e) => e.article_id))];
+  const articulos = idsArticulos.length ? datos(await db.from("articles").select("id, media_id, url, titular, publicado_at").in("id", idsArticulos), "las notas") : [];
+  const claims = datos(afirmaciones, "las afirmaciones");
+  const checks = claims.length ? datos(await db.from("fact_checks").select("*").in("claim_id", claims.map((c) => c.id)).order("checked_at", { ascending: false }), "las verificaciones") : [];
+  const articuloPorId = new Map(articulos.map((a) => [a.id, a]));
+
+  const aArticulo = (e: (typeof filasEnlaces)[number]): Articulo | null => {
+    const a = articuloPorId.get(e.article_id);
+    if (!a) return null;
+    return { medioId: slugMedio.get(a.media_id) ?? "", titular: a.titular, hora: horaBogota(a.publicado_at), url: a.url, tono: e.tono ?? "neutral", intensidad: (e.intensidad ?? 1) as 1 | 2 | 3 };
+  };
+
+  const notas: NotaHoy[] = stories.map((s) => {
+    const propias = filasEnlaces.filter((e) => e.story_id === s.id);
+    const publicado = new Map<Articulo, string>();
+    for (const e of propias) {
+      const a = aArticulo(e);
+      if (a) publicado.set(a, new Date(articuloPorId.get(e.article_id)!.publicado_at).toISOString());
+    }
+    const articulosNota = ordenarArticulos([...publicado.keys()], (a) => publicado.get(a)!);
+    const mirada = (l: "izquierda" | "centro" | "derecha"): Mirada | undefined => {
+      const m = datos(miradas, "las tres miradas").find((x) => x.story_id === s.id && x.linea === l);
+      const a = m && articuloPorId.get(m.article_id);
+      return m && a ? { medioId: slugMedio.get(a.media_id) ?? "", titular: a.titular, resaltar: m.resaltar ?? [] } : undefined;
+    };
+    const [izquierda, centro, derecha] = [mirada("izquierda"), mirada("centro"), mirada("derecha")];
+    return {
+      id: s.slug,
+      titular: s.titular,
+      resumen: s.resumen ?? "",
+      resumenIA: s.resumen_ia ?? "",
+      confianzaIA: s.confianza_ia ?? 0,
+      tema: (s.topic_id && tema.get(s.topic_id)) || "",
+      territorio: (s.territory_id && territorio.get(s.territory_id)) || "",
+      territorioId: s.territory_id ?? "nacional",
+      alcance: s.alcance === "nacional" || s.alcance === "internacional" ? "nacional" : "regional",
+      tendencia: s.tendencia ?? "estable",
+      delta: s.delta ?? 0,
+      fecha: s.fecha,
+      canal: s.canal,
+      articulos: articulosNota,
+      lineaDeTiempo: datos(linea_tiempo, "la línea de tiempo")
+        .filter((l) => l.story_id === s.id)
+        .map((l) => ({ hora: l.ocurrido_at ? horaBogota(l.ocurrido_at) : "", texto: l.texto })),
+      actores: datos(actores, "los actores")
+        .filter((a) => a.story_id === s.id)
+        .map((a) => ({ nombre: a.nombre, rol: a.rol ?? "", menciones: a.menciones })),
+      datosClave: datos(hechosDatos, "los datos clave")
+        .filter((d) => d.story_id === s.id)
+        .map((d) => ({ dato: d.dato, fuente: d.fuente, url: d.url })),
+      tresMiradas: izquierda && centro && derecha ? { izquierda, centro, derecha } : undefined,
+    };
+  });
+
+  const slugHecho = new Map(stories.map((s) => [s.id, s.slug]));
+  /* Motivos completos: la base solo se los da a una administradora (a un cliente, ninguno). */
+  const motivosPorHecho = await leerMotivos(db, radarId, rol);
+  const delRango = matches.filter((m) => slugHecho.has(m.story_id));
+  const notaPorSlug = new Map(notas.map((n) => [n.id, n]));
+  /* Mismo orden que el criterio de la app: nivel, canal, cobertura y hora. */
+  const ordenadas: NotaEvaluada<NotaHoy>[] = ordenar(
+    delRango.map((m) => ({ nota: notaPorSlug.get(slugHecho.get(m.story_id)!)!, evaluacion: { nivel: m.nivel, motivos: motivosPorHecho.get(m.story_id) ?? [], textoUsuario: m.entro_por_usuario } })),
+  );
+  const entradas: Entrada[] = ordenadas.map(({ nota, evaluacion }) => ({
+    notaId: nota.id,
+    nivel: evaluacion.nivel,
+    entroPor: evaluacion.textoUsuario!,
+    ...(rol === "admin" ? { motivos: evaluacion.motivos } : {}),
+  }));
+
+  /* Una verificación por afirmación: el contraste más reciente. Sin contraste, no se muestra. */
+  const verificaciones: Verificacion[] = claims.flatMap((c) => {
+    const f = checks.find((x) => x.claim_id === c.id);
+    if (!f) return [];
+    return [
+      {
+        id: c.id,
+        dato: c.texto,
+        noticiaId: slugHecho.get(c.story_id) ?? "",
+        dicho: { medioId: (c.media_id && slugMedio.get(c.media_id)) || "", hora: c.dicho_at ? horaBogota(c.dicho_at) : "", url: c.dicho_url, quien: c.quien ?? "" },
+        contraste: { fuente: f.fuente, tipo: f.fuente_tipo === "oficial" ? "oficial" : "fact-checker", dice: f.dice ?? "", url: f.url },
+        veredicto: veredicto(f.veredicto),
+        confianza: f.confianza ?? 0,
+      },
+    ];
+  });
+
+  return { notas: ordenadas.map((x) => x.nota), entradas, verificaciones, esEjemplo: stories.some((s) => s.es_ejemplo) };
 }
 
 /** Motivos completos de cada hecho del radar. A una cuenta de cliente la base no le da ninguno. */
@@ -395,24 +531,41 @@ async function enlacesDeLogos(db: Cliente, rutas: string[]): Promise<Map<string,
   return new Map((data ?? []).flatMap((x) => (x.path && x.signedUrl && !x.error ? [[x.path, x.signedUrl] as [string, string]] : [])));
 }
 
+/** Rótulos de 24 horas cuando la base no trae puntos por hora: de 5 a. m. a 4 a. m., como el brief de la mañana. */
+const horasDelDia = Array.from({ length: 24 }, (_, i) => `${String((5 + i) % 24).padStart(2, "0")}:00`);
+
 /** Series de notas por tema (fuente «medios»): 24 horas y 30 días que terminan el día del brief. */
 async function leerTemas(db: Cliente, fecha: string, nombreTema: Map<string, string>): Promise<SerieTema[]> {
+  return (await leerSeries(db, fecha, nombreTema, "medios")).series;
+}
+
+/**
+ * Series por tema de una fuente de la base común («medios»: notas publicadas;
+ * «google_trends»: interés de búsqueda), 24 horas y 30 días que terminan el día
+ * del brief, con los rótulos de las 24 horas.
+ */
+async function leerSeries(db: Cliente, fecha: string, nombreTema: Map<string, string>, fuente: Database["public"]["Enums"]["trend_fuente"]): Promise<{ series: SerieTema[]; horas: string[] }> {
   const desde = sumarDias(fecha, -29);
   const filas = datos(
-    await db.from("trend_points").select("topic_id, granularidad, momento, valor").eq("fuente", "medios").gte("momento", `${sumarDias(desde, -1)}T00:00:00-05:00`).lt("momento", `${sumarDias(fecha, 1)}T00:00:00-05:00`).order("momento"),
+    await db.from("trend_points").select("topic_id, granularidad, momento, valor").eq("fuente", fuente).gte("momento", `${sumarDias(desde, -1)}T00:00:00-05:00`).lt("momento", `${sumarDias(fecha, 1)}T00:00:00-05:00`).order("momento"),
     "las tendencias",
   );
   const porTema = new Map<string, typeof filas>();
   for (const f of filas) porTema.set(f.topic_id, [...(porTema.get(f.topic_id) ?? []), f]);
 
   const dias = Array.from({ length: 30 }, (_, k) => sumarDias(desde, k));
-  return [...porTema.entries()].map(([id, puntos]) => {
-    const diarios = new Map(puntos.filter((p) => p.granularidad === "dia").map((p) => [fechaBogota(p.momento), Number(p.valor)]));
-    const d30 = dias.map((d) => diarios.get(d) ?? 0);
-    const h24 = puntos
-      .filter((p) => p.granularidad === "hora")
-      .slice(-24)
-      .map((p) => Number(p.valor));
-    return { tema: nombreTema.get(id) ?? "", h24, d7: d30.slice(-7), d30, ...resumirSerie(d30) };
-  });
+  const series = [...porTema.entries()]
+    .map(([id, puntos]) => {
+      const diarios = new Map(puntos.filter((p) => p.granularidad === "dia").map((p) => [fechaBogota(p.momento), Number(p.valor)]));
+      const d30 = dias.map((d) => diarios.get(d) ?? 0);
+      const h24 = puntos
+        .filter((p) => p.granularidad === "hora")
+        .slice(-24)
+        .map((p) => Number(p.valor));
+      return { tema: nombreTema.get(id) ?? "", h24, d7: d30.slice(-7), d30, ...resumirSerie(d30) };
+    })
+    /* La base no guarda un orden: el del catálogo, para que no cambie entre lecturas. */
+    .sort((a, b) => ordenTema(a.tema) - ordenTema(b.tema) || a.tema.localeCompare(b.tema));
+  const momentosHora = [...new Set(filas.filter((f) => f.granularidad === "hora").map((f) => new Date(f.momento).toISOString()))].sort().slice(-24);
+  return { series, horas: momentosHora.length === 24 ? momentosHora.map(horaBogota) : horasDelDia };
 }

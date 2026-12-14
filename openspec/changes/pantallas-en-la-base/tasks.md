@@ -2,12 +2,12 @@
 
 ## 1. Lectura en el repositorio
 
-- [ ] 1.1 Separar en `web/src/datos/supabase.ts` la lectura de los hechos de un radar en una función común con rango de fechas, que use `hoy` (D2). Verificar que `npm run test:base` y `FUENTE=supabase npm run probar:hoy` siguen pasando igual.
-- [ ] 1.2 Sumar a `web/src/datos/tipos.ts`, `mocks.ts` y `supabase.ts` los métodos `matriz`, `verificaciones`, `tendencias` (señal de medios, Google Trends, Semana y Mapa de actores) y `noticia`, con `{ radarId, rol }` y sin incluir las funciones apagadas para un cliente (D1, D3, D7). Verificar con `npm run test:base` que:
+- [x] 1.1 Separar en `web/src/datos/supabase.ts` la lectura de los hechos de un radar en una función común con rango de fechas, que use `hoy` (D2). Verificar que `npm run test:base` y `FUENTE=supabase npm run probar:hoy` siguen pasando igual.
+- [x] 1.2 Sumar a `web/src/datos/tipos.ts`, `mocks.ts` y `supabase.ts` los métodos `matriz`, `verificaciones`, `tendencias` (señal de medios, Google Trends, Semana y Mapa de actores) y `noticia`, con `{ radarId, rol }` y sin incluir las funciones apagadas para un cliente (D1, D3, D7). Verificar con `npm run test:base` que:
   - la administradora recibe los hechos del radar activo, y no los de otro radar;
   - el cliente A no recibe hechos que no entraron a su radar, ni las series de Google Trends si esa función está apagada;
   - el cliente B pide un hecho del radar de A y recibe «no existe».
-- [ ] 1.3 Hacer que `medios()` devuelva solo la identidad de cada medio para toda cuenta, y sumar la lectura del estado de los medios para la página de Medios (D4). Verificar con `npm run test:base` que una cuenta de cliente con «Medios» apagada no recibe el estado.
+- [x] 1.3 Hacer que `medios()` devuelva solo la identidad de cada medio para toda cuenta, y sumar la lectura del estado de los medios para la página de Medios (D4). Verificar con `npm run test:base` que una cuenta de cliente con «Medios» apagada no recibe el estado.
 
 ## 2. Medios, panel y paleta para todas las pantallas
 
