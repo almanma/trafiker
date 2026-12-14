@@ -9,15 +9,15 @@ Todo corre en la **base local**. Nada sube al proyecto remoto dentro de estas ta
 
 ## 2. Guardar un radar en la base
 
-- [ ] 2.1 Crear la migración con `public.guardar_radar(p_radar jsonb, p_version timestamptz)`: `security invoker`, crea o actualiza `radars` y ajusta las 9 tablas hijas cambiando solo lo que cambió, toca `updated_at` y rechaza con `conflicto` si la versión no coincide (D1, D3). Verificar con `supabase db reset` y regenerar `web/src/lib/db/database.types.ts`.
-- [ ] 2.2 Escribir pruebas pgTAP de `guardar_radar`:
+- [x] 2.1 Crear la migración con `public.guardar_radar(p_radar jsonb, p_version timestamptz)`: `security invoker`, crea o actualiza `radars` y ajusta las 9 tablas hijas cambiando solo lo que cambió, toca `updated_at` y rechaza con `conflicto` si la versión no coincide (D1, D3). Verificar con `supabase db reset` y regenerar `web/src/lib/db/database.types.ts`.
+- [x] 2.2 Escribir pruebas pgTAP de `guardar_radar`:
   - la admin crea y edita un radar completo;
   - el cliente A y una admin de otra agencia no pueden;
   - una versión vieja responde `conflicto` y no cambia nada;
   - quitar la palabra clave «metro» deja en `audit_log` una sola fila de borrado de «metro», y ninguna de las demás palabras.
 
   Verificar que `supabase test db` pasa y que falla si la función pasa a `security definer`.
-- [ ] 2.3 Escribir pruebas pgTAP de archivar y restaurar con la sesión de la admin: el cliente B deja de ver su radar archivado, y las marcas de calibración siguen ahí al restaurar. Verificar con `supabase test db`.
+- [x] 2.3 Escribir pruebas pgTAP de archivar y restaurar con la sesión de la admin: el cliente B deja de ver su radar archivado, y las marcas de calibración siguen ahí al restaurar. Verificar con `supabase test db`.
 
 ## 3. Logo en Storage
 

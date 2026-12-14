@@ -132,3 +132,11 @@ Una migración agrega a `topics` los 16 temas del asistente que faltan, con su g
 ### Grupo 1
 
 - **Los temas ahora vienen de una migración** (`…_temas.sql`), no del seed. Antes, los 14 temas de `topics` los creaba solo `seeds/ejemplo.sql`, así que una base sin datos de ejemplo (como la remota) quedaba sin temas. La migración crea los 30 del asistente con su grupo, y `generar-seed.ts` ya no los crea: los busca por su slug (`slugTema`, en `web/src/dominio/temas.ts`). Si un tema de los mocks no está en el catálogo, el generador falla en vez de dejar una nota sin tema.
+
+### Grupo 2
+
+- **El id del radar nuevo se genera antes de insertarlo.** Un `insert … returning id` pide *ver* la fila nueva, y la regla de lectura (`has_radar_access`) todavía no la ve dentro de ese mismo paso: la base rechazaba el radar de la administradora. Con el id generado primero, el insert no necesita leer nada.
+- **Primero el permiso, después el radar.** Para una cuenta sin permiso, un radar ajeno y uno que no existe responden igual (`42501`), como pide la spec de permisos.
+- **Errores con código propio:** `TRC01` (conflicto de versión) y `TRV01` (tema, medio o territorio que no está en el catálogo, o un radar que cambia de cliente). Las acciones del servidor (grupo 4) los convierten en mensajes.
+- **Archivar es un `update` de `archived_at`** con la sesión de la administradora: no hizo falta otra función. Como toca `updated_at`, quien estaba editando ese radar recibe `conflicto` al guardar.
+- **Borrar con `not exists`, no con `not in`:** si la lista trae un valor vacío, `not in` deja de borrar sin avisar.
