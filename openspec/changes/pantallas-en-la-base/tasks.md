@@ -18,11 +18,11 @@
 
 ## 3. Pantallas
 
-- [ ] 3.1 Matriz: `page.tsx` pide `repo.matriz` en el servidor y `VistaMatriz` muestra solo los hechos del radar (D1, D2, D3). Verificar en el navegador, con las dos fuentes, que la Matriz de Bogotá no muestra Cali y que la de Antioquia muestra sus hechos.
-- [ ] 3.2 Verificación: `page.tsx` pide `repo.verificaciones` y la vista muestra las del radar, con sus enlaces. Verificar que un cliente con «Verificación» apagada ve el aviso y no recibe datos (red del navegador revisada en el script de 4.1).
-- [ ] 3.3 Tendencias: `page.tsx` pide `repo.tendencias`; «Señal de medios» y «Google Trends» con las series de la base común, «Semana» con las entradas del radar y el «Mapa de actores» con los actores de sus hechos (D7). Verificar en el navegador, con las dos fuentes, que la pestaña Semana muestra las mismas cifras y la marca «Datos de ejemplo».
-- [ ] 3.4 Medios: `page.tsx` pide la lista con su estado; agregar un medio sigue solo en la sesión (D4). Verificar en el navegador con las dos fuentes.
-- [ ] 3.5 Ficha de la noticia: `/noticia/[id]` lee con `repo.noticia` con la base y responde «no existe» a una nota ajena; `generateStaticParams` queda solo para mocks (D5). Verificar con la cuenta del cliente B y una nota del radar de Bogotá.
+- [x] 3.1 Matriz: `page.tsx` pide `repo.matriz` en el servidor y `VistaMatriz` muestra solo los hechos del radar (D1, D2, D3). Verificar en el navegador, con las dos fuentes, que la Matriz de Bogotá no muestra Cali y que la de Antioquia muestra sus hechos.
+- [x] 3.2 Verificación: `page.tsx` pide `repo.verificaciones` y la vista muestra las del radar, con sus enlaces. Verificar que un cliente con «Verificación» apagada ve el aviso y no recibe datos (red del navegador revisada en el script de 4.1).
+- [x] 3.3 Tendencias: `page.tsx` pide `repo.tendencias`; «Señal de medios» y «Google Trends» con las series de la base común, «Semana» con las entradas del radar y el «Mapa de actores» con los actores de sus hechos (D7). Verificar en el navegador, con las dos fuentes, que la pestaña Semana muestra las mismas cifras y la marca «Datos de ejemplo».
+- [x] 3.4 Medios: `page.tsx` pide la lista con su estado; agregar un medio sigue solo en la sesión (D4). Verificar en el navegador con las dos fuentes.
+- [x] 3.5 Ficha de la noticia: `/noticia/[id]` lee con `repo.noticia` con la base y responde «no existe» a una nota ajena; `generateStaticParams` queda solo para mocks (D5). Verificar con la cuenta del cliente B y una nota del radar de Bogotá.
 
 ## 4. Verificación
 

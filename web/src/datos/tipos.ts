@@ -126,6 +126,8 @@ export interface OpcionesLectura {
 }
 
 export interface Repositorio {
+  /** El radar que toca leer: el pedido si la cuenta lo puede ver; si no, el primero que puede ver. null = ninguno (o mocks, donde el servidor no conoce los radares). */
+  radarVigente(radarId?: string): Promise<string | null>;
   /** Datos de Hoy para un radar. null = no hay radar. */
   hoy(opciones?: OpcionesLectura): Promise<DatosHoy | null>;
   /** Matriz del radar. null = no hay radar, o la sección está apagada para el cliente. */

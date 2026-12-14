@@ -1,5 +1,5 @@
 import { CircleCheck, CircleDashed, CircleHelp, CircleX, TriangleAlert } from "lucide-react";
-import { nombreVeredicto } from "@/mocks/verificaciones";
+import { nombreVeredicto } from "@/dominio/verificacion";
 import type { Veredicto } from "@/mocks/tipos";
 import { Insignia, type TonoInsignia } from "../ui/Insignia";
 

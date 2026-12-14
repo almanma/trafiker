@@ -180,13 +180,9 @@ describe.skipIf(!activa)("lectura de las pantallas (base local con seed)", () =>
     expect(await admin.verificaciones({ radarId: RADAR_A, rol: "admin" })).not.toBeNull();
   });
 
-  it("con «Matriz» apagada solo viajan las notas que citan las tres miradas; sin las miradas, no viajan", async () => {
+  it("sin «Mismo hecho, tres miradas», las miradas escritas no viajan; con ellas, sí", async () => {
     await vistaA({ "/matriz": true, "matriz:matriz": false, "matriz:miradas": true });
     const m = (await clienteA.matriz({ radarId: RADAR_A, rol: "cliente" }))!;
-    for (const n of m.notas) {
-      const citadas = n.tresMiradas ? [n.tresMiradas.izquierda, n.tresMiradas.centro, n.tresMiradas.derecha] : [];
-      for (const a of n.articulos) expect(citadas.some((c) => c.medioId === a.medioId && c.titular === a.titular), n.id).toBe(true);
-    }
     expect(m.notas.some((n) => n.tresMiradas)).toBe(true);
     await vistaA({ "/matriz": true, "matriz:matriz": true, "matriz:miradas": false });
     const sinMiradas = (await clienteA.matriz({ radarId: RADAR_A, rol: "cliente" }))!;
@@ -216,6 +212,14 @@ describe.skipIf(!activa)("lectura de las pantallas (base local con seed)", () =>
     const deB = await entraron(RADAR_B, "2000-01-01", "2100-01-01");
     const indiceB = await clienteB.indice({ radarId: RADAR_A, rol: "cliente" });
     expect(indiceB.notas.every((n) => deB.has(n.id))).toBe(true);
+  });
+
+  it("el radar que toca leer: el pedido si la cuenta lo ve; si no, el primero que ve", async () => {
+    expect(await admin.radarVigente(RADAR_B)).toBe(RADAR_B);
+    expect(await admin.radarVigente("00000000-0000-4000-8000-000000000000")).toBe(RADAR_A);
+    expect(await admin.radarVigente()).toBe(RADAR_A);
+    /* B pide el radar de A: le toca el suyo. */
+    expect(await clienteB.radarVigente(RADAR_A)).toBe(RADAR_B);
   });
 
   it("los medios llegan a toda cuenta sin su estado; el estado, solo con «Medios» prendida", async () => {

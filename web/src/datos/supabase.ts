@@ -4,9 +4,11 @@ import type { Radar } from "@/components/shell/Estado";
 import { normalizarVista, visibleParaUsuario, type BloqueHoy, type IdElemento, type IdSeccion } from "@/components/shell/catalogo";
 import { ordenar, TERRITORIO_NACIONAL, type Motivo, type NotaEvaluada, type Relacion } from "@/dominio/criterio";
 import { hechosClave, ordenarArticulos } from "@/dominio/hoy";
+import { ordenarMedios } from "@/dominio/medios";
+import { resumirSerie } from "@/dominio/temas";
 import { departamentos } from "@/dominio/territorios";
 import type { Database } from "@/lib/db/database.types";
-import type { Articulo, Linea, Medio, Mirada, SerieTema, Tendencia, Verificacion } from "@/mocks/tipos";
+import type { Articulo, Linea, Medio, Mirada, SerieTema, Verificacion } from "@/mocks/tipos";
 import type { BriefDelDia, DatosHoy, Entrada, NotaHoy, Repositorio, RolLectura } from "./tipos";
 
 type Cliente = SupabaseClient<Database>;
@@ -39,19 +41,6 @@ function sumarDias(fecha: string, dias: number) {
   const d = new Date(`${fecha}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + dias);
   return d.toISOString().slice(0, 10);
-}
-
-/* ───────── Tendencias ───────── */
-
-/**
- * Cambio del último día frente al anterior, en %, y su lectura. Umbral: ±10 %.
- * (Los mocks traían el delta escrito a mano; aquí se calcula.)
- */
-export function resumirSerie(dias: number[]): { delta: number; tendencia: Tendencia } {
-  const hoy = dias.at(-1) ?? 0;
-  const ayer = dias.at(-2) ?? 0;
-  const delta = ayer > 0 ? Math.round(((hoy - ayer) / ayer) * 100) : hoy > 0 ? 100 : 0;
-  return { delta, tendencia: delta >= 10 ? "sube" : delta <= -10 ? "baja" : "estable" };
 }
 
 /* ───────── Traducir de la base a las formas de la interfaz ───────── */
@@ -92,6 +81,10 @@ function datos<T>(r: { data: T | null; error: { message: string } | null }, que:
  */
 export function crearRepositorioSupabase(db: Cliente): Repositorio {
   return {
+    async radarVigente(radarId) {
+      return (radarId ? await elegirRadar(db, radarId) : null)?.id ?? (await elegirRadar(db))?.id ?? null;
+    },
+
     async hoy(opciones = {}) {
       const dia = await radarDelDia(db, opciones.radarId);
       if (!dia) return null;
@@ -144,9 +137,12 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       if (!visible("/matriz")) return null;
       const hechos = await leerHechos(db, dia.radar.id, { desde: dia.fecha, hasta: dia.fecha }, opciones.rol, await leerCatalogos(db));
       let notas = hechos.notas;
+      /*
+       * Sin «Mismo hecho, tres miradas» no viajan las miradas escritas (con sus palabras resaltadas).
+       * «Matriz» no tiene datos propios: cada nota con su medio, tono e intensidad ya la ve la cuenta en
+       * la ficha de Hoy. Recortarlas cambiaría las cifras de las miradas frente a «Ver como usuario».
+       */
       if (!visible("matriz:miradas")) notas = notas.map((n) => ({ ...n, tresMiradas: undefined }));
-      /* Sin «Matriz» no viaja qué contó cada medio: solo las notas que citan las tres miradas. */
-      if (!visible("matriz:matriz")) notas = notas.map((n) => ({ ...n, articulos: n.articulos.filter((a) => citadaEnMiradas(n, a)) }));
       return { fecha: dia.fecha, notas, entradas: hechos.entradas, esEjemplo: dia.radar.es_ejemplo || hechos.esEjemplo };
     },
 
@@ -206,7 +202,8 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       return leerRadares(db);
     },
     async medios() {
-      return datos(await db.from("media").select("slug, nombre, inicial, fuente_tipo, region, alcance, linea, linea_es_ejemplo").order("nombre"), "los medios").map((m) => ({
+      const filas = datos(await db.from("media").select("slug, nombre, inicial, fuente_tipo, region, alcance, linea, linea_es_ejemplo"), "los medios");
+      return ordenarMedios(filas).map((m) => ({
         id: m.slug,
         nombre: m.nombre,
         inicial: m.inicial ?? m.nombre.slice(0, 2).toUpperCase(),
@@ -263,12 +260,6 @@ async function visiblesPara(db: Cliente, radarId: string, rol: RolLectura | unde
   return rol === "admin" ? () => true : leerVisibles(db, radarId);
 }
 
-/** ¿La nota de este medio es la que cita alguna de las tres miradas? */
-function citadaEnMiradas(n: NotaHoy, a: Articulo) {
-  const m = n.tresMiradas;
-  return Boolean(m && [m.izquierda, m.centro, m.derecha].some((x) => x.medioId === a.medioId && x.titular === a.titular));
-}
-
 /** Día de la última nota que entró al radar (o hoy, si no entró ninguna). */
 async function ultimoDia(db: Cliente, radarId: string): Promise<string> {
   const ultima = datos(
@@ -289,7 +280,7 @@ async function leerCatalogos(db: Cliente) {
     db.from("topics").select("id, nombre"),
     db.from("territories").select("id, nombre"),
   ]);
-  const medios = datos(mediosFilas, "los medios");
+  const medios = ordenarMedios(datos(mediosFilas, "los medios"));
   return {
     medios,
     salud: new Map(datos(salud, "el estado de los medios").map((s) => [s.media_id, s])),

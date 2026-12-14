@@ -4,7 +4,6 @@ import { ChevronDown, Newspaper } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/shell/Estado";
 import { cn } from "@/lib/cn";
-import { noticias } from "@/mocks/noticias";
 import type { Noticia } from "@/mocks/tipos";
 
 /**
@@ -68,10 +67,9 @@ const coincide = (a: string, n: string) => {
   const x = norm(a);
   return x === n || x.includes(n) || n.includes(x);
 };
-const NOTICIA = new Map(noticias.map((n) => [n.id, n]));
 
 /** Ramas del radar y arcos entre ramas. */
-function construir(actores: string[], p: Paleta) {
+function construir(actores: string[], p: Paleta, noticias: Noticia[]) {
   const ramas: Rama[] = [];
   const visibles = actores.slice(0, actores.length > MAX_RAMAS ? MAX_RAMAS - 1 : MAX_RAMAS);
   visibles.forEach((nombre, i) => {
@@ -237,7 +235,9 @@ function geometria(ramas: Rama[], ancho: number, alto: number) {
   return { centro, nodos, trazos, polvo, puntos, R };
 }
 
-export function MapaActores({ alto = 380, titulo = "Mapa de actores", className }: { alto?: number; titulo?: string; className?: string }) {
+/** `notas`: las del día que entraron al radar activo (ver `notasDelRadar`). */
+export function MapaActores({ notas, alto = 380, titulo = "Mapa de actores", className }: { notas: Noticia[]; alto?: number; titulo?: string; className?: string }) {
+  const NOTICIA = useMemo(() => new Map(notas.map((n) => [n.id, n])), [notas]);
   const { abrirNoticia, radarActivo, tema } = useApp();
   const p = PALETAS[tema];
   const ref = useRef<HTMLDivElement>(null);
@@ -256,7 +256,7 @@ export function MapaActores({ alto = 380, titulo = "Mapa de actores", className 
   }, []);
 
   const protagonista = radarActivo.protagonista?.trim() || radarActivo.vista.cliente.trim() || radarActivo.nombre;
-  const { ramas, arcos } = useMemo(() => construir(radarActivo.actores, p), [radarActivo.actores, p]);
+  const { ramas, arcos } = useMemo(() => construir(radarActivo.actores, p, notas), [radarActivo.actores, p, notas]);
   const geo = useMemo(() => (ancho ? geometria(ramas, ancho, alto) : null), [ramas, ancho, alto]);
   /* Solo actores clave (sin el ecosistema ni el grupo «otros»). */
   const conMenciones = ramas.filter((r) => !r.ecosistema && !r.otros && r.temas.length).length;

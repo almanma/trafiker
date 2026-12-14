@@ -29,6 +29,11 @@ export function medioDesconocido(id: string): MedioIdentidad {
   return { id, nombre: id, inicial: id.slice(0, 2).toUpperCase(), tipo: "RSS", region: "", alcance: "nacional", linea: "a-validar", lineaEjemplo: false };
 }
 
+/** Los medios por nombre, en orden alfabético del español: el mismo orden con las dos fuentes. */
+export function ordenarMedios<T extends { nombre: string }>(lista: T[]): T[] {
+  return [...lista].sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
+}
+
 /** Buscador por código sobre una lista de medios. */
 export function buscadorDeMedios(lista: MedioIdentidad[]): (id: string) => MedioIdentidad {
   const porId = new Map(lista.map((m) => [m.id, m]));

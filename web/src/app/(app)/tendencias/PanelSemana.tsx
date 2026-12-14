@@ -6,9 +6,10 @@ import { EnlaceFuente, EntroPor, InsigniaNivel } from "@/components/firma/Incide
 import { useApp } from "@/components/shell/Estado";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
-import { niveles, nombreTerritorio, normalizar, seleccionar, type Nivel } from "@/dominio/criterio";
+import type { DatosTendencias } from "@/datos/tipos";
+import { niveles, nombreTerritorio, normalizar, type Nivel } from "@/dominio/criterio";
+import { notasDelRadar } from "@/dominio/seleccion";
 import { fechaLarga } from "@/lib/fecha";
-import { notasSemana, semanas } from "@/mocks/semana";
 
 const TOP = 5;
 const enSemana = (fecha: string, s: { desde: string; hasta: string }) => fecha >= s.desde && fecha <= s.hasta;
@@ -27,11 +28,13 @@ function Diferencia({ valor }: { valor: number }) {
 /**
  * Pestaña Semana: la semana actual contra la anterior, por tema y por nivel de
  * incidencia, y las notas de mayor incidencia. Todas las cifras salen de pasar
- * las notas de los 14 días por el criterio del radar activo: nada se escribe a mano.
+ * las notas de los 14 días que entraron al radar activo: nada se escribe a mano.
  */
-export function PanelSemana() {
+export function PanelSemana({ semana }: { semana: NonNullable<DatosTendencias["semana"]> }) {
   const { radarActivo } = useApp();
-  const seleccion = useMemo(() => seleccionar(notasSemana, radarActivo), [radarActivo]);
+  const { semanas } = semana;
+  /* Las notas de los 14 días que entraron al radar activo: con la base, las entradas del servidor. */
+  const seleccion = useMemo(() => notasDelRadar(semana.notas, semana.entradas, radarActivo), [semana, radarActivo]);
   const actual = seleccion.filter((e) => enSemana(e.nota.fecha, semanas.actual));
   const anterior = seleccion.filter((e) => enSemana(e.nota.fecha, semanas.anterior));
 
@@ -55,7 +58,7 @@ export function PanelSemana() {
               Notas de este radar por tema y por nivel de incidencia en el candidato. Semana actual: {rango(semanas.actual)}. Semana anterior: {rango(semanas.anterior)}.
             </p>
           </div>
-          <DatosEjemplo />
+          {semana.esEjemplo && <DatosEjemplo />}
         </div>
         {filas.length ? (
           <div className="overflow-x-auto">

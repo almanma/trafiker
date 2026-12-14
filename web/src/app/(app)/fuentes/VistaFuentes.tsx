@@ -12,7 +12,7 @@ import { Fila, Tabla, Td, Th } from "@/components/ui/Tabla";
 import { Contador } from "@/components/firma/Contador";
 import { Dialogo } from "@/components/ui/Dialogo";
 import { cn } from "@/lib/cn";
-import { lineas, medios as iniciales } from "@/mocks/medios";
+import { lineas } from "@/dominio/medios";
 import type { Linea, Medio } from "@/mocks/tipos";
 
 function Salud({ m }: { m: Medio }) {
@@ -25,8 +25,9 @@ function Salud({ m }: { m: Medio }) {
   );
 }
 
-export function VistaFuentes() {
-  const [lista, setLista] = useState<Medio[]>(iniciales);
+/** `medios`: la lista con su estado de lectura, del servidor. Agregar un medio sigue siendo solo de esta sesión. */
+export function VistaFuentes({ medios }: { medios: Medio[] }) {
+  const [lista, setLista] = useState<Medio[]>(medios);
   const [dialogo, setDialogo] = useState(false);
 
   const cambiarLinea = (id: string, linea: Linea) => {

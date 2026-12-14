@@ -1,10 +1,12 @@
 import type { NotaComun } from "@/dominio/criterio";
 import { ordenarArticulos } from "@/dominio/hoy";
-import { medios } from "@/mocks/medios";
+import { ordenarMedios } from "@/dominio/medios";
+import { resumirSerie } from "@/dominio/temas";
+import { medios as mediosEjemplo } from "@/mocks/medios";
 import { brief, notasDeHoy } from "@/mocks/noticias";
 import { radarEjemplo } from "@/mocks/radar";
 import { notasSemana, semanas } from "@/mocks/semana";
-import { dias30, dias7, enAscenso, horas24, interesTrends, temas } from "@/mocks/tendencias";
+import { dias30, dias7, enAscenso, horas24, interesTrends, temas as temasEjemplo } from "@/mocks/tendencias";
 import type { Medio } from "@/mocks/tipos";
 import { verificaciones } from "@/mocks/verificaciones";
 import type { MedioIdentidad, NotaHoy, NotasDelRadar, Repositorio } from "./tipos";
@@ -24,6 +26,10 @@ function conArticulosOrdenados<T extends NotaComun>(n: T): T {
 const notasDelDia: NotaHoy[] = notasDeHoy.map(conArticulosOrdenados);
 const delDia: NotasDelRadar = { fecha: brief.fecha, notas: notasDelDia, entradas: null, esEjemplo: true };
 
+/* Lo mismo que hace la base: medios por nombre y el cambio de cada tema calculado de su serie. */
+const medios = ordenarMedios(mediosEjemplo);
+const temas = temasEjemplo.map((t) => ({ ...t, ...resumirSerie(t.d30) }));
+
 const identidad = ({ id, nombre, inicial, tipo, region, alcance, linea, lineaEjemplo }: Medio): MedioIdentidad => ({ id, nombre, inicial, tipo, region, alcance, linea, lineaEjemplo });
 
 /**
@@ -32,6 +38,9 @@ const identidad = ({ id, nombre, inicial, tipo, region, alcance, linea, lineaEje
  * todas las notas y cada pantalla aplica el criterio del radar activo.
  */
 export const repositorioMocks: Repositorio = {
+  async radarVigente() {
+    return null;
+  },
   async hoy() {
     return { brief, notas: notasDelDia, entradas: null, medios, verificaciones, temas, esEjemplo: true };
   },

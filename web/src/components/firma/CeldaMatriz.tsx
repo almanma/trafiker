@@ -3,7 +3,8 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import type { Articulo, Linea, Medio } from "@/mocks/tipos";
+import type { MedioIdentidad } from "@/datos/tipos";
+import type { Articulo, Linea } from "@/mocks/tipos";
 import { Meta } from "./Basicos";
 
 const relleno: Record<Linea, string> = {
@@ -46,7 +47,7 @@ export function CeldaMatriz({
   fila,
   columna,
 }: {
-  medio: Medio;
+  medio: MedioIdentidad;
   articulo?: Articulo;
   hechoTitular: string;
   activa: boolean;

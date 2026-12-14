@@ -91,10 +91,4 @@ export const verificaciones: Verificacion[] = [
   },
 ];
 
-export const nombreVeredicto = {
-  verificado: "Verificado",
-  enganoso: "Engañoso",
-  falso: "Falso",
-  "sin-evidencia": "Sin evidencia",
-  "sin-verificar": "Sin verificar",
-} as const;
+export { nombreVeredicto } from "@/dominio/verificacion";
