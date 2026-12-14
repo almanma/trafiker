@@ -64,10 +64,13 @@ async function ConCuenta({ children }: { children: ReactNode }) {
     return <ProveedorApp radarEjemplo={radarEjemplo}>{children}</ProveedorApp>;
   }
   const cuenta = await obtenerCuenta();
-  const radares = cuenta ? await (await repositorio()).radares() : [];
+  const repo = await repositorio();
+  const radares = cuenta ? await repo.radares() : [];
+  /* Clientes y medios: solo los usa el asistente, que es de administradoras. */
+  const [clientes, medios] = cuenta?.rol === "admin" ? await Promise.all([repo.clientes(), repo.medios()]) : [[], null];
   const activo = (await cookies()).get(COOKIE_RADAR)?.value;
   return (
-    <ProveedorApp cuenta={cuenta} radarEjemplo={radarVacio} radaresServidor={radares} activoInicial={activo}>
+    <ProveedorApp cuenta={cuenta} radarEjemplo={radarVacio} radaresServidor={radares} activoInicial={activo} clientesServidor={clientes} mediosServidor={medios}>
       {children}
     </ProveedorApp>
   );

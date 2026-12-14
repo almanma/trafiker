@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evaluar, normalizar, textoEntrada, type Motivo, type NotaComun, type RadarCriterio } from "../src/dominio/criterio";
+import { evaluar, textoEntrada, type Motivo, type NotaComun, type RadarCriterio } from "../src/dominio/criterio";
 import { temasSensibles } from "../src/mocks/campanas";
 import { ideas } from "../src/mocks/ideas";
 import { medios } from "../src/mocks/medios";
@@ -25,6 +25,8 @@ import { interesTrends, temas } from "../src/mocks/tendencias";
 import { verificaciones } from "../src/mocks/verificaciones";
 import { catalogo, vistaInicial } from "../src/components/shell/catalogo";
 import { radarEjemplo } from "../src/mocks/radar";
+import { slugTema } from "../src/dominio/temas";
+import { gruposTemas } from "../src/app/onboarding/opciones";
 
 const destino = join(dirname(fileURLToPath(import.meta.url)), "../../supabase/seeds/ejemplo.sql");
 
@@ -52,15 +54,14 @@ const q = (v: string | number | boolean | null | undefined): string => {
   return `'${v.replace(/'/g, "''")}'`;
 };
 const arr = (xs: string[], tipo = "text") => `array[${xs.map(q).join(", ")}]::${tipo}[]`;
-const sl = (s: string) =>
-  normalizar(s)
-    .replace(/ /g, "-")
-    .slice(0, 60);
 
 const salida: string[] = [];
-function insert(tabla: string, columnas: string[], filas: (string | number | boolean | null | undefined)[][], crudas: number[] = []) {
+/** Un valor que se escribe tal cual en el SQL, sin comillas (p. ej. una subconsulta). */
+type Crudo = { sql: string };
+const crudo = (sql: string): Crudo => ({ sql });
+function insert(tabla: string, columnas: string[], filas: (string | number | boolean | null | undefined | Crudo)[][], crudas: number[] = []) {
   if (!filas.length) return;
-  const valores = filas.map((f) => `  (${f.map((v, i) => (crudas.includes(i) ? String(v) : q(v))).join(", ")})`);
+  const valores = filas.map((f) => `  (${f.map((v, i) => (v !== null && typeof v === "object" ? v.sql : crudas.includes(i) ? String(v) : q(v))).join(", ")})`);
   salida.push(`insert into public.${tabla} (${columnas.join(", ")}) values\n${valores.join(",\n")};\n`);
 }
 
@@ -106,13 +107,14 @@ insert(
 
 /* ───────── Temas ───────── */
 
+/* El catálogo `topics` lo crea una migración con los temas del asistente:
+   aquí solo se buscan por su slug. Un tema de los mocks que no esté en el
+   catálogo es un error, para no dejar notas sin tema sin darse cuenta. */
+const catalogoTemas = new Set(gruposTemas.flatMap((g) => g.temas));
 const nombresTema = [...new Set([...temasSensibles, ...temas.map((t) => t.tema), ...notasSemana.map((n) => n.tema)])];
-const temaId = (nombre: string) => uuid("topic", sl(nombre));
-insert(
-  "topics",
-  ["id", "slug", "nombre"],
-  nombresTema.map((t) => [temaId(t), sl(t), t]),
-);
+const fuera = nombresTema.filter((t) => !catalogoTemas.has(t));
+if (fuera.length) throw new Error(`Temas de los mocks que no están en el catálogo del asistente: ${fuera.join(", ")}`);
+const temaId = (nombre: string) => crudo(`(select id from public.topics where slug = ${q(slugTema(nombre))})`);
 
 /* ───────── Notas y hechos ───────── */
 
@@ -217,7 +219,7 @@ insert(
 
 /* ───────── Tendencias (todas de ejemplo) ───────── */
 
-const filasTendencia: (string | number | boolean | null)[][] = [];
+const filasTendencia: (string | number | boolean | null | Crudo)[][] = [];
 function serie(tema: string, fuente: "medios" | "google_trends", h24: number[], d30: number[]) {
   /* h24: de las 05:00 del día anterior a las 04:00 del día del brief. */
   h24.forEach((v, k) => {

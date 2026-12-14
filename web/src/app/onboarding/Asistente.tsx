@@ -10,7 +10,7 @@ import { DatosEjemplo } from "@/components/firma/Basicos";
 import { MapaColombia } from "@/components/firma/MapaColombia";
 import { Wordmark } from "@/components/firma/Wordmark";
 import { Boton, Chip } from "@/components/ui/Boton";
-import { Entrada } from "@/components/ui/Campo";
+import { Campo, Entrada, Selector } from "@/components/ui/Campo";
 import { Insignia } from "@/components/ui/Insignia";
 import { useApp } from "@/components/shell/Estado";
 import { EditorVista } from "@/components/shell/EditorVista";
@@ -43,6 +43,8 @@ const TOTAL = 6;
 const PASO_DISCURSO = 6;
 const PASO_VISTA = 7;
 const ULTIMO = pasos.length - 1;
+/** Valor del selector de clientes para «Cliente nuevo». */
+const NUEVO = "nuevo";
 
 /** 1.2 admite varias profesiones o actividades a la vez. */
 type Rol = { tipo: "natural" | "juridica"; valores: string[]; otro: string };
@@ -93,7 +95,11 @@ function ElegirUno({ opciones, valor, otro, onValor, onOtro, etiqueta }: { opcio
 export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   const router = useRouter();
   const Principal = incrustado ? "div" : "main";
-  const { guardarRadar } = useApp();
+  const { guardarRadar, enBase, clientes } = useApp();
+  /* Con la base, cada radar es de un cliente de la agencia: uno que ya existe o uno nuevo (design D5). */
+  const [clienteId, setClienteId] = useState("");
+  const [clienteNuevo, setClienteNuevo] = useState("");
+  const [guardando, setGuardando] = useState(false);
   const [paso, setPaso] = useState(0);
   // 1
   const [nombreRadar, setNombreRadar] = useState("");
@@ -133,6 +139,8 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
   const nombresActores = [...actores.map(nombreActor), ...actoresPropios.map((a) => a.nombre)];
 
   /* Qué falta para seguir en cada paso (vacío = se puede seguir). */
+  const nombreClienteAgencia = clienteId === NUEVO ? clienteNuevo.trim() : (clientes.find((c) => c.id === clienteId)?.nombre ?? "");
+  const faltaCliente = enBase && !nombreClienteAgencia ? (clienteId === NUEVO ? "Escribe el nombre del cliente nuevo." : "Elige el cliente del radar o crea uno nuevo.") : "";
   const falta: Record<number, string> = {
     0: !nombreRadar.trim() ? "Ponle nombre al radar." : !protagonista.trim() ? "Escribe quién es el protagonista del radar." : !territorio.length ? "Elige al menos un territorio." : !valorObjetivo ? "Elige el objetivo del radar." : "",
     2: !roles.length ? "Elige al menos un rol o actividad." : rol.valores.includes("Otro") && !rol.otro.trim() ? "Escribe cuál es el otro rol." : "",
@@ -140,13 +148,14 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
     4: actores.length + actoresPropios.length < MIN_ACTORES ? `Ingresa al menos ${MIN_ACTORES} actores (llevas ${actores.length + actoresPropios.length}).` : "",
     5: temas.length < MIN_TEMAS ? `Elige al menos ${MIN_TEMAS} temas (llevas ${temas.length}).` : "",
     6: postura.length > MAX_POSTURA ? `La postura pasa de ${MAX_POSTURA} caracteres.` : "",
-    8: !entregaLista(entrega) ? "Elige un brief y completa los datos del canal." : "",
+    [PASO_VISTA]: faltaCliente,
+    [ULTIMO]: faltaCliente || (!entregaLista(entrega) ? "Elige un brief y completa los datos del canal." : ""),
   };
   const bloqueo = falta[paso] ?? "";
 
   /* Al pasar del 1 al 1.1, si cambió el territorio, se recalcula el tamaño sugerido. */
-  const siguiente = () => {
-    if (bloqueo) return;
+  const siguiente = async () => {
+    if (bloqueo || guardando) return;
     if (paso === 0 && territorio.join() !== territorioDelAlcance) {
       setAlcance(alcanceInicial(territorio));
       setTerritorioDelAlcance(territorio.join());
@@ -159,7 +168,8 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
          guardarse como un FILTRO sobre la base común, no disparar su propia recolección. */
       /* Todo lo que pidió el asistente, menos el correo y el teléfono de Recepción
          (datos personales: esperan al servidor). */
-      const guardado = guardarRadar({
+      setGuardando(true);
+      const guardado = await guardarRadar({
         id: `r-${Date.now()}`,
         nombre: nombreRadar.trim(),
         protagonista: protagonista.trim(),
@@ -181,9 +191,11 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
         postura,
         briefs: briefs.filter((b) => entrega.briefs.includes(b.id)).map((b) => b.nombre).join(", "),
         vista: { ...vista, cliente: vista.cliente.trim() || protagonista.trim() },
-      });
+      }, clienteId === NUEVO ? { nuevo: clienteNuevo.trim() } : { id: clienteId });
+      setGuardando(false);
+      /* Si no se guardó, el aviso ya salió y todo lo escrito sigue en el asistente. */
       if (!guardado) return;
-      toast.success(`Radar «${nombreRadar.trim()}» guardado`, { description: "Queda activo. Guardado solo en este navegador; nada se envía." });
+      toast.success(`Radar «${nombreRadar.trim()}» guardado`, { description: enBase ? "Queda activo y todo el equipo lo ve." : "Queda activo. Guardado solo en este navegador; nada se envía." });
       router.push(incrustado ? "/admin" : "/hoy");
       return;
     }
@@ -204,7 +216,8 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
     { et: "Actores clave", val: nombresActores.join(", ") },
     { et: "Temas", val: temas.join(", ") },
     { et: "Tono y palabras clave", val: `${tono} · ${claves.join(", ") || "sin palabras clave"}` },
-    { et: "Cliente", val: vista.cliente.trim() || protagonista.trim() },
+    ...(enBase ? [{ et: "Cliente de la agencia", val: nombreClienteAgencia || "Sin elegir" }] : []),
+    { et: enBase ? "Nombre que ve el cliente" : "Cliente", val: vista.cliente.trim() || protagonista.trim() },
     {
       et: "Secciones que verá",
       val: vista.orden
@@ -435,6 +448,49 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
                   <p className="mt-2 max-w-lectura text-cuerpo text-muted">
                     Elige las secciones y funciones de este radar, su orden, y el nombre y logo del cliente. Ya viene una vista de partida; después la puedes cambiar en «Configurar vista».
                   </p>
+                  {enBase && (
+                    <div className="mt-6 grid max-w-lectura gap-3">
+                      <Campo etiqueta="Cliente de la agencia" ayuda="Las cuentas de este cliente verán el radar; las de otros clientes, no.">
+                        {(a) => (
+                          <Selector
+                            {...a}
+                            value={clienteId}
+                            onChange={(e) => {
+                              const id = e.target.value;
+                              setClienteId(id);
+                              /* «Nombre del cliente» arranca igual al cliente elegido; se puede cambiar abajo. */
+                              const elegido = clientes.find((c) => c.id === id);
+                              if (elegido) setVista({ ...vista, cliente: elegido.nombre });
+                            }}
+                          >
+                            <option value="">Elige un cliente</option>
+                            {clientes.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.nombre}
+                              </option>
+                            ))}
+                            <option value={NUEVO}>Cliente nuevo…</option>
+                          </Selector>
+                        )}
+                      </Campo>
+                      {clienteId === NUEVO && (
+                        <Campo etiqueta="Nombre del cliente nuevo" ayuda="Se crea al terminar el asistente, todavía sin cuentas de acceso.">
+                          {(a) => (
+                            <Entrada
+                              {...a}
+                              value={clienteNuevo}
+                              maxLength={120}
+                              onChange={(e) => {
+                                const antes = clienteNuevo.trim();
+                                setClienteNuevo(e.target.value);
+                                if (!vista.cliente.trim() || vista.cliente.trim() === antes || vista.cliente.trim() === protagonista.trim()) setVista({ ...vista, cliente: e.target.value });
+                              }}
+                            />
+                          )}
+                        </Campo>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-6">
                     <EditorVista vista={vista} onCambio={setVista} protagonista={protagonista.trim()} />
                   </div>
@@ -470,8 +526,8 @@ export function Asistente({ incrustado = false }: { incrustado?: boolean }) {
           <span className={cn("text-center text-dato", bloqueo ? "text-falso" : "text-muted tabular")} aria-live="polite">
             {bloqueo || `Paso ${pasos[paso].num} de ${TOTAL}`}
           </span>
-          <Boton variante="primario" onClick={siguiente} disabled={!!bloqueo}>
-            {paso === ULTIMO ? "Guardar y terminar" : "Siguiente"}
+          <Boton variante="primario" onClick={siguiente} disabled={!!bloqueo || guardando}>
+            {paso === ULTIMO ? (guardando ? "Guardando…" : "Guardar y terminar") : "Siguiente"}
           </Boton>
         </div>
       </footer>

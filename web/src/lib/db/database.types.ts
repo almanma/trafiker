@@ -870,6 +870,9 @@ isOneToOne: false
             "fecha_colombia":
 { Args: { "momento": string }; Returns: string
                            },
+"guardar_radar":
+{ Args: { "p_radar": Json,"p_version"?: string }; Returns: Json
+                           },
 "reemplazar_entradas_radar":
 { Args: { "p_entradas": Json,"p_radar": string,"p_version": string }; Returns: number
                            }

@@ -225,15 +225,25 @@ export function VistaCalibrar() {
   const pendiente = (id: string) => !soloSinMarcar || !["importa", "no"].includes(marcas[id]?.marca ?? "");
   const deshacerVisible = previo?.radarId === r.id ? previo : null;
 
-  const aplicar = (ajuste: Ajuste, texto: string) => {
-    setPrevio({ radarId: r.id, texto, datos: { claves: r.claves, actores: r.actores, relaciones: r.relaciones } });
+  /* Aplicar y Deshacer se guardan en el acto (sin «Guardar cambios»). Si no se guarda,
+     el aviso sale desde el estado y aquí no cambia nada: Deshacer solo aparece si se aplicó. */
+  const [ocupado, setOcupado] = useState(false);
+  const aplicar = async (ajuste: Ajuste, texto: string) => {
+    if (ocupado) return;
+    const antes: Previo = { radarId: r.id, texto, datos: { claves: r.claves, actores: r.actores, relaciones: r.relaciones } };
     const nuevo = aplicarAjuste(r, ajuste);
-    actualizarRadar(r.id, { claves: nuevo.claves, actores: nuevo.actores, relaciones: nuevo.relaciones });
+    setOcupado(true);
+    const res = await actualizarRadar(r.id, { claves: nuevo.claves, actores: nuevo.actores, relaciones: nuevo.relaciones });
+    setOcupado(false);
+    if (res.ok) setPrevio(antes);
   };
-  const deshacer = () => {
-    if (!deshacerVisible) return;
-    actualizarRadar(deshacerVisible.radarId, deshacerVisible.datos);
-    setPrevio(null);
+  const deshacer = async () => {
+    if (!deshacerVisible || ocupado) return;
+    setOcupado(true);
+    /* Si otra persona guardó el radar después, avisa del conflicto y no deshace. */
+    const res = await actualizarRadar(deshacerVisible.radarId, deshacerVisible.datos);
+    setOcupado(false);
+    if (res.ok || res.motivo === "conflicto") setPrevio(null);
   };
 
   const vacio = (texto: string) => <p className="px-4 py-4 text-chico text-muted sm:px-5">{texto}</p>;

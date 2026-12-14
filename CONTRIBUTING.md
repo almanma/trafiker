@@ -98,10 +98,11 @@ supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base
 ```
 Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
 
-Las pruebas del repositorio de Supabase (`web/src/datos/`) y del cálculo del criterio en el servidor (`web/src/servicios/`) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
+Las pruebas del repositorio de Supabase (`web/src/datos/`) y de los servicios del servidor (`web/src/servicios/`: el criterio, guardar radares y los logos) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
 ```bash
 cd web && npm run test:base
 ```
+Los archivos de estas pruebas corren uno detrás de otro (`--no-file-parallelism`): comparten la misma base y algunos la cambian un momento (agregan un actor, archivan un radar) antes de dejarla como estaba.
 
 ### De dónde lee la web
 Las pantallas no leen los mocks ni la base directamente: piden los datos a un **repositorio** (`web/src/datos/`). `DATA_SOURCE` en `web/.env.local` decide cuál:
@@ -120,13 +121,36 @@ FUENTE=mocks npm run probar:hoy      # guarda capturas/hoy-mocks.json
 FUENTE=supabase npm run probar:hoy   # guarda capturas/hoy-supabase.json, revisa qué baja al navegador y compara
 ```
 
-Los demás escenarios de pantalla de las specs («Entró por…» en cada modo, enlaces de fuente, paleta y atajos sin lo apagado, «Configurar vista», cambiar de radar, radar sin coincidencias y selector del cliente):
+Los demás escenarios de pantalla de las specs («Entró por…» en cada modo, enlaces de fuente, paleta y atajos sin lo apagado, «Configurar vista», cambiar de radar, radar sin coincidencias, selector del cliente, y guardar, archivar y crear radares):
 ```bash
 FUENTE=mocks npm run probar:escenarios      # con la app en modo mocks
-FUENTE=supabase npm run probar:escenarios   # con la app en modo supabase; crea un radar vacío de prueba y lo borra al final
+FUENTE=supabase npm run probar:escenarios   # con la app en modo supabase; crea radares y un cliente de prueba y los borra al final
 ```
 
-Con `DATA_SOURCE=supabase`, los radares todavía no se guardan en la base desde la app: crear o cambiar uno muestra un aviso y no cambia nada.
+### Guardar radares
+Con `DATA_SOURCE=supabase`, crear, cambiar, archivar y restaurar un radar se guarda en la base, para todo el equipo. Con `mocks`, se guarda en el `localStorage` del navegador, como antes. Las pantallas funcionan igual con las dos fuentes.
+
+- **«Configurar vista» edita un borrador.** Nada se guarda hasta pulsar «Guardar cambios». Mientras tanto se ve «Cambios sin guardar» y el botón «Descartar». Si intentas cambiar de radar, ir a otra pantalla o cerrar la pestaña, la app pregunta antes.
+- **Calibrar no usa borrador:** «Aplicar» y «Deshacer» se guardan en el acto.
+- **Al guardar se recalcula Hoy** del radar (las notas que entran). Si el recálculo falla, el radar queda guardado y la app avisa «Guardado, pero Hoy todavía no se actualizó».
+- **Dos administradoras a la vez:** cada radar tiene una versión (`updated_at`). Si otra persona guardó después de que abriste el radar, tu guardado no pisa el suyo: aparece «Otra persona guardó este radar mientras lo editabas» con «Cargar la versión guardada».
+- **Archivar en vez de borrar.** «Archivar» esconde el radar del selector y de sus clientes, sin borrar nada (tampoco las marcas de calibración). Se recupera en «Radares archivados» → «Restaurar». La app no borra radares. Con `mocks`, el radar de ejemplo de la app no se archiva.
+- **Cada radar es de un cliente.** Con la base, el paso «Acceso y vista» del asistente pide elegir un cliente de la agencia o crear uno nuevo. Con `mocks` no hay clientes.
+
+Por dentro:
+
+- **La base guarda el radar completo de una vez** con la función `public.guardar_radar(p_radar, p_version)` (migración `…_guardar_radar.sql`). Corre con los permisos de quien llama, así que las reglas RLS deciden. Solo cambia las filas que cambiaron, para que el registro de cambios diga lo que pasó de verdad. Responde `TRC01` si la versión no coincide (conflicto) y `TRV01` si un tema, medio o territorio no está en el catálogo.
+- **Antes de enviarlo,** `web/src/dominio/radarGuardado.ts` convierte el radar de la pantalla al formato de la base y lo revisa con `zod`.
+- **Las acciones del servidor** (`guardarRadar`, `archivarRadar`, `restaurarRadar`, `crearCliente`) están en `web/src/servicios/acciones.ts`, y su lógica en `web/src/servicios/radares.ts`. Responden `conflicto`, `sin-permiso`, `invalido` o `fallo`, y la pantalla convierte cada motivo en un aviso.
+- **Los temas del asistente vienen de una migración** (`…_temas.sql`): los 30, con su grupo. Si agregas un tema en `web/src/app/onboarding/opciones.ts`, agrégalo también con una migración; `npm test` revisa que coincidan.
+
+### Logos
+Los logos de los clientes van en la **carpeta privada `logos`** de Supabase Storage (migración `…_logos.sql`): como máximo 150 KB, y solo PNG, JPG o WebP.
+
+- Cada logo queda en `logos/<id del radar>/logo.<ext>`, y `radars.logo_path` apunta ahí. Nunca se guarda la imagen dentro de la fila.
+- Solo una administradora de la agencia del radar sube, cambia o borra su logo. Lo ven quienes ven el radar: el cliente B no puede bajar el logo del radar de A aunque tenga la dirección.
+- La app muestra el logo con una **dirección firmada** que vence en una hora. Se pide de nuevo cada vez que se leen los radares (al cargar o refrescar la página).
+- Con `mocks`, el logo sigue dentro del `localStorage`.
 
 Los clientes de Supabase están en `web/src/lib/supabase/`. El de administrador (`admin.ts`) usa la service role y lleva `import "server-only"`: si un componente del navegador lo importa, `npx next build` falla.
 

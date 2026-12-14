@@ -1,14 +1,16 @@
 "use client";
 
-import { Check, Eye, Plus, RotateCcw, Target, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Eye, Plus, RotateCcw, Save, Target, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { EditorDiscurso } from "@/app/onboarding/EditorDiscurso";
 import { EditorOtrosNombres, EditorRelaciones } from "@/app/onboarding/EditorEntorno";
 import { nombreLectura } from "@/app/onboarding/PasoMedios";
 import { Boton, Chip, clasesBoton } from "@/components/ui/Boton";
 import { Tarjeta } from "@/components/ui/Tarjeta";
-import { useApp } from "@/components/shell/Estado";
+import { useApp, type Radar } from "@/components/shell/Estado";
 import { EditorVista } from "@/components/shell/EditorVista";
 import { bloquesHoy, visibleParaUsuario, vistaInicial } from "@/components/shell/catalogo";
 import { seccionesEnOrden } from "@/components/shell/Navegacion";
@@ -17,15 +19,55 @@ import { Insignia } from "@/components/ui/Insignia";
 import { cn } from "@/lib/cn";
 
 const esEnlace = (u: string) => /^https?:\/\//i.test(u);
+/** ¿El borrador es igual al radar guardado? La versión no cuenta: es de la base, no de lo editado. */
+const mismoRadar = (a: Radar, b: Radar) => JSON.stringify({ ...a, version: undefined }) === JSON.stringify({ ...b, version: undefined });
 
 export function VistaAdmin() {
-  const { setModo, radares, radarActivo: r, setRadarActivo, actualizarRadar, eliminarRadar } = useApp();
+  const { setModo, radares, radaresArchivados, radarActivo: guardado, setRadarActivo, actualizarRadar, archivarRadar, restaurarRadar, enBase, marcarSinGuardar, confirmarSalida } = useApp();
   const router = useRouter();
+
+  /* Borrador (design D4): los editores cambian una copia del radar activo; nada se guarda hasta «Guardar cambios». */
+  const [borrador, setBorrador] = useState<Radar | null>(null);
+  const [idBorrador, setIdBorrador] = useState(guardado.id);
+  if (idBorrador !== guardado.id) {
+    /* Otro radar activo: el borrador del anterior se descarta (ya se preguntó antes de cambiar). */
+    setIdBorrador(guardado.id);
+    setBorrador(null);
+  }
+  const r = borrador ?? guardado;
+  const sinGuardar = borrador !== null && !mismoRadar(borrador, guardado);
+  const cambiar = (cambios: Partial<Radar>) => setBorrador({ ...r, ...cambios });
+  const descartar = () => setBorrador(null);
+  const [guardando, setGuardando] = useState(false);
+  const guardar = async () => {
+    if (!borrador || guardando) return;
+    setGuardando(true);
+    const res = await actualizarRadar(guardado.id, borrador, { alCargarGuardada: descartar });
+    setGuardando(false);
+    /* Si falla, el borrador sigue en pantalla: no se pierde nada. */
+    if (res.ok) {
+      setBorrador(null);
+      toast.success("Cambios guardados", { description: enBase ? "Todo el equipo ve el radar así." : "Guardado en este navegador." });
+    }
+  };
+  useEffect(() => {
+    marcarSinGuardar(sinGuardar);
+    return () => marcarSinGuardar(false);
+  }, [sinGuardar, marcarSinGuardar]);
+
   /* Abre la vista de usuario del radar elegido. */
   const verRadar = (id: string) => {
+    if (!confirmarSalida()) return;
     setRadarActivo(id);
     setModo("usuario");
     router.push("/hoy");
+  };
+  const archivar = async (x: Radar) => {
+    if (x.id === guardado.id && !confirmarSalida()) return;
+    if (await archivarRadar(x.id)) toast.success(`Radar «${x.nombre}» archivado`, { description: "Lo encuentras en «Radares archivados», con sus marcas de calibración." });
+  };
+  const restaurar = async (x: Radar) => {
+    if (await restaurarRadar(x.id)) toast.success(`Radar «${x.nombre}» restaurado`, { description: "Vuelve al selector de radares." });
   };
   const v = r.vista;
   const visibles = seccionesEnOrden(v.orden).filter((s) => visibleParaUsuario(v, s.href));
@@ -38,10 +80,12 @@ export function VistaAdmin() {
         <div>
           <p className="text-dato font-medium text-signal">Administrador</p>
           <h1 className="mt-1 text-hero">Vista de usuario</h1>
-          <p className="mt-1 max-w-lectura text-cuerpo text-muted">Decide qué ve cada cliente, radar por radar. Los cambios se guardan solos en este navegador.</p>
+          <p className="mt-1 max-w-lectura text-cuerpo text-muted">
+            Decide qué ve cada cliente, radar por radar. Los cambios se guardan al pulsar «Guardar cambios»{enBase ? ", para todo el equipo." : ", en este navegador."}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Boton variante="fantasma" onClick={() => actualizarRadar(r.id, { vista: vistaInicial(r.protagonista ?? "") })}>
+          <Boton variante="fantasma" onClick={() => cambiar({ vista: vistaInicial(r.protagonista ?? "") })}>
             <RotateCcw size={14} strokeWidth={2} aria-hidden /> Restablecer este radar
           </Boton>
           <Boton variante="primario" onClick={() => verRadar(r.id)}>
@@ -90,9 +134,10 @@ export function VistaAdmin() {
                         Activar
                       </Boton>
                     )}
-                    {!x.ejemplo && (
-                      <Boton tamano="sm" variante="fantasma" onClick={() => eliminarRadar(x.id)} aria-label={`Eliminar ${x.nombre}`}>
-                        <Trash2 size={14} strokeWidth={2} aria-hidden />
+                    {/* Con mocks, el radar de ejemplo es el de la app y no se archiva; con la base, todos se pueden archivar. */}
+                    {(enBase || !x.ejemplo) && (
+                      <Boton tamano="sm" variante="fantasma" onClick={() => archivar(x)} aria-label={`Archivar ${x.nombre}`} title="Archivar: deja de verse, pero se puede restaurar">
+                        <Archive size={14} strokeWidth={2} aria-hidden /> Archivar
                       </Boton>
                     )}
                   </div>
@@ -101,6 +146,33 @@ export function VistaAdmin() {
             })}
           </ul>
         </Tarjeta>
+
+        {radaresArchivados.length > 0 && (
+          <Tarjeta relleno={false} className="mt-4">
+            <div className="border-b border-border px-4 py-3">
+              <h2 id="titulo-archivados" className="text-chico font-semibold">
+                Radares archivados <span className="font-normal text-muted tabular">({radaresArchivados.length})</span>
+              </h2>
+              <p className="text-dato text-muted">No salen en el selector y sus clientes no los ven. Al restaurarlos vuelven con su configuración y sus marcas de calibración.</p>
+            </div>
+            <ul aria-labelledby="titulo-archivados">
+              {radaresArchivados.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-3 last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-cuerpo font-semibold">{x.nombre}</p>
+                    <p className="text-dato text-muted">
+                      {x.protagonista ? `${x.protagonista} · ` : ""}
+                      {x.territorio}
+                    </p>
+                  </div>
+                  <Boton tamano="sm" variante="secundario" onClick={() => restaurar(x)}>
+                    <ArchiveRestore size={14} strokeWidth={2} aria-hidden /> Restaurar
+                  </Boton>
+                </li>
+              ))}
+            </ul>
+          </Tarjeta>
+        )}
       </section>
 
       <section aria-labelledby="titulo-config" className="mt-8">
@@ -111,7 +183,7 @@ export function VistaAdmin() {
 
         <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="flex min-w-0 flex-col gap-6">
-            <EditorVista vista={v} protagonista={r.protagonista} onCambio={(vista) => actualizarRadar(r.id, { vista })} />
+            <EditorVista vista={v} protagonista={r.protagonista} onCambio={(vista) => cambiar({ vista })} />
 
             {/* Lo que usa el criterio de selección para decidir qué notas entran. Solo administradores. */}
             <Tarjeta>
@@ -133,11 +205,11 @@ export function VistaAdmin() {
                 </p>
               )}
               <div className="mt-4">
-                <EditorOtrosNombres sinDato valor={r.otrosNombres} onCambio={(otrosNombres) => actualizarRadar(r.id, { otrosNombres })} />
+                <EditorOtrosNombres sinDato valor={r.otrosNombres} onCambio={(otrosNombres) => cambiar({ otrosNombres })} />
               </div>
               <p className="mt-5 text-chico font-medium">Relación de cada actor con el protagonista</p>
               <p className="mb-1.5 text-dato text-muted">Rival, aliado o partido, y entidad o cargo suben sus notas a nivel «Cercana».</p>
-              <EditorRelaciones actores={r.actores} relaciones={r.relaciones} onCambio={(relaciones) => actualizarRadar(r.id, { relaciones })} />
+              <EditorRelaciones actores={r.actores} relaciones={r.relaciones} onCambio={(relaciones) => cambiar({ relaciones })} />
             </Tarjeta>
 
             {/* Datos del radar que el usuario nunca ve */}
@@ -145,7 +217,7 @@ export function VistaAdmin() {
               <h2 className="text-chico font-semibold">Discurso y medios</h2>
               <p className="text-dato text-muted">Solo administradores: el cliente no ve estos datos. Lo vacío aparece como «sin dato».</p>
               <div className="mt-4">
-                <EditorDiscurso sinDato valor={{ tono: r.tono, claves: r.claves, postura: r.postura }} onCambio={(d) => actualizarRadar(r.id, d)} />
+                <EditorDiscurso sinDato valor={{ tono: r.tono, claves: r.claves, postura: r.postura }} onCambio={(d) => cambiar(d)} />
               </div>
               <p className="mt-5 text-chico font-medium">Medios</p>
               {medios.length ? (
@@ -197,6 +269,28 @@ export function VistaAdmin() {
               </ul>
             </Tarjeta>
           </aside>
+        </div>
+
+        {/* Guardar o descartar: se queda abajo de la pantalla mientras haya cambios. */}
+        <div
+          role="region"
+          aria-label="Guardar cambios"
+          className={cn(
+            "sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-control border px-4 py-2.5 shadow-e2",
+            sinGuardar ? "border-signal bg-signal-suave" : "border-border bg-surface",
+          )}
+        >
+          <p role="status" className="text-chico font-medium">
+            {guardando ? "Guardando…" : sinGuardar ? "Cambios sin guardar" : "Todo guardado"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="fantasma" onClick={descartar} disabled={!sinGuardar || guardando}>
+              <Undo2 size={14} strokeWidth={2} aria-hidden /> Descartar
+            </Boton>
+            <Boton variante="primario" onClick={guardar} disabled={!sinGuardar || guardando}>
+              <Save size={14} strokeWidth={2} aria-hidden /> {guardando ? "Guardando…" : "Guardar cambios"}
+            </Boton>
+          </div>
         </div>
       </section>
     </div>

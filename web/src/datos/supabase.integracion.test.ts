@@ -17,8 +17,10 @@ import { crearRepositorioSupabase } from "./supabase";
 const activa = process.env.PRUEBAS_BASE === "1";
 const RADAR_A = "00000000-0000-4000-8000-00000000d00a";
 
+/** Las direcciones y llaves locales. `supabase status` tarda: se pregunta una sola vez por archivo. */
+let entorno: string | undefined;
 function conexion() {
-  const env = execSync("supabase status -o env", { cwd: join(__dirname, "../../.."), stdio: ["ignore", "pipe", "ignore"] }).toString();
+  const env = (entorno ??= execSync("supabase status -o env", { cwd: join(__dirname, "../../.."), stdio: ["ignore", "pipe", "ignore"] }).toString());
   const valor = (k: string) => env.match(new RegExp(`^${k}="(.+)"$`, "m"))![1];
   return { url: valor("API_URL"), anon: valor("ANON_KEY") };
 }
