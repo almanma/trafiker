@@ -3,7 +3,10 @@
  * `cuentas-y-permisos` que no cubren `probar:acceso` ni `probar:hoy`:
  * «Entró por…» en cada modo, enlace a la fuente, paleta y atajos sin lo
  * apagado, «Configurar vista» con lo privado, cambiar de radar, radar sin
- * coincidencias y selector de radares del cliente.
+ * coincidencias y selector de radares del cliente. Y los de `guardar-radares`:
+ * borrador con «Guardar cambios» y «Descartar», aviso antes de salir, conflicto
+ * entre dos administradoras, archivar y restaurar, logo, asistente con cliente,
+ * Hoy después de guardar y Calibrar guardado.
  *
  * Uso (base local arrancada; la app en el puerto de BASE):
  *   DATA_SOURCE=mocks npm run dev      →  FUENTE=mocks npm run probar:escenarios
@@ -15,6 +18,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
+import { sugerir } from "@/dominio/calibracion";
+import { radarEjemplo } from "@/mocks/radar";
+import { notasSemana } from "@/mocks/semana";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const FUENTE = process.env.FUENTE === "supabase" ? "supabase" : "mocks";
@@ -129,12 +135,363 @@ async function escenariosComunes(b: Browser, prep: (p: Page) => Promise<void>, q
   }
 }
 
+/* ───────── guardar-radares ───────── */
+
+const CLIENTE_A = "00000000-0000-4000-8000-00000000c00a";
+/** Un PNG de 1 × 1 píxel. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const estado = (p: Page) => p.getByRole("region", { name: "Guardar cambios" }).getByRole("status").innerText();
+const tituloConfig = (p: Page) => p.locator("#titulo-config").innerText();
+async function abrirAdmin(p: Page) {
+  await p.goto(`${BASE}/admin`);
+  await p.waitForLoadState("networkidle");
+  await p.locator("#titulo-config").waitFor();
+}
+async function guardarCambios(p: Page) {
+  await p.getByRole("button", { name: "Guardar cambios" }).click();
+  await p.getByRole("region", { name: "Guardar cambios" }).getByText("Todo guardado").waitFor({ timeout: 20_000 }).catch(() => {});
+  await p.waitForLoadState("networkidle");
+}
+async function agregarClave(p: Page, clave: string) {
+  await p.getByLabel("Palabras clave").fill(clave);
+  await p.getByLabel("Palabras clave").press("Enter");
+}
+/** Lo guardado del radar con mocks: el `localStorage` del navegador. */
+async function radarLocal(p: Page, id: string) {
+  return p.evaluate((id) => {
+    const g = JSON.parse(localStorage.getItem("trafiker-radares-v2") ?? "null");
+    return (g?.radares ?? []).find((r: { id: string }) => r.id === id) ?? null;
+  }, id);
+}
+/** Marca «importa» todas las notas de la semana: así Calibrar sugiere agregar un actor. */
+const marcasTodas = (radarId: string) => ({ [radarId]: Object.fromEntries(notasSemana.map((n) => [n.id, { marca: "importa" as const, por: "prueba", fecha: "" }])) });
+
+async function escenariosGuardar(b: Browser, base: boolean) {
+  const quien = base ? "supabase" : "mocks";
+  const admin = async () => {
+    const x = await nueva(b, "admin");
+    if (base) await entrar(x.p, "admin@trafiker.test");
+    return x;
+  };
+  const radarPrincipal = base ? RADAR_A : radarEjemplo.id;
+  const matrizGuardada = async (p: Page) =>
+    base ? sql(`select visible from public.radar_sections where radar_id = '${RADAR_A}' and element_id = '/matriz'`)[0] === "t" : !((await radarLocal(p, radarPrincipal))?.vista?.apagadas ?? ["/matriz"]).includes("/matriz");
+  const clavesGuardadas = async (p: Page) => (base ? sql(`select palabra from public.radar_keywords where radar_id = '${RADAR_A}'`) : ((await radarLocal(p, radarPrincipal))?.claves ?? []));
+
+  /* Cambios sin guardar, aviso antes de salir y «Descartar» */
+  {
+    const { c, p } = await admin();
+    if (base) await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    await abrirAdmin(p);
+    const matriz = p.getByRole("switch", { name: "Matriz", exact: true });
+    const antes = await matriz.getAttribute("aria-checked");
+    await matriz.click();
+    revisar((await estado(p)) === "Cambios sin guardar", `${quien}: apagar o prender «Matriz» deja «Cambios sin guardar»`);
+    revisar(!(await matrizGuardada(p)), `${quien}: y la vista de usuario guardada sigue con «Matriz» apagada`);
+    let pregunta = "";
+    p.once("dialog", (d) => ((pregunta = d.message()), d.dismiss()));
+    await p.getByRole("link", { name: "Hoy" }).first().click();
+    await p.waitForTimeout(800);
+    revisar(/cambios sin guardar/i.test(pregunta) && ruta(p) === "/admin" && (await estado(p)) === "Cambios sin guardar", `${quien}: al ir a Hoy pregunta antes de salir, y si dice que no sigue con sus cambios`);
+    if (base) {
+      pregunta = "";
+      p.once("dialog", (d) => ((pregunta = d.message()), d.dismiss()));
+      await p.getByRole("button", { name: "Radar", exact: true }).click();
+      await p.locator("[data-radix-popper-content-wrapper]").getByText("Radar de ejemplo · Antioquia", { exact: true }).click();
+      await p.waitForTimeout(800);
+      revisar(/cambios sin guardar/i.test(pregunta) && /Bogotá/.test(await tituloConfig(p)) && (await estado(p)) === "Cambios sin guardar", "supabase: al elegir otro radar pregunta, y si dice que no sigue en el mismo radar con sus cambios");
+      await p.keyboard.press("Escape");
+    }
+    await p.getByRole("button", { name: "Descartar" }).click();
+    revisar((await estado(p)) === "Todo guardado" && (await matriz.getAttribute("aria-checked")) === antes, `${quien}: «Descartar» vuelve al radar como estaba guardado`);
+    await c.close();
+  }
+
+  /* «Guardar cambios»: queda guardado, y otra administradora lo ve */
+  {
+    const { c, p } = await admin();
+    if (base) await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    await abrirAdmin(p);
+    await agregarClave(p, "metro");
+    await guardarCambios(p);
+    revisar((await clavesGuardadas(p)).includes("metro"), `${quien}: «Guardar cambios» guarda la palabra clave «metro» con las que ya tenía`);
+    await p.reload();
+    await p.waitForLoadState("networkidle");
+    revisar(await p.getByRole("button", { name: "Quitar metro" }).isVisible(), `${quien}: después de recargar, «metro» sigue en el radar`);
+    if (base) {
+      const otra = await admin();
+      await otra.c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+      await abrirAdmin(otra.p);
+      revisar(await otra.p.getByRole("button", { name: "Quitar metro" }).isVisible(), "supabase: otra sesión de administradora ve «metro» en el mismo radar");
+      await otra.c.close();
+    }
+    await p.getByRole("button", { name: "Quitar metro" }).click();
+    await guardarCambios(p);
+    revisar(!(await clavesGuardadas(p)).includes("metro"), `${quien}: y quitarla y guardar la quita`);
+    await c.close();
+  }
+
+  /* Calibrar: aplicar una sugerencia guarda en el acto; Deshacer también */
+  {
+    const { c, p } = await admin();
+    if (base) await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    await c.addInitScript((m) => localStorage.setItem("trafiker-calibracion-v1", JSON.stringify(m)), marcasTodas(radarPrincipal));
+    const radarCal = base ? null : radarEjemplo;
+    const sugerida = radarCal ? sugerir(notasSemana, radarCal, marcasTodas(radarPrincipal)[radarPrincipal]).find((x) => x.tipo === "agregarActor") : null;
+    const actor = sugerida && "actor" in sugerida ? sugerida.actor : "Gobernación de Antioquia";
+    await p.goto(`${BASE}/calibrar`);
+    await p.waitForLoadState("networkidle");
+    const tarjeta = p.locator("li", { hasText: `Agregar a ${actor}` }).first();
+    const hay = await tarjeta.count();
+    revisar(hay > 0, `${quien}: Calibrar sugiere agregar a ${actor}`);
+    if (hay) {
+      await tarjeta.getByRole("button", { name: "Aplicar" }).click();
+      await p.getByRole("button", { name: "Deshacer" }).waitFor({ timeout: 20_000 });
+      const actores = async () => (base ? sql(`select nombre from public.radar_actors where radar_id = '${RADAR_A}'`) : ((await radarLocal(p, radarPrincipal))?.actores ?? []));
+      revisar((await actores()).includes(actor), `${quien}: aplicar la sugerencia guarda a ${actor} en el radar sin otro botón`);
+      const otra = await (async () => {
+        if (!base) return { c, p: await c.newPage() };
+        return admin();
+      })();
+      if (base) await otra.c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+      await abrirAdmin(otra.p);
+      revisar((await principal(otra.p).innerText()).includes(actor), `${quien}: al abrir de nuevo «Configurar vista», ${actor} aparece en el radar`);
+      if (base) await otra.c.close();
+      else await otra.p.close();
+      await p.getByRole("button", { name: "Deshacer" }).click();
+      await p.getByRole("button", { name: "Deshacer" }).waitFor({ state: "detached", timeout: 20_000 });
+      await p.waitForTimeout(500);
+      revisar(!(await actores()).includes(actor), `${quien}: «Deshacer» lo quita y queda guardado`);
+    }
+    await c.close();
+  }
+
+  /* Archivar y restaurar, con sus marcas */
+  if (!base) {
+    const { c, p } = await admin();
+    await abrirAdmin(p);
+    const copia = { ...radarEjemploGuardable(), id: "r-prueba-archivo", nombre: "Radar de prueba (archivo)" };
+    await p.evaluate((r) => {
+      const g = JSON.parse(localStorage.getItem("trafiker-radares-v2") ?? "null") ?? { radares: [], activo: r.id };
+      localStorage.setItem("trafiker-radares-v2", JSON.stringify({ radares: [...g.radares, r], activo: r.id }));
+      localStorage.setItem("trafiker-calibracion-v1", JSON.stringify({ [r.id]: { "nota-1": { marca: "importa", por: "prueba", fecha: "" } } }));
+    }, copia);
+    await abrirAdmin(p);
+    await p.getByRole("button", { name: `Archivar ${copia.nombre}` }).click();
+    await p.waitForTimeout(500);
+    const archivados = p.locator("ul[aria-labelledby='titulo-archivados']");
+    revisar((await archivados.innerText()).includes(copia.nombre), "mocks: el radar archivado sale en «Radares archivados»");
+    revisar(!/Radar de prueba \(archivo\)/.test(await tituloConfig(p)), "mocks: archivar el radar activo pasa a otro radar");
+    await p.getByRole("button", { name: "Radar", exact: true }).click();
+    revisar(!(await p.locator("[data-radix-popper-content-wrapper]").innerText()).includes(copia.nombre), "mocks: y ya no sale en el selector");
+    await p.keyboard.press("Escape");
+    await archivados.getByRole("button", { name: "Restaurar" }).click();
+    await p.waitForTimeout(500);
+    const marcas = await p.evaluate(() => localStorage.getItem("trafiker-calibracion-v1") ?? "");
+    revisar((await p.locator("#radares").innerText()).includes(copia.nombre) && marcas.includes("r-prueba-archivo"), "mocks: «Restaurar» lo devuelve, con sus marcas");
+    await c.close();
+  } else {
+    const nota = sql("select id from public.stories order by slug limit 1")[0];
+    sql(`insert into public.calibration_marks (radar_id, story_id, valor, marked_by) values ('${RADAR_B}', '${nota}', 'importa', (select id from auth.users where email = 'admin@trafiker.test'))`);
+    const marcasB = () => sql(`select count(*) from public.calibration_marks where radar_id = '${RADAR_B}'`)[0];
+    const conMarcas = marcasB();
+    try {
+      const { c, p } = await admin();
+      await c.addCookies([{ name: "trafiker-radar", value: RADAR_B, url: BASE }]);
+      await abrirAdmin(p);
+      await p.getByRole("button", { name: "Archivar Radar de ejemplo · Antioquia" }).click();
+      await p.locator("ul[aria-labelledby='titulo-archivados']").getByText("Radar de ejemplo · Antioquia").waitFor({ timeout: 20_000 });
+      revisar(true, "supabase: el radar de Antioquia archivado sale en «Radares archivados»");
+      await p.waitForTimeout(1000);
+      revisar(/Bogotá/.test(await tituloConfig(p)), "supabase: archivar el radar activo pasa al otro radar de la agencia");
+      revisar(sql(`select archived_at is not null from public.radars where id = '${RADAR_B}'`)[0] === "t" && marcasB() === conMarcas, "supabase: queda archivado en la base, con sus marcas");
+      const cb = await nueva(b);
+      await entrar(cb.p, "cliente-b@trafiker.test");
+      revisar(!(await textoHoy(cb.p)).includes("Antioquia") || (await hechosClave(cb.p)).length === 0, "supabase: el cliente B ya no ve el radar archivado");
+      await cb.c.close();
+      await p.locator("ul[aria-labelledby='titulo-archivados']").getByRole("button", { name: "Restaurar" }).click();
+      await p.locator("#radares").getByText("Radar de ejemplo · Antioquia").waitFor({ timeout: 20_000 });
+      revisar(sql(`select archived_at is null from public.radars where id = '${RADAR_B}'`)[0] === "t" && marcasB() === conMarcas, "supabase: «Restaurar» lo devuelve con las mismas marcas");
+      const cb2 = await nueva(b);
+      await entrar(cb2.p, "cliente-b@trafiker.test");
+      await cb2.p.getByRole("button", { name: "Radar", exact: true }).click();
+      revisar((await cb2.p.locator("[data-radix-popper-content-wrapper]").innerText()).includes("Antioquia"), "supabase: y el cliente B lo vuelve a ver");
+      await cb2.c.close();
+      await c.close();
+    } finally {
+      sql(`update public.radars set archived_at = null where id = '${RADAR_B}'`);
+      sql(`delete from public.calibration_marks where radar_id = '${RADAR_B}' and story_id = '${nota}'`);
+    }
+  }
+
+  if (!base) {
+    /* Con mocks, el asistente no pide cliente y guarda en el navegador. */
+    const { c, p } = await admin();
+    await crearConAsistente(p, { nombre: "Radar asistente (mocks)" });
+    revisar(!(await p.getByText("Cliente de la agencia").count()), "mocks: el asistente no pide el cliente de la agencia");
+    await terminarAsistente(p);
+    const activo = (await p.evaluate(() => JSON.parse(localStorage.getItem("trafiker-radares-v2")!).activo)) as string;
+    const nuevo = await radarLocal(p, activo);
+    revisar(nuevo?.nombre === "Radar asistente (mocks)" && ["Justicia", "Deportes", "Investigación"].every((t) => nuevo.temas.includes(t)), "mocks: el radar nuevo queda activo y con temas de cualquier grupo (Justicia, Deportes, Investigación)");
+    await c.close();
+    return;
+  }
+
+  /* Conflicto: dos administradoras editan el mismo radar */
+  {
+    const a1 = await admin();
+    const a2 = await admin();
+    for (const x of [a1, a2]) {
+      await x.c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+      await abrirAdmin(x.p);
+    }
+    const postura = sql(`select postura from public.radar_strategy where radar_id = '${RADAR_A}'`)[0];
+    await agregarClave(a1.p, "metro");
+    await guardarCambios(a1.p);
+    await a2.p.getByLabel("Postura").fill("Postura de la segunda administradora.");
+    await a2.p.getByRole("button", { name: "Guardar cambios" }).click();
+    await a2.p.getByText("Otra persona guardó este radar mientras lo editabas").waitFor({ timeout: 20_000 }).catch(() => {});
+    revisar(await a2.p.getByText("Otra persona guardó este radar mientras lo editabas").isVisible(), "supabase: la segunda ve «Otra persona guardó este radar mientras lo editabas»");
+    revisar(sql(`select postura from public.radar_strategy where radar_id = '${RADAR_A}'`)[0] === postura && sql(`select palabra from public.radar_keywords where radar_id = '${RADAR_A}'`).includes("metro"), "supabase: su postura no se guarda y «metro» sigue en el radar");
+    revisar((await estado(a2.p)) === "Cambios sin guardar", "supabase: y sus cambios siguen en pantalla");
+    await a2.p.getByRole("button", { name: "Cargar la versión guardada" }).click();
+    await a2.p.getByRole("button", { name: "Quitar metro" }).waitFor({ timeout: 20_000 });
+    revisar((await estado(a2.p)) === "Todo guardado", "supabase: «Cargar la versión guardada» muestra el radar con «metro»");
+    await a2.p.getByRole("button", { name: "Quitar metro" }).click();
+    await guardarCambios(a2.p);
+    revisar(!sql(`select palabra from public.radar_keywords where radar_id = '${RADAR_A}'`).includes("metro"), "supabase: y desde ahí puede seguir editando y guardar");
+    await a1.c.close();
+    await a2.c.close();
+  }
+
+  /* Hoy refleja el cambio: una palabra clave nueva en el radar de Antioquia */
+  {
+    const { c, p } = await admin();
+    await c.addCookies([{ name: "trafiker-radar", value: RADAR_B, url: BASE }]);
+    await abrirHoy(p);
+    const antes = await hechosClave(p);
+    await abrirAdmin(p);
+    await agregarClave(p, "Concejo de Bogotá");
+    await guardarCambios(p);
+    await abrirHoy(p);
+    const despues = await hechosClave(p);
+    revisar(despues.length > antes.length, `supabase: después de guardar, Hoy de Antioquia trae las notas del Concejo de Bogotá (${antes.length} → ${despues.length})`);
+    await abrirAdmin(p);
+    await p.getByRole("button", { name: "Quitar Concejo de Bogotá" }).click();
+    await guardarCambios(p);
+    revisar(sql(`select count(*) from public.radar_story_matches where radar_id = '${RADAR_B}'`)[0] === "6", "supabase: y quitarla devuelve el radar a sus 6 notas");
+    await c.close();
+  }
+
+  /* El logo: lo ve el cliente A; el B no */
+  {
+    const { c, p } = await admin();
+    await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    await abrirAdmin(p);
+    await p.locator('input[type="file"]').setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+    await guardarCambios(p);
+    revisar(sql(`select logo_path from public.radars where id = '${RADAR_A}'`)[0] === `${RADAR_A}/logo.png`, "supabase: el logo se guarda en la carpeta privada del radar");
+    const logos = async (correo: string) => {
+      const x = await nueva(b);
+      await entrar(x.p, correo);
+      const srcs = await x.p.locator("img").evaluateAll((is) => is.map((i) => (i as HTMLImageElement).src));
+      const cargo = await x.p.locator('img[src*="/sign/logos/"]').evaluateAll((is) => is.some((i) => (i as HTMLImageElement).naturalWidth > 0));
+      await x.c.close();
+      return { suyos: srcs.filter((u) => u.includes(`/sign/logos/${RADAR_A}`)), cargo };
+    };
+    const a = await logos("cliente-a@trafiker.test");
+    revisar(a.suyos.length > 0 && a.cargo, "supabase: el cliente A ve el logo de su radar");
+    revisar((await logos("cliente-b@trafiker.test")).suyos.length === 0, "supabase: el cliente B no recibe el logo del radar de A");
+    await p.getByRole("button", { name: "Quitar logo" }).click();
+    await guardarCambios(p);
+    revisar(sql(`select logo_path is null from public.radars where id = '${RADAR_A}'`)[0] === "t" && sql(`select count(*) from storage.objects where bucket_id = 'logos'`)[0] === "0", "supabase: «Quitar logo» y guardar lo borra");
+    await c.close();
+  }
+
+  /* El asistente: un cliente que ya existe y uno nuevo */
+  const NUEVO = "Campaña Caldas (prueba)";
+  try {
+    const { c, p } = await admin();
+    await crearConAsistente(p, { nombre: "Radar asistente A (prueba)" });
+    revisar(await p.getByRole("button", { name: "Siguiente" }).isDisabled(), "supabase: sin elegir cliente no se puede seguir");
+    revisar(await p.getByText("Elige el cliente del radar o crea uno nuevo.").isVisible(), "supabase: y el asistente pide elegir o crear el cliente");
+    await p.getByLabel("Cliente de la agencia").selectOption({ label: "Andrea (ejemplo)" });
+    await terminarAsistente(p);
+    const idA = sql(`select id from public.radars where nombre = 'Radar asistente A (prueba)' and client_id = '${CLIENTE_A}'`)[0];
+    revisar(!!idA, "supabase: el radar nuevo queda guardado para el cliente «Andrea (ejemplo)»");
+    revisar(
+      ["Justicia", "Deportes", "Investigación"].every((t) => sql(`select t.nombre from public.radar_topics rt join public.topics t on t.id = rt.topic_id where rt.radar_id = '${idA}'`).includes(t)),
+      "supabase: con temas de cualquier grupo (Justicia, Deportes, Investigación)",
+    );
+    for (const [correo, ve] of [["cliente-a@trafiker.test", true], ["cliente-b@trafiker.test", false]] as const) {
+      const x = await nueva(b);
+      await entrar(x.p, correo);
+      await x.p.getByRole("button", { name: "Radar", exact: true }).click();
+      const lista = await x.p.locator("[data-radix-popper-content-wrapper]").innerText();
+      revisar(lista.includes("Radar asistente A (prueba)") === ve, `supabase: ${ve ? "el cliente A ve" : "el cliente B no ve"} el radar nuevo en su selector`);
+      await x.c.close();
+    }
+    const otra = await admin();
+    await otra.p.getByRole("button", { name: "Radar", exact: true }).click();
+    revisar((await otra.p.locator("[data-radix-popper-content-wrapper]").innerText()).includes("Radar asistente A (prueba)"), "supabase: otra sesión de administradora ve el radar nuevo");
+    await otra.c.close();
+
+    await crearConAsistente(p, { nombre: "Radar asistente nuevo (prueba)" });
+    await p.getByLabel("Cliente de la agencia").selectOption({ label: "Cliente nuevo…" });
+    await p.getByLabel("Nombre del cliente nuevo").fill(NUEVO);
+    await terminarAsistente(p);
+    revisar(
+      sql(`select count(*) from public.radars r join public.clients cl on cl.id = r.client_id where cl.nombre = '${NUEVO}' and r.nombre = 'Radar asistente nuevo (prueba)'`)[0] === "1" &&
+        sql(`select count(*) from public.memberships m join public.clients cl on cl.id = m.client_id where cl.nombre = '${NUEVO}'`)[0] === "0",
+      `supabase: «Cliente nuevo» crea «${NUEVO}» con ese radar, todavía sin cuentas`,
+    );
+    await c.close();
+  } finally {
+    sql("delete from public.radars where nombre like 'Radar asistente % (prueba)'");
+    sql(`delete from public.clients where nombre = '${NUEVO}'`);
+  }
+}
+
+/** Una copia del radar de ejemplo que sí se puede archivar (sin la marca de ejemplo). */
+function radarEjemploGuardable() {
+  return { ...radarEjemplo, ejemplo: undefined };
+}
+
+/** Recorre el asistente hasta «Acceso y vista», con temas de varios grupos. */
+async function crearConAsistente(p: Page, { nombre }: { nombre: string }) {
+  await p.goto(`${BASE}/configurar`);
+  await p.waitForLoadState("networkidle");
+  const siguiente = () => p.getByRole("button", { name: "Siguiente" }).click();
+  await p.locator("#nombre-radar").fill(nombre);
+  await p.locator("#protagonista").fill("Protagonista de prueba");
+  await siguiente(); // 1 → 1.1
+  await siguiente(); // 1.1 → 1.2
+  await p.getByRole("button", { name: "Político o candidato" }).click();
+  await siguiente(); // → 2
+  await siguiente(); // → 2.1
+  const agregar = p.getByRole("button", { name: /^Agregar / });
+  for (let i = 0; i < 5; i++) await agregar.first().click();
+  await siguiente(); // → 3
+  for (const t of ["Justicia", "Deportes", "Investigación"]) await p.getByRole("button", { name: t, exact: true }).click();
+  await siguiente(); // → 4
+  await siguiente(); // → 5 Acceso y vista
+  await p.getByText("¿Qué verá el cliente?").waitFor();
+}
+async function terminarAsistente(p: Page) {
+  await p.getByRole("button", { name: "Siguiente" }).click(); // → 6 Recepción
+  await p.getByLabel("Correo para el brief").fill("prueba@example.com");
+  await p.getByRole("button", { name: "Guardar y terminar" }).click();
+  await p.waitForURL(/\/admin/, { timeout: 30_000 });
+  await p.waitForLoadState("networkidle");
+}
+
 async function main() {
   const b = await chromium.launch();
   console.log(`Fuente: ${FUENTE} · ${BASE}\n`);
 
   if (FUENTE === "mocks") {
     await escenariosComunes(b, async () => {}, "mocks");
+    await escenariosGuardar(b, false);
   } else {
     /* La administradora y su «Ver como usuario» */
     await escenariosComunes(b, (p) => entrar(p, "admin@trafiker.test"), "supabase");
@@ -150,7 +507,7 @@ async function main() {
       await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
       await abrirHoy(p);
       const deA = await hechosClave(p);
-      await p.getByRole("button", { name: "Radar" }).click();
+      await p.getByRole("button", { name: "Radar", exact: true }).click();
       await p.getByText("Radar de ejemplo · Antioquia", { exact: true }).click();
       await p.waitForLoadState("networkidle");
       await p.waitForTimeout(1500);
@@ -185,7 +542,7 @@ async function main() {
     {
       const { c, p } = await nueva(b);
       await entrar(p, "cliente-a@trafiker.test");
-      await p.getByRole("button", { name: "Radar" }).click();
+      await p.getByRole("button", { name: "Radar", exact: true }).click();
       const lista = await p.locator("[data-radix-popper-content-wrapper]").innerText();
       revisar(/Radar de ejemplo · Bogotá/.test(lista) && !/Antioquia/.test(lista), "cliente A: el selector muestra solo los radares del cliente A");
       await p.keyboard.press("Escape");
@@ -193,6 +550,15 @@ async function main() {
       revisar(!paleta.includes("verificación") && !paleta.includes("matriz"), "cliente A: la paleta no ofrece Verificación ni Matriz");
       revisar((await atajo(p, "v")) === "/hoy", "cliente A: G y luego V no cambia la pantalla");
       await c.close();
+    }
+
+    const inicio = sql("select now()")[0];
+    try {
+      await escenariosGuardar(b, true);
+    } finally {
+      /* La base queda como estaba: mismas notas en cada radar y sin el registro de estas pruebas. */
+      revisar(sql(`select count(*) from public.radar_story_matches where radar_id = '${RADAR_A}'`)[0] === "31" && sql(`select count(*) from public.radar_story_matches where radar_id = '${RADAR_B}'`)[0] === "6", "supabase: al final, los radares tienen sus mismas notas (31 y 6)");
+      sql(`delete from public.audit_log where created_at >= '${inicio}'`);
     }
   }
 
