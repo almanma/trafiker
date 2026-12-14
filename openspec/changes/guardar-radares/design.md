@@ -163,3 +163,9 @@ Una migración agrega a `topics` los 16 temas del asistente que faltan, con su g
 - **Calibrar:** «Deshacer» solo aparece si la sugerencia quedó guardada. Si hay conflicto al deshacer, avisa y no deshace.
 - **El cliente del asistente** se elige en «Acceso y vista»; sin cliente no se puede seguir a «Recepción», y el último paso lo vuelve a revisar.
 - **6.1 adelantada:** los escenarios de pantalla del cambio se escribieron con este grupo, para verificar las pantallas con las dos fuentes.
+
+### Grupo 6
+
+- **Hoy con mocks no cambió:** la captura de `probar:hoy` con mocks en esta rama es idéntica a la de antes del cambio, a 1280 y 360 px.
+- **`test:base` corre sus archivos uno detrás de otro.** Comparten la base local y algunos la cambian un momento; en paralelo, un archivo veía los cambios de otro (por ejemplo, el registro de cambios de un actor agregado por la prueba del criterio).
+- **Las pruebas contra la base preguntan `supabase status` una sola vez por archivo.** Cada llamada tarda casi 2 segundos, y las pruebas que la repetían pasaban el límite de 5 segundos.

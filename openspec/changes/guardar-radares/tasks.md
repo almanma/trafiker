@@ -57,9 +57,9 @@ Todo corre en la **base local**. Nada sube al proyecto remoto dentro de estas ta
   - «Hoy refleja el cambio»;
   - el logo visible para el cliente A y no para el B;
   - temas de cualquier grupo.
-- [ ] 6.2 Comprobar que, con `mocks`, Hoy sigue igual que en `main` a 1280 y 360 px, y que `probar:acceso` y `probar:hoy` siguen pasando con la base. Verificar con los scripts.
-- [ ] 6.3 Actualizar `CONTRIBUTING.md`: cómo guardar radares con la base, el borrador de «Configurar vista», archivar en vez de borrar y la carpeta `logos`. Verificar que los pasos se pueden seguir tal como están escritos.
-- [ ] 6.4 Correr `npm run lint`, `npm test`, `npm run test:base`, `supabase test db`, `openspec validate --all` y, al final, `npx next build` dentro de `web/`. Verificar que todo pasa.
+- [x] 6.2 Comprobar que, con `mocks`, Hoy sigue igual que en `main` a 1280 y 360 px, y que `probar:acceso` y `probar:hoy` siguen pasando con la base. Verificar con los scripts.
+- [x] 6.3 Actualizar `CONTRIBUTING.md`: cómo guardar radares con la base, el borrador de «Configurar vista», archivar en vez de borrar y la carpeta `logos`. Verificar que los pasos se pueden seguir tal como están escritos.
+- [x] 6.4 Correr `npm run lint`, `npm test`, `npm run test:base`, `supabase test db`, `openspec validate --all` y, al final, `npx next build` dentro de `web/`. Verificar que todo pasa.
 
 ## Workflow follow-up
 
