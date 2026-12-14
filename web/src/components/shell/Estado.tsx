@@ -11,6 +11,7 @@ import type { MedioPropio } from "@/app/onboarding/PasoMedios";
 import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
 import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
 import { radarEjemplo } from "@/mocks/radar";
+import type { Cuenta } from "@/lib/cuenta";
 import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";
@@ -259,6 +260,8 @@ interface EstadoApp {
   setAyudaAbierta: (v: boolean) => void;
   modo: Modo;
   setModo: (m: Modo) => void;
+  /** Cuenta con sesión (DATA_SOURCE=supabase). null con mocks: no hay cuentas. */
+  cuenta: Cuenta | null;
   /** ¿Se ve esta sección o función en el modo actual y en el radar activo? Admin: todo. */
   puedeUsar: (id: IdElemento) => boolean;
   /** true si el elemento está apagado para el usuario del radar activo (para marcarlo al admin). */
@@ -292,18 +295,29 @@ function suscribirTema(cb: () => void) {
 }
 const leerTema = (): Tema => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
 
-export function ProveedorApp({ children }: { children: ReactNode }) {
+export function ProveedorApp({ children, cuenta = null }: { children: ReactNode; cuenta?: Cuenta | null }) {
   const [campanaId, setCampanaId] = useState(campanas[0].id);
   const tema = useSyncExternalStore(suscribirTema, leerTema, () => "light" as Tema);
   const [noticiaAbierta, abrirNoticia] = useState<string | null>(null);
   const [ideas, setIdeas] = useState<Idea[]>(ideasIniciales);
   const [paletaAbierta, setPaletaAbierta] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
-  const modo = interpretarModo(useSyncExternalStore(suscribir, leerModoGuardado, () => null));
-  const setModo = useCallback((m: Modo) => guardarModo(m), []);
+  /* Una cuenta de cliente siempre ve la vista de usuario: el rol sale de la base, no del navegador. */
+  const esCliente = cuenta?.rol === "cliente";
+  const modoGuardado = interpretarModo(useSyncExternalStore(suscribir, leerModoGuardado, () => null));
+  const modo: Modo = esCliente ? "usuario" : modoGuardado;
+  const setModo = useCallback((m: Modo) => void (esCliente || guardarModo(m)), [esCliente]);
   const crudoRadares = useSyncExternalStore(suscribir, leerRadaresGuardados, () => null);
   const { radares, activo } = useMemo(() => interpretarRadares(crudoRadares), [crudoRadares]);
   const radarActivo = radares.find((r) => r.id === activo) ?? radares[0];
+  /* Con sesión real: si el navegador muestra la pantalla desde su caché de «Atrás»
+     (p. ej. después de Salir), se vuelve a pedir al servidor, que decide. */
+  useEffect(() => {
+    if (!cuenta) return;
+    const alVolver = (e: PageTransitionEvent) => e.persisted && location.reload();
+    window.addEventListener("pageshow", alVolver);
+    return () => window.removeEventListener("pageshow", alVolver);
+  }, [cuenta]);
   /* La primera vez con esta versión, deja escrito en v2 lo convertido desde v1 (una sola vez). */
   useEffect(() => {
     if (leer(CLAVE_RADARES) === null && leer(CLAVE_RADARES_V1) !== null) {
@@ -394,6 +408,7 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       setAyudaAbierta,
       modo,
       setModo,
+      cuenta,
       puedeUsar,
       ocultoParaUsuario,
       radares,
@@ -405,7 +420,7 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       marcas,
       marcar,
     }),
-    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar, marcas, marcar],
+    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, cuenta, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar, marcas, marcar],
   );
 
   return (

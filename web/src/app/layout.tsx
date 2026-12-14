@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense, type ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Splash } from "@/components/firma/Splash";
 import { ProveedorApp } from "@/components/shell/Estado";
+import { obtenerCuenta } from "@/lib/cuenta";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin", "latin-ext"] });
@@ -36,8 +38,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-signal focus:px-3 focus:py-2 focus:text-sobre-senal">
           Saltar al contenido
         </a>
-        <ProveedorApp>{children}</ProveedorApp>
+        {/* La sesión se lee por pedido, así que va detrás de Suspense (cacheComponents).
+            Con mocks no hay sesión que leer y todo se prerenderiza como antes. */}
+        <Suspense fallback={null}>
+          <ConCuenta>{children}</ConCuenta>
+        </Suspense>
       </body>
     </html>
   );
+}
+
+/** Con DATA_SOURCE=supabase, el rol de la cuenta decide el modo; con mocks la cuenta es null. */
+async function ConCuenta({ children }: { children: ReactNode }) {
+  const cuenta = await obtenerCuenta();
+  return <ProveedorApp cuenta={cuenta}>{children}</ProveedorApp>;
 }

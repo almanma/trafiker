@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { fuenteDatos } from "@/lib/entorno";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { repositorioMocks } from "./mocks";
@@ -13,5 +14,7 @@ export type { DatosHoy, Entrada, NotaHoy, Repositorio } from "./tipos";
  */
 export async function repositorio(): Promise<Repositorio> {
   if (fuenteDatos() === "mocks") return repositorioMocks;
+  /* Datos de una cuenta: solo al responder un pedido real, nunca en el prerender. */
+  await connection();
   return crearRepositorioSupabase(await clienteServidor());
 }
