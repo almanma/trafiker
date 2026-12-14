@@ -14,8 +14,10 @@ const RUTA = `${RADAR_A}/logo.png`;
 /** Un PNG de 1 × 1 píxel. */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
+/** Las direcciones y llaves locales. `supabase status` tarda: se pregunta una sola vez por archivo. */
+let entorno: string | undefined;
 function conexion() {
-  const env = execSync("supabase status -o env", { cwd: join(__dirname, "../../.."), stdio: ["ignore", "pipe", "ignore"] }).toString();
+  const env = (entorno ??= execSync("supabase status -o env", { cwd: join(__dirname, "../../.."), stdio: ["ignore", "pipe", "ignore"] }).toString());
   const valor = (k: string) => env.match(new RegExp(`^${k}="(.+)"$`, "m"))![1];
   return { url: valor("API_URL"), anon: valor("ANON_KEY") };
 }

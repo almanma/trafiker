@@ -23,8 +23,10 @@ const CLIENTE_NUEVO = "Cliente de prueba (radares)";
 /** Un PNG de 1 × 1 píxel. */
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+/** Las direcciones y llaves locales. `supabase status` tarda: se pregunta una sola vez por archivo. */
+let entorno: string | undefined;
 function conexion() {
-  const env = execSync("supabase status -o env", { cwd: join(__dirname, "../../.."), stdio: ["ignore", "pipe", "ignore"] }).toString();
+  const env = (entorno ??= execSync("supabase status -o env", { cwd: join(__dirname, "../../.."), stdio: ["ignore", "pipe", "ignore"] }).toString());
   const valor = (k: string) => env.match(new RegExp(`^${k}="(.+)"$`, "m"))![1];
   return { url: valor("API_URL"), anon: valor("ANON_KEY"), servicio: valor("SERVICE_ROLE_KEY") };
 }
