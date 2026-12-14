@@ -46,7 +46,7 @@ Si una sección está apagada, todas sus funciones SHALL quedar apagadas, tambi�
 - **THEN** «Matriz» no aparece en el menú de la vista de usuario
 
 ### Requirement: Lo apagado no se puede alcanzar
-En la vista de usuario, una sección o función apagada MUST NOT aparecer en el menú, en la barra del celular, en la paleta de búsqueda (⌘K), en los atajos de teclado (G + letra), en la ayuda de atajos ni en los enlaces de otras pantallas, como las cifras de Hoy.
+En la vista de usuario, una sección o función apagada MUST NOT aparecer en el menú, en la barra del celular, en la paleta de búsqueda (⌘K), en los atajos de teclado (G + letra), en la ayuda de atajos ni en los enlaces de otras pantallas, como las cifras de Hoy. Con una cuenta de cliente, los datos de un bloque o una sección apagada de Hoy MUST NOT llegar a su navegador.
 
 #### Scenario: La paleta oculta lo apagado
 - **WHEN** «Verificación» está apagada y la usuaria abre la paleta con ⌘K en la vista de usuario
@@ -55,6 +55,10 @@ En la vista de usuario, una sección o función apagada MUST NOT aparecer en el 
 #### Scenario: El atajo no lleva a lo apagado
 - **WHEN** «Matriz» está apagada y la usuaria pulsa G y luego M en la vista de usuario
 - **THEN** la pantalla no cambia
+
+#### Scenario: Un bloque apagado no viaja
+- **WHEN** el bloque «Medios» de Hoy está apagado en un radar y una cuenta de cliente abre Hoy
+- **THEN** su navegador no recibe el estado de los medios, ni oculto ni vacío
 
 ### Requirement: Aviso al entrar por dirección a algo apagado
 Si en la vista de usuario se abre por su dirección una sección apagada, el sistema SHALL mostrar el aviso «Esta sección no está habilitada para este radar», con un enlace a Hoy, en lugar del contenido de la sección.
