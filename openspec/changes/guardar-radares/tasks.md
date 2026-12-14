@@ -21,8 +21,8 @@ Todo corre en la **base local**. Nada sube al proyecto remoto dentro de estas ta
 
 ## 3. Logo en Storage
 
-- [ ] 3.1 Crear la migración de la carpeta privada `logos` (150 KB; PNG, JPG o WebP) y sus reglas sobre `storage.objects`: escribe la admin del radar y lee quien tiene acceso al radar (D6). Verificar con `supabase db reset`.
-- [ ] 3.2 Escribir pruebas de los permisos del logo (`npm run test:base`):
+- [x] 3.1 Crear la migración de la carpeta privada `logos` (150 KB; PNG, JPG o WebP) y sus reglas sobre `storage.objects`: escribe la admin del radar y lee quien tiene acceso al radar (D6). Verificar con `supabase db reset`.
+- [x] 3.2 Escribir pruebas de los permisos del logo (`npm run test:base`):
   - la admin sube el logo del radar de Bogotá;
   - el cliente A lo baja;
   - el cliente B no lo baja ni con la ruta exacta;

@@ -140,3 +140,8 @@ Una migración agrega a `topics` los 16 temas del asistente que faltan, con su g
 - **Errores con código propio:** `TRC01` (conflicto de versión) y `TRV01` (tema, medio o territorio que no está en el catálogo, o un radar que cambia de cliente). Las acciones del servidor (grupo 4) los convierten en mensajes.
 - **Archivar es un `update` de `archived_at`** con la sesión de la administradora: no hizo falta otra función. Como toca `updated_at`, quien estaba editando ese radar recibe `conflicto` al guardar.
 - **Borrar con `not exists`, no con `not in`:** si la lista trae un valor vacío, `not in` deja de borrar sin avisar.
+
+### Grupo 3
+
+- **`private.radar_de_ruta(ruta)`** saca el id del radar de la primera carpeta de la ruta, y devuelve vacío si no es un id válido. Así una ruta rara (`cualquier-cosa/logo.png`) no rompe la regla con un error: simplemente no da permiso.
+- **Los límites los aplica Storage** (150 KB, PNG, JPG o WebP), además de la revisión que ya hace la pantalla.
