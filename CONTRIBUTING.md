@@ -98,6 +98,19 @@ supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base
 ```
 Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
 
+Las pruebas del repositorio de Supabase (`web/src/datos/`) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
+```bash
+cd web && npm run test:base
+```
+
+### De dónde lee la web
+Las pantallas no leen los mocks ni la base directamente: piden los datos a un **repositorio** (`web/src/datos/`). `DATA_SOURCE` en `web/.env.local` decide cuál:
+
+- `mocks` (o vacío): los datos de ejemplo de siempre. Es lo que usa Vercel.
+- `supabase`: la base, consultando como la cuenta con sesión. La base solo entrega lo que sus reglas le permiten ver.
+
+Los clientes de Supabase están en `web/src/lib/supabase/`. El de administrador (`admin.ts`) usa la service role y lleva `import "server-only"`: si un componente del navegador lo importa, `npx next build` falla.
+
 ### Tipos de TypeScript
 Después de cambiar el esquema, regenera los tipos y haz commit del archivo:
 ```bash

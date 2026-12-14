@@ -346,6 +346,15 @@ Lo que cambió frente a las fichas de arriba al escribir las migraciones:
 - **El radar de ejemplo pasó de `Estado.tsx` a `web/src/mocks/radar.ts`**, para que el generador lo lea sin cargar la interfaz. La app usa el mismo objeto.
 - **`media_health.notas_hoy` da 0 con el seed:** cuenta las notas de hoy y las de ejemplo son del 24 de noviembre de 2026. Las cifras de la web («notasHoy») eran inventadas.
 
+### Ajustes al implementar (grupo 6)
+
+- **El repositorio usa las formas que la interfaz ya conoce** (`Noticia`, `Medio`, `Verificacion`, `SerieTema`), en `web/src/datos/tipos.ts`. Así `VistaHoy.tsx` no cambia al cambiar la fuente.
+- **Con Supabase, `notas` trae solo los hechos que entraron al radar, con `entradas`** (nivel y «Entró por…» de usuario ya escritos). Con mocks, `entradas` es `null` y la pantalla calcula el criterio como antes.
+- **El delta de un tema se calcula:** último día frente al anterior, y «sube» o «baja» desde ±10 %. Con los mocks da la misma lectura en los 8 temas; las cifras pueden variar unos puntos.
+- **Una afirmación sin contraste no se muestra** en Verificaciones: la forma actual siempre lleva un contraste.
+- **La marca «Datos de ejemplo»** en Hoy sale de `esEjemplo` (radar o hechos marcados como ejemplo).
+- **El repositorio recibe el cliente de Supabase** (no lo crea), para poder probarlo con las cuentas de prueba (`npm run test:base`).
+
 ## Seguridad
 
 Los permisos viven **dentro de la base**, con RLS. RLS es una regla por tabla que la base revisa en cada consulta: «esta persona solo ve, o solo cambia, estas filas». Así, aunque alguien pida los datos sin pasar por las pantallas, la base no le entrega lo que no le corresponde (spec `cuentas-y-permisos`).

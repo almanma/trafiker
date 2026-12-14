@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "seed:generar": "tsx scripts/generar-seed.ts"
+    "seed:generar": "tsx scripts/generar-seed.ts",
+    "test:base": "PRUEBAS_BASE=1 vitest run src/datos"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

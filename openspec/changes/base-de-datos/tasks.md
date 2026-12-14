@@ -41,8 +41,8 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 
 ## 6. Capa de datos intercambiable
 
-- [ ] 6.1 Crear en `web/src/datos/` el repositorio de Hoy con dos versiones: una que lee los mocks de hoy y otra que lee de Supabase. Se escoge con `DATA_SOURCE=mocks|supabase`, y `mocks` es el valor por defecto. Verificar que con `DATA_SOURCE=mocks` la app se ve igual que en `main`.
-- [ ] 6.2 Crear en `web/src/lib/supabase/` los clientes de navegador, de servidor y de administrador. El de administrador usa la service role y solo se puede importar desde el servidor. Verificar que `npx next build` falla si un componente del navegador lo importa, y que pasa si no.
+- [x] 6.1 Crear en `web/src/datos/` el repositorio de Hoy con dos versiones: una que lee los mocks de hoy y otra que lee de Supabase. Se escoge con `DATA_SOURCE=mocks|supabase`, y `mocks` es el valor por defecto. Verificar que con `DATA_SOURCE=mocks` la app se ve igual que en `main`.
+- [x] 6.2 Crear en `web/src/lib/supabase/` los clientes de navegador, de servidor y de administrador. El de administrador usa la service role y solo se puede importar desde el servidor. Verificar que `npx next build` falla si un componente del navegador lo importa, y que pasa si no.
 
 ## 7. Login y sesión
 

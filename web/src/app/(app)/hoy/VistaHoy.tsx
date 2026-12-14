@@ -22,14 +22,11 @@ import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
 import { useEsPrimeraCarga } from "@/lib/movimiento";
 import { fechaLarga } from "@/lib/fecha";
-import { medios } from "@/mocks/medios";
-import { brief, notasDeHoy } from "@/mocks/noticias";
 import { seleccionar } from "@/dominio/criterio";
+import type { BriefDelDia, DatosHoy } from "@/datos/tipos";
 import { EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
-import { temas as temasTendencia } from "@/mocks/tendencias";
 import { Sparkline } from "@/components/firma/Sparkline";
 import type { Noticia } from "@/mocks/tipos";
-import { verificaciones } from "@/mocks/verificaciones";
 import { movimiento } from "@/styles/tokens";
 
 /* El brief entra escalonado (cada bloque 30 ms después del anterior) al llegar
@@ -155,6 +152,7 @@ function EncabezadoSeccion({ id, titulo, ayuda, accion }: { id: string; titulo: 
 
 /** Fila superior de Hoy: Actualizar · Actualizado (fecha y hora) · qué brief es y su horario. */
 function BarraBrief({
+  brief,
   hora,
   fecha,
   actualizando,
@@ -162,6 +160,7 @@ function BarraBrief({
   radar,
   enlaceRadar,
 }: {
+  brief: BriefDelDia;
   hora: string;
   fecha: string;
   actualizando: boolean;
@@ -199,7 +198,8 @@ function BarraBrief({
 
 const enlaceSeccion ="inline-flex min-h-11 items-center gap-1 text-chico font-medium text-signal hover:text-signal-hover md:min-h-0";
 
-export function VistaHoy() {
+export function VistaHoy({ datos }: { datos: DatosHoy }) {
+  const { brief, notas, medios, verificaciones, temas: temasTendencia } = datos;
   const { abrirNoticia, ideas, modo, puedeUsar, radarActivo } = useApp();
   /* El admin ve todo; el usuario, solo los bloques que el admin dejó encendidos en este radar. */
   const ver = (b: BloqueHoy) => puedeUsar(`hoy:${b}`);
@@ -212,7 +212,7 @@ export function VistaHoy() {
   const filaMedios = { "--fila": `${cifrasArriba ? 2 : 1} / span ${Math.max(1, principales.length - (cifrasArriba ? 1 : 0))}` } as CSSProperties;
   const primera = useEsPrimeraCarga();
   /* Solo las notas que entran al radar activo, en el orden del criterio (nivel, cobertura, hora). */
-  const seleccion = useMemo(() => seleccionar(notasDeHoy, radarActivo), [radarActivo]);
+  const seleccion = useMemo(() => seleccionar(notas, radarActivo), [notas, radarActivo]);
   const evaluacionDe = useMemo(() => Object.fromEntries(seleccion.map((e) => [e.nota.id, e.evaluacion])), [seleccion]);
   const { clave, resto } = useMemo(() => hechosClave(seleccion.map((e) => e.nota)), [seleccion]);
   /* J/K recorren las noticias en el mismo orden en que se ven. */
@@ -255,6 +255,7 @@ export function VistaHoy() {
       <motion.header variants={pieza} className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <BarraBrief
+            brief={brief}
             hora={hora}
             fecha={brief.fecha}
             actualizando={actualizando}
@@ -270,7 +271,7 @@ export function VistaHoy() {
             ¡<span className="font-medium text-text">{nombreCliente(radarActivo)}</span>, aquí está tu radar!
           </p>
         </div>
-        <DatosEjemplo className="lg:hidden" />
+        {datos.esEjemplo && <DatosEjemplo className="lg:hidden" />}
       </motion.header>
 
       {/* Los bloques van en el orden del radar. En escritorio, Medios es una columna a la derecha. */}
