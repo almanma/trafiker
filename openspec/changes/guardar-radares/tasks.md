@@ -41,15 +41,15 @@ Todo corre en la **base local**. Nada sube al proyecto remoto dentro de estas ta
 
 ## 5. Pantallas
 
-- [ ] 5.1 Conectar `guardarRadar`, `actualizarRadar` y las nuevas `archivarRadar` y `restaurarRadar` de `web/src/components/shell/Estado.tsx` a las acciones del servidor cuando `DATA_SOURCE=supabase`, con los mensajes de cada error, y sumar `archivado` en `localStorage` con `mocks`. Verificar que `npx tsc --noEmit` y `npm test` pasan.
-- [ ] 5.2 Pasar «Configurar vista» (`web/src/app/(app)/admin/VistaAdmin.tsx`) a un borrador con «Guardar cambios», «Descartar», el aviso de cambios sin guardar y la pregunta antes de salir o cambiar de radar (D4). Verificar en el navegador, con las dos fuentes, que apagar «Matriz» no cambia la vista de usuario hasta guardar.
-- [ ] 5.3 Reemplazar «Eliminar» por «Archivar» y agregar la lista «Radares archivados» con «Restaurar» en «Configurar vista». Si se archiva el radar activo, pasar al siguiente. Verificar en el navegador con las dos fuentes.
-- [ ] 5.4 Sumar al paso «Acceso y vista» del asistente (`web/src/app/onboarding/Asistente.tsx`) el selector de cliente con «Cliente nuevo» cuando `DATA_SOURCE=supabase`, y pasarle los medios de la base. Verificar que con `mocks` el asistente queda igual y que sin cliente no se puede terminar.
-- [ ] 5.5 Hacer que aplicar una sugerencia y «Deshacer» en `web/src/app/(app)/calibrar/VistaCalibrar.tsx` guarden en la base y avisen si hay conflicto. Verificar en el navegador que una sugerencia aplicada sigue ahí después de recargar.
+- [x] 5.1 Conectar `guardarRadar`, `actualizarRadar` y las nuevas `archivarRadar` y `restaurarRadar` de `web/src/components/shell/Estado.tsx` a las acciones del servidor cuando `DATA_SOURCE=supabase`, con los mensajes de cada error, y sumar `archivado` en `localStorage` con `mocks`. Verificar que `npx tsc --noEmit` y `npm test` pasan.
+- [x] 5.2 Pasar «Configurar vista» (`web/src/app/(app)/admin/VistaAdmin.tsx`) a un borrador con «Guardar cambios», «Descartar», el aviso de cambios sin guardar y la pregunta antes de salir o cambiar de radar (D4). Verificar en el navegador, con las dos fuentes, que apagar «Matriz» no cambia la vista de usuario hasta guardar.
+- [x] 5.3 Reemplazar «Eliminar» por «Archivar» y agregar la lista «Radares archivados» con «Restaurar» en «Configurar vista». Si se archiva el radar activo, pasar al siguiente. Verificar en el navegador con las dos fuentes.
+- [x] 5.4 Sumar al paso «Acceso y vista» del asistente (`web/src/app/onboarding/Asistente.tsx`) el selector de cliente con «Cliente nuevo» cuando `DATA_SOURCE=supabase`, y pasarle los medios de la base. Verificar que con `mocks` el asistente queda igual y que sin cliente no se puede terminar.
+- [x] 5.5 Hacer que aplicar una sugerencia y «Deshacer» en `web/src/app/(app)/calibrar/VistaCalibrar.tsx` guarden en la base y avisen si hay conflicto. Verificar en el navegador que una sugerencia aplicada sigue ahí después de recargar.
 
 ## 6. Verificación
 
-- [ ] 6.1 Sumar a `web/scripts/probar-escenarios.ts` los escenarios de las specs. Correrlo con las dos fuentes, cuando aplique, y comprobar que pasa:
+- [x] 6.1 Sumar a `web/scripts/probar-escenarios.ts` los escenarios de las specs. Correrlo con las dos fuentes, cuando aplique, y comprobar que pasa:
   - crear un radar para un cliente que ya existe y para uno nuevo, y que otra sesión de admin lo vea;
   - cambios sin guardar y «Descartar»;
   - el aviso de conflicto con dos sesiones de admin;

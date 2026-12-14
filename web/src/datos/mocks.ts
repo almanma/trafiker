@@ -16,4 +16,7 @@ export const repositorioMocks: Repositorio = {
   async clientes() {
     return [];
   },
+  async medios() {
+    return medios;
+  },
 };

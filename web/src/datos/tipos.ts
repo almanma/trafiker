@@ -58,6 +58,8 @@ export interface Repositorio {
   radares(): Promise<Radar[]>;
   /** Clientes de la agencia (para el asistente). A una cuenta de cliente no le llega ninguno. */
   clientes(): Promise<ClienteAgencia[]>;
+  /** Medios que se pueden elegir en el asistente. */
+  medios(): Promise<Medio[]>;
 }
 
 export interface ClienteAgencia {

@@ -94,7 +94,7 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
   return {
     async hoy(opciones = {}) {
       /* Radar: el pedido o el primero que la cuenta puede ver. */
-      let consultaRadar = db.from("radars").select("id, nombre, nombre_cliente, es_ejemplo").order("es_ejemplo", { ascending: false }).order("created_at").limit(1);
+      let consultaRadar = db.from("radars").select("id, nombre, nombre_cliente, es_ejemplo").order("es_ejemplo", { ascending: false }).order("created_at").order("id").limit(1);
       if (opciones.radarId) consultaRadar = consultaRadar.eq("id", opciones.radarId);
       const radar = datos(await consultaRadar, "el radar")[0];
       if (!radar) return null;
@@ -256,6 +256,9 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
     async radares() {
       return leerRadares(db);
     },
+    async medios() {
+      return datos(await db.from("media").select("*").order("nombre"), "los medios").map((m) => aMedio(m, undefined));
+    },
     async clientes() {
       /* Las reglas solo le dejan ver a una administradora los clientes de su agencia; a un cliente, ninguno. */
       const { data: { user } } = await db.auth.getUser();
@@ -301,7 +304,7 @@ const nombreEdicion = (e: string) => edicionesBrief.find((b) => b.id === e)?.nom
 /** Los radares que la cuenta puede ver, en la forma de la interfaz. Lo privado llega vacío a un cliente. */
 async function leerRadares(db: Cliente): Promise<Radar[]> {
   const filas = datos(
-    await db.from("radars").select("id, client_id, nombre, protagonista, objetivo, tamano, roles, ediciones, nombre_cliente, logo_path, es_ejemplo, archived_at, created_at, updated_at").order("es_ejemplo", { ascending: false }).order("created_at"),
+    await db.from("radars").select("id, client_id, nombre, protagonista, objetivo, tamano, roles, ediciones, nombre_cliente, logo_path, es_ejemplo, archived_at, created_at, updated_at").order("es_ejemplo", { ascending: false }).order("created_at").order("id"),
     "los radares",
   );
   if (!filas.length) return [];

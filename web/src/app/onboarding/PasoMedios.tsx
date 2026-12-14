@@ -5,6 +5,7 @@ import { useState } from "react";
 import { EtiquetaLinea } from "@/components/firma/Basicos";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Campo, Entrada, Selector } from "@/components/ui/Campo";
+import { useApp } from "@/components/shell/Estado";
 import { cn } from "@/lib/cn";
 import { medios } from "@/mocks/medios";
 import { formatosDe, nombreAlcance, nombreFormato, type Alcance, type Formato } from "./opciones";
@@ -40,6 +41,8 @@ export function PasoMedios({
   propios: MedioPropio[];
   onPropios: (v: MedioPropio[]) => void;
 }) {
+  /* Con la base, sus medios; con mocks, los de ejemplo. Así no se ofrece un medio que la base no conoce. */
+  const { mediosAsistente: medios } = useApp();
   const alternar = (k: string) => onLecturas(lecturas.includes(k) ? lecturas.filter((x) => x !== k) : [...lecturas, k]);
   const [nuevo, setNuevo] = useState<MedioPropio>({ nombre: "", url: "", formato: "redes", alcance: "nacional" });
   const [intento, setIntento] = useState(false);

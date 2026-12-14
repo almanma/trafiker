@@ -153,3 +153,13 @@ Una migración agrega a `topics` los 16 temas del asistente que faltan, con su g
 - **El logo:** una imagen nueva (incrustada) se sube a `logos/<radar>/logo.<ext>` y borra la de otra extensión; si la vista ya no tiene logo, se borra el archivo; si llega el enlace firmado del logo que ya estaba, no se toca. El enlace firmado dura una hora y se pone después de `normalizarVista`.
 - **Los temas se leen en el orden del catálogo.** La base no guarda un orden para los temas de un radar, y sin esto salían en un orden distinto en cada lectura.
 - **El cliente de la agencia se crea con el id generado antes**, por la misma razón que el radar (grupo 2). Un nombre repetido en la misma agencia responde «Ya existe un cliente llamado…».
+
+### Grupo 5
+
+- **Con la base, lo recién guardado se ve en el acto.** `Estado.tsx` recuerda el radar guardado (con su versión nueva) y lo muestra hasta que el servidor devuelve la lista nueva. Así «Cambios sin guardar» no parpadea mientras se vuelve a leer.
+- **La pregunta antes de salir es una sola, en `Estado.tsx`.** «Configurar vista» avisa si tiene cambios sin guardar. El selector de radares, cualquier enlace interno (escuchado antes que los enlaces de Next) y cerrar la pestaña preguntan con el diálogo del navegador.
+- **Con la base, los radares de ejemplo del seed sí se pueden archivar** (la spec archiva el de Antioquia). Con mocks, el radar de ejemplo es el de la app y sigue sin poder archivarse.
+- **Los radares se leen en un orden fijo** (`created_at` y después `id`). Los dos radares del seed tienen la misma fecha de creación, y después de guardar uno la base los devolvía en otro orden: la administradora abría en Antioquia en vez de Bogotá.
+- **Calibrar:** «Deshacer» solo aparece si la sugerencia quedó guardada. Si hay conflicto al deshacer, avisa y no deshace.
+- **El cliente del asistente** se elige en «Acceso y vista»; sin cliente no se puede seguir a «Recepción», y el último paso lo vuelve a revisar.
+- **6.1 adelantada:** los escenarios de pantalla del cambio se escribieron con este grupo, para verificar las pantallas con las dos fuentes.

@@ -2,12 +2,16 @@
 
 import { MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { campanas } from "@/mocks/campanas";
 import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
-import type { ColumnaIdea, Idea } from "@/mocks/tipos";
+import { medios as mediosEjemplo } from "@/mocks/medios";
+import type { ColumnaIdea, Idea, Medio } from "@/mocks/tipos";
+import type { ClienteAgencia } from "@/datos/tipos";
+import { archivarRadar as archivarEnServidor, crearCliente, guardarRadar as guardarEnServidor, restaurarRadar as restaurarEnServidor } from "@/servicios/acciones";
+import type { MotivoFallo } from "@/servicios/radares";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
 import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
 import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
@@ -147,6 +151,8 @@ function normalizarRadar(r: Partial<Radar>, vistaVieja?: Partial<VistaRadar>): R
     briefs: texto(r.briefs),
     vista: normalizarVista(r.vista ?? vistaVieja, protagonista),
     ejemplo: r.ejemplo === true || undefined,
+    /* El radar de ejemplo nunca queda archivado. */
+    archivado: (r.archivado === true && r.ejemplo !== true) || undefined,
   };
 }
 
@@ -203,7 +209,9 @@ function interpretarRadares(raw: string | null, radarEjemplo: Radar): { radares:
     const guardados: Radar[] = Array.isArray(g?.radares) ? g.radares.filter((r: Radar) => r && r.id && r.nombre).map((r: Radar) => normalizarRadar(r.ejemplo ? { ...camposDemo, ...r } : r)) : [];
     const ejemplo = guardados.find((r) => r.ejemplo) ?? radarEjemplo;
     const radares = [ejemplo, ...guardados.filter((r) => !r.ejemplo)];
-    const activo = radares.some((r) => r.id === g?.activo) ? g.activo : radares[radares.length - 1].id;
+    /* El activo nunca es un radar archivado: si lo era, pasa al último radar activo. */
+    const activos = radares.filter((r) => !r.archivado);
+    const activo = activos.some((r) => r.id === g?.activo) ? g.activo : activos[activos.length - 1].id;
     return { radares, activo };
   } catch {
     return { radares: [radarEjemplo], activo: radarEjemplo.id };
@@ -272,14 +280,36 @@ interface EstadoApp {
   puedeUsar: (id: IdElemento) => boolean;
   /** true si el elemento está apagado para el usuario del radar activo (para marcarlo al admin). */
   ocultoParaUsuario: (id: IdElemento) => boolean;
+  /** Radares activos (los del selector). */
   radares: Radar[];
+  /** Radares archivados: no salen en el selector; se pueden restaurar. */
+  radaresArchivados: Radar[];
   radarActivo: Radar;
   setRadarActivo: (id: string) => void;
-  /** Guarda un radar nuevo y lo deja activo. false si no hubo espacio. */
-  guardarRadar: (r: Radar) => boolean;
-  /** Cambia campos de un radar existente. false si no hubo espacio. */
-  actualizarRadar: (id: string, cambios: Partial<Radar>) => boolean;
-  eliminarRadar: (id: string) => void;
+  /** true con DATA_SOURCE=supabase: los radares se guardan en la base para todo el equipo. */
+  enBase: boolean;
+  /** Con la base: clientes de la agencia, para el asistente. Con mocks, ninguno. */
+  clientes: ClienteAgencia[];
+  /** Medios que ofrece el asistente: los de la base o, con mocks, los de ejemplo. */
+  mediosAsistente: Medio[];
+  /**
+   * Guarda un radar nuevo y lo deja activo. Con la base, `cliente` dice de quién es:
+   * uno que ya existe (`id`) o uno nuevo (`nuevo`, su nombre). false si no se guardó.
+   */
+  guardarRadar: (r: Radar, cliente?: { id?: string; nuevo?: string }) => Promise<boolean>;
+  /**
+   * Guarda cambios de un radar existente. Si `cambios.version` viene, es la versión
+   * que se abrió (para no pisar lo que guardó otra persona). `alCargarGuardada`:
+   * qué hacer si hay conflicto y se elige «Cargar la versión guardada».
+   */
+  actualizarRadar: (id: string, cambios: Partial<Radar>, opciones?: { alCargarGuardada?: () => void }) => Promise<ResultadoGuardar>;
+  /** Archiva un radar (no el de ejemplo). Conserva todo, también sus marcas. */
+  archivarRadar: (id: string) => Promise<boolean>;
+  restaurarRadar: (id: string) => Promise<boolean>;
+  /** «Configurar vista» avisa aquí si tiene cambios sin guardar (para preguntar antes de salir). */
+  marcarSinGuardar: (hay: boolean) => void;
+  /** Si hay cambios sin guardar, pregunta antes de salir. true = se puede seguir. */
+  confirmarSalida: () => boolean;
   /** Marcas de calibración del radar activo (nunca las de otro radar). */
   marcas: Marcas;
   /** Marca una nota en el radar activo; null borra la marca. */
@@ -301,11 +331,32 @@ function suscribirTema(cb: () => void) {
 }
 const leerTema = (): Tema => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
 
-/** Con la base, la configuración de radares todavía no se guarda desde la app (otro cambio). */
-function sinGuardarEnBase(): false {
-  toast("Todavía no se guarda en la base", { description: "En esta versión los radares se configuran con los datos de ejemplo (DATA_SOURCE=mocks)." });
-  return false;
+export type ResultadoGuardar = { ok: true } | { ok: false; motivo: MotivoFallo };
+
+/** Si la conexión falla, la acción del servidor lanza un error: se trata como «fallo». */
+async function llamar<T>(accion: () => Promise<T>): Promise<T | { ok: false; motivo: "fallo"; mensaje: string }> {
+  try {
+    return await accion();
+  } catch {
+    return { ok: false, motivo: "fallo", mensaje: "No hubo respuesta del servidor. Revisa la conexión e inténtalo otra vez." };
+  }
 }
+
+/** Avisa por qué no se guardó. Lo que se estaba editando sigue en pantalla. */
+function avisarFallo(r: { motivo: MotivoFallo; mensaje: string }, alCargarGuardada?: () => void) {
+  if (r.motivo === "conflicto") {
+    toast.error("Otra persona guardó este radar mientras lo editabas", {
+      description: "Tus cambios no se guardaron para no pisar los suyos.",
+      duration: 20_000,
+      action: alCargarGuardada ? { label: "Cargar la versión guardada", onClick: alCargarGuardada } : undefined,
+    });
+    return;
+  }
+  toast.error("No se pudo guardar", { description: r.mensaje });
+}
+
+/** Cambios guardados en la base que la pantalla muestra mientras el servidor vuelve a leer. */
+type CambioLocal = { radar: Radar; desde?: string };
 
 /**
  * `radarEjemplo`: el radar de muestra (mocks) o, con la base, uno vacío de respaldo.
@@ -319,12 +370,16 @@ export function ProveedorApp({
   radarEjemplo,
   radaresServidor = null,
   activoInicial,
+  clientesServidor = [],
+  mediosServidor = null,
 }: {
   children: ReactNode;
   cuenta?: Cuenta | null;
   radarEjemplo: Radar;
   radaresServidor?: Radar[] | null;
   activoInicial?: string;
+  clientesServidor?: ClienteAgencia[];
+  mediosServidor?: Medio[] | null;
 }) {
   const router = useRouter();
   const [campanaId, setCampanaId] = useState(campanas[0].id);
@@ -343,10 +398,30 @@ export function ProveedorApp({
   const leerGuardados = useCallback(() => leerRadaresGuardados(radarEjemplo), [radarEjemplo]);
   const crudoRadares = useSyncExternalStore(suscribir, leerGuardados, () => null);
   const locales = useMemo(() => interpretarRadares(crudoRadares, radarEjemplo), [crudoRadares, radarEjemplo]);
-  const [activoBase, setActivoBase] = useState(() => (radaresServidor?.some((r) => r.id === activoInicial) ? activoInicial! : (radaresServidor?.[0]?.id ?? radarEjemplo.id)));
-  const radares = useMemo(() => (enBase ? (radaresServidor.length ? radaresServidor : [radarEjemplo]) : locales.radares), [enBase, radaresServidor, radarEjemplo, locales.radares]);
+  const [activoBase, setActivoBase] = useState(() => radaresServidor?.find((r) => r.id === activoInicial && !r.archivado)?.id ?? radaresServidor?.find((r) => !r.archivado)?.id ?? radarEjemplo.id);
+  /* Con la base: lo recién guardado se muestra en el acto, hasta que el servidor
+     devuelve la lista nueva (cuando su versión ya no es la de antes de guardar). */
+  const [cambiosLocales, setCambiosLocales] = useState<Record<string, CambioLocal>>({});
+  const todos = useMemo(() => {
+    if (!enBase) return locales.radares;
+    const delServidor = radaresServidor.map((r) => {
+      const c = cambiosLocales[r.id];
+      return c && c.desde === r.version ? c.radar : r;
+    });
+    const nuevos = Object.values(cambiosLocales).filter((c) => c.desde === undefined && !radaresServidor.some((r) => r.id === c.radar.id));
+    return [...delServidor, ...nuevos.map((c) => c.radar)];
+  }, [enBase, radaresServidor, cambiosLocales, locales.radares]);
+  const radaresArchivados = useMemo(() => todos.filter((r) => r.archivado), [todos]);
+  const radares = useMemo(() => {
+    const activos = todos.filter((r) => !r.archivado);
+    return activos.length ? activos : [radarEjemplo];
+  }, [todos, radarEjemplo]);
   const activo = enBase ? activoBase : locales.activo;
   const radarActivo = radares.find((r) => r.id === activo) ?? radares[0];
+  const recordar = useCallback((radar: Radar) => {
+    const desde = radaresServidor?.find((r) => r.id === radar.id)?.version;
+    setCambiosLocales((c) => ({ ...c, [radar.id]: { radar, desde } }));
+  }, [radaresServidor]);
   /* Con sesión real: si el navegador muestra la pantalla desde su caché de «Atrás»
      (p. ej. después de Salir), se vuelve a pedir al servidor, que decide. */
   useEffect(() => {
@@ -363,22 +438,110 @@ export function ProveedorApp({
       guardarRadares(r, a);
     }
   }, [enBase, radarEjemplo]);
+  /* Cambios sin guardar en «Configurar vista»: antes de cambiar de radar, seguir un
+     enlace del menú o cerrar la pestaña, se pregunta. */
+  const sinGuardar = useRef(false);
+  const marcarSinGuardar = useCallback((hay: boolean) => void (sinGuardar.current = hay), []);
+  const confirmarSalida = useCallback(() => {
+    if (!sinGuardar.current) return true;
+    const salir = window.confirm("Hay cambios sin guardar en este radar. ¿Salir sin guardarlos?");
+    if (salir) sinGuardar.current = false;
+    return salir;
+  }, []);
+  useEffect(() => {
+    const alCerrar = (e: BeforeUnloadEvent) => {
+      if (sinGuardar.current) e.preventDefault();
+    };
+    /* En captura, antes que los enlaces de Next: si la persona dice que no, el clic no llega. */
+    const alClic = (e: MouseEvent) => {
+      if (!sinGuardar.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!(a instanceof HTMLAnchorElement) || a.target === "_blank" || a.origin !== location.origin || a.pathname === location.pathname) return;
+      if (confirmarSalida()) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("beforeunload", alCerrar);
+    document.addEventListener("click", alClic, true);
+    return () => {
+      window.removeEventListener("beforeunload", alCerrar);
+      document.removeEventListener("click", alClic, true);
+    };
+  }, [confirmarSalida]);
+  /** Con la base: el servidor arma Hoy con el radar de la cookie. */
+  const activarEnBase = useCallback((id: string | null) => {
+    document.cookie = id ? `${COOKIE_RADAR}=${encodeURIComponent(id)}; path=/; samesite=lax; max-age=31536000` : `${COOKIE_RADAR}=; path=/; max-age=0`;
+    setActivoBase(id ?? radarEjemplo.id);
+  }, [radarEjemplo.id]);
   const setRadarActivo = useCallback(
     (id: string) => {
-      if (!enBase) return void guardarRadares(radares, id);
-      /* El servidor arma Hoy con el radar de la cookie: se guarda y se vuelve a pedir la pantalla. */
-      document.cookie = `${COOKIE_RADAR}=${encodeURIComponent(id)}; path=/; samesite=lax; max-age=31536000`;
-      setActivoBase(id);
+      if (id !== activo && !confirmarSalida()) return;
+      if (!enBase) return void guardarRadares(todos, id);
+      activarEnBase(id);
       router.refresh();
     },
-    [enBase, radares, router],
+    [enBase, todos, activo, router, activarEnBase, confirmarSalida],
   );
-  const guardarRadar = useCallback((r: Radar) => (enBase ? sinGuardarEnBase() : guardarRadares([...radares, r], r.id)), [enBase, radares]);
+  const guardarRadar = useCallback(
+    async (r: Radar, cliente: { id?: string; nuevo?: string } = {}) => {
+      if (!enBase) return guardarRadares([...todos, r], r.id);
+      let clienteId = cliente.id;
+      if (!clienteId && cliente.nuevo) {
+        const c = await llamar(() => crearCliente(cliente.nuevo!));
+        if (!c.ok) return avisarFallo(c), false;
+        clienteId = c.id;
+      }
+      const res = await llamar(() => guardarEnServidor(r, { clienteId }));
+      if (!res.ok) return avisarFallo(res), false;
+      if (!res.recalculado) toast.warning("Guardado, pero Hoy todavía no se actualizó", { description: "Se vuelve a intentar la próxima vez que guardes el radar." });
+      setCambiosLocales((c) => ({ ...c, [res.id]: { radar: { ...r, id: res.id, clienteId, version: res.version } } }));
+      activarEnBase(res.id);
+      router.refresh();
+      return true;
+    },
+    [enBase, todos, router, activarEnBase],
+  );
   const actualizarRadar = useCallback(
-    (id: string, cambios: Partial<Radar>) =>
-      enBase ? sinGuardarEnBase() : guardarRadares(radares.map((r) => (r.id === id ? { ...r, ...cambios, id: r.id, ejemplo: r.ejemplo } : r)), activo),
-    [enBase, radares, activo],
+    async (id: string, cambios: Partial<Radar>, opciones: { alCargarGuardada?: () => void } = {}): Promise<ResultadoGuardar> => {
+      const actual = todos.find((r) => r.id === id);
+      if (!actual) return { ok: false, motivo: "invalido" };
+      const nuevo: Radar = { ...actual, ...cambios, id: actual.id, ejemplo: actual.ejemplo, archivado: actual.archivado, clienteId: actual.clienteId };
+      if (!enBase) return guardarRadares(todos.map((r) => (r.id === id ? nuevo : r)), activo) ? { ok: true } : { ok: false, motivo: "fallo" };
+      const res = await llamar(() => guardarEnServidor(nuevo, { version: cambios.version ?? actual.version }));
+      if (!res.ok) {
+        avisarFallo(res, () => {
+          opciones.alCargarGuardada?.();
+          router.refresh();
+        });
+        return { ok: false, motivo: res.motivo };
+      }
+      if (!res.recalculado) toast.warning("Guardado, pero Hoy todavía no se actualizó", { description: "Se vuelve a intentar la próxima vez que guardes el radar." });
+      recordar({ ...nuevo, version: res.version });
+      router.refresh();
+      return { ok: true };
+    },
+    [enBase, todos, activo, router, recordar],
   );
+  const cambiarArchivo = useCallback(
+    async (id: string, archivar: boolean) => {
+      const radar = todos.find((r) => r.id === id);
+      /* Con mocks, el radar de ejemplo es el de la app: no se archiva. */
+      if (!radar || (radar.ejemplo && !enBase)) return false;
+      /* Si se archiva el activo, pasa al primer radar activo que quede (o a ninguno). */
+      const siguiente = archivar && id === activo ? (todos.find((r) => !r.archivado && r.id !== id)?.id ?? null) : activo;
+      if (!enBase) return guardarRadares(todos.map((r) => (r.id === id ? { ...r, archivado: archivar || undefined } : r)), siguiente ?? radarEjemplo.id);
+      const res = await llamar(() => (archivar ? archivarEnServidor(id) : restaurarEnServidor(id)));
+      if (!res.ok) return avisarFallo(res), false;
+      recordar({ ...radar, archivado: archivar || undefined, version: res.version });
+      if (siguiente !== activo) activarEnBase(siguiente);
+      router.refresh();
+      return true;
+    },
+    [enBase, todos, activo, radarEjemplo.id, router, recordar, activarEnBase],
+  );
+  const archivarRadar = useCallback((id: string) => cambiarArchivo(id, true), [cambiarArchivo]);
+  const restaurarRadar = useCallback((id: string) => cambiarArchivo(id, false), [cambiarArchivo]);
+  const mediosAsistente = mediosServidor ?? mediosEjemplo;
   const crudoCalibracion = useSyncExternalStore(suscribir, leerCalibracion, () => null);
   const calibracion = useMemo(() => interpretarCalibracion(crudoCalibracion), [crudoCalibracion]);
   const marcas = calibracion[radarActivo.id] ?? sinMarcas;
@@ -390,20 +553,6 @@ export function ProveedorApp({
       guardarCalibracion({ ...calibracion, [radarActivo.id]: delRadar });
     },
     [calibracion, radarActivo.id],
-  );
-  const eliminarRadar = useCallback(
-    (id: string) => {
-      if (enBase) return void sinGuardarEnBase();
-      const borrado = radares.some((r) => r.id === id && !r.ejemplo);
-      if (!guardarRadares(radares.filter((r) => r.id !== id || r.ejemplo), activo === id ? radarEjemplo.id : activo) || !borrado) return;
-      /* Sus marcas se van con él; las de los demás radares quedan intactas. */
-      const todas = interpretarCalibracion(leerCalibracion());
-      if (id in todas) {
-        delete todas[id];
-        guardarCalibracion(todas);
-      }
-    },
-    [enBase, radares, activo, radarEjemplo.id],
   );
   const ocultoParaUsuario = useCallback((id: IdElemento) => !visibleParaUsuario(radarActivo.vista, id), [radarActivo.vista]);
   const puedeUsar = useCallback((id: IdElemento) => modo === "admin" || !ocultoParaUsuario(id), [modo, ocultoParaUsuario]);
@@ -461,15 +610,22 @@ export function ProveedorApp({
       puedeUsar,
       ocultoParaUsuario,
       radares,
+      radaresArchivados,
       radarActivo,
       setRadarActivo,
+      enBase,
+      clientes: clientesServidor,
+      mediosAsistente,
       guardarRadar,
       actualizarRadar,
-      eliminarRadar,
+      archivarRadar,
+      restaurarRadar,
+      marcarSinGuardar,
+      confirmarSalida,
       marcas,
       marcar,
     }),
-    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, cuenta, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar, marcas, marcar],
+    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, cuenta, puedeUsar, ocultoParaUsuario, radares, radaresArchivados, radarActivo, setRadarActivo, enBase, clientesServidor, mediosAsistente, guardarRadar, actualizarRadar, archivarRadar, restaurarRadar, marcarSinGuardar, confirmarSalida, marcas, marcar],
   );
 
   return (
