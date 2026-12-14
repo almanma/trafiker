@@ -58,7 +58,7 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 
 ## 9. Cierre
 
-- [ ] 9.1 Recorrer todos los escenarios de las cuatro specs del cambio con las dos fuentes de datos y las tres cuentas de prueba. Verificar que `npx vitest run`, `supabase test db`, `npm run lint`, `npx next build` y `openspec validate --all` pasan.
+- [x] 9.1 Recorrer todos los escenarios de las cuatro specs del cambio con las dos fuentes de datos y las tres cuentas de prueba. Verificar que `npx vitest run`, `supabase test db`, `npm run lint`, `npx next build` y `openspec validate --all` pasan.
 - [ ] 9.2 Actualizar la skill `trafiker-flujo-git` y el `README.md` con cómo arrancar la base local, cargar el seed y cambiar `DATA_SOURCE`. Verificar siguiendo los pasos desde una copia limpia del repo.
 
 ## Workflow follow-up

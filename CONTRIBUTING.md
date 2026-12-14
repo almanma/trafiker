@@ -94,7 +94,7 @@ Todo lo de ejemplo va marcado (`es_ejemplo`, `linea_es_ejemplo`). Nunca se mezcl
 
 ### Pruebas de la base
 ```bash
-supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base común, registro de cambios y seed)
+supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base común y sus escenarios, registro de cambios y seed)
 ```
 Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
 
@@ -118,6 +118,12 @@ Para comparar Hoy entre las dos fuentes (mismos hechos, orden y nivel, a 1280 y 
 ```bash
 FUENTE=mocks npm run probar:hoy      # guarda capturas/hoy-mocks.json
 FUENTE=supabase npm run probar:hoy   # guarda capturas/hoy-supabase.json, revisa qué baja al navegador y compara
+```
+
+Los demás escenarios de pantalla de las specs («Entró por…» en cada modo, enlaces de fuente, paleta y atajos sin lo apagado, «Configurar vista», cambiar de radar, radar sin coincidencias y selector del cliente):
+```bash
+FUENTE=mocks npm run probar:escenarios      # con la app en modo mocks
+FUENTE=supabase npm run probar:escenarios   # con la app en modo supabase; crea un radar vacío de prueba y lo borra al final
 ```
 
 Con `DATA_SOURCE=supabase`, los radares todavía no se guardan en la base desde la app: crear o cambiar uno muestra un aviso y no cambia nada.

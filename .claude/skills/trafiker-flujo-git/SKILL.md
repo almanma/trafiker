@@ -25,10 +25,10 @@ Explica cada paso en español y en lenguaje simple. Majo está aprendiendo, así
 
 > Pendiente: el plan habla de 7 pasos, pero el repo todavía no los tiene escritos. Cuando Majo los defina, hay que reemplazar esta lista.
 
-**Estado actual** (noviembre de 2026):
-- `main` tiene la estructura inicial (`config/`, `scripts/`, todavía vacíos), el `README.md`, el `CLAUDE.md` y el `CONTRIBUTING.md`.
-- Hay un prototipo de interfaz web en Next.js (`web/`) con datos de ejemplo (`web/src/mocks/`), en la rama `feat/ui`.
-- Todavía faltan los scripts `recolectar.py` y `reportar.py`. El hito siguiente es `v0.1.0`, el primer prototipo del reporte diario.
+**Estado actual** (diciembre de 2026):
+- `main` tiene la app web en Next.js (`web/`) con datos de ejemplo (`web/src/mocks/`), OpenSpec (`openspec/`) y el criterio de selección calibrado.
+- La rama `majo/feat-base-de-datos` (PR #11) agrega la base de datos Supabase (`supabase/`): tablas, permisos (RLS), datos de ejemplo, cuentas de prueba y Hoy leyendo de la base con `DATA_SOURCE=supabase`.
+- Todavía faltan la recolección real (`scripts/`) y conectar a la base las demás pantallas.
 
 **Reglas del producto** (vienen de `CLAUDE.md`):
 - *Privacidad:* nada se publica ni se envía a nadie. La única excepción es el código, que va al repo **privado** `trafiker` en GitHub. `data/` y `reportes/` nunca se suben.
@@ -109,7 +109,20 @@ Si `gh` no está instalado, avisa y pide OK antes de instalarlo (`brew install g
 
 ---
 
-## 4. Prohibido
+## 4. Base de datos local (Supabase)
+
+La guía paso a paso está en el `README.md` («La web con la base local»). Lo esencial:
+
+- **Arrancar:** abre Docker Desktop, y desde la raíz del repo `supabase start`. Luego `supabase db reset` crea las tablas y carga los datos de ejemplo (`supabase/seed.sql` y `supabase/seeds/*.sql`).
+- **`web/.env.local`:** se arma con `supabase status -o env` y `sed`, como dice el README, para que las llaves nunca aparezcan en pantalla ni en el chat. `DATA_SOURCE=mocks` usa los datos de ejemplo del código; `DATA_SOURCE=supabase`, la base local con login.
+- **Cuentas de prueba:** sus contraseñas están solo en `supabase/seed.sql`. Nunca las escribas en el chat.
+- **Si cambias el esquema:** crea una migración nueva (`supabase migration new <nombre>`), nunca edites una que ya está en `main`. Después `supabase db reset`, `supabase test db` y regenera los tipos (`supabase gen types typescript --local > web/src/lib/db/database.types.ts`). Si cambian los mocks, regenera el seed con `npm run seed:generar` (en `web/`).
+- **Proyecto remoto (`Atraffiker`):** `supabase db push` solo con OK explícito de la usuaria, y primero `--dry-run`. Nada de datos reales hasta decidir la región.
+- La CLI de `supabase` a veces se queda esperando después de terminar: si ya mostró el resultado, ciérrala con Ctrl + C.
+
+---
+
+## 5. Prohibido
 
 - Hacer force push a `main`, o cualquier push directo a `main`.
 - Usar `git reset --hard`, `git clean` o `git checkout -- .` sin un OK explícito de la usuaria, porque borran trabajo sin vuelta atrás.
@@ -121,7 +134,7 @@ Si alguna de estas acciones parece necesaria, detente, explica por qué y espera
 
 ---
 
-## 5. Cierre de sesión
+## 6. Cierre de sesión
 
 1. Haz commit de lo que esté listo y súbelo a tu rama (siguiendo el paso 5 del flujo).
 2. Si el trabajo está a medias, abre o deja el PR **en borrador**: `gh pr create --draft --fill`. Así la otra persona ve en qué estás trabajando.
@@ -132,7 +145,7 @@ Si alguna de estas acciones parece necesaria, detente, explica por qué y espera
 
 ---
 
-## 6. Checklist antes de cada push
+## 7. Checklist antes de cada push
 
 - [ ] Estoy en mi propia rama (`majo/…` o `alejo/…`), no en `main`.
 - [ ] Hice `git fetch` y `git rebase origin/main` sin conflictos pendientes.
@@ -145,3 +158,4 @@ Si alguna de estas acciones parece necesaria, detente, explica por qué y espera
 - [ ] Si reescribí la rama, uso `--force-with-lease`, y nunca contra `main`.
 - [ ] Si el cambio toca lógica, tiene su propuesta en `openspec/changes/` y `openspec validate --all` pasa.
 - [ ] Antes del merge, el cambio está archivado con `/openspec-archive-change`.
+- [ ] Si toqué `supabase/`, `supabase db reset` corre limpio y `supabase test db` pasa; si toqué `web/src/datos/` o `web/src/servicios/`, también `npm run test:base`.

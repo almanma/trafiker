@@ -373,6 +373,15 @@ Lo que cambió frente a las fichas de arriba al escribir las migraciones:
 - **Sello de verificación:** si la sección Verificación está apagada para quien mira, Hoy ya no muestra el sello («Falso», «Verificado»…) en las tarjetas. Es un cambio visible también con mocks en modo usuario; el resto de Hoy es igual a `main` (comparado a 1280 y 360 px).
 - **Pendiente:** el detalle de una nota y las demás pantallas siguen leyendo los mocks. Se conectan en cambios posteriores.
 
+
+### Ajustes al implementar (grupo 9)
+
+- **Cada escenario de las cuatro specs tiene su prueba:** pgTAP (`supabase/tests/`, incluye `escenarios_base_comun.test.sql` para URL limpia, enlace obligatorio, extracto corto, hechos con varias coberturas, tono separado, fecha de Colombia y tendencias sin radar), `npm run test:base`, `probar:acceso`, `probar:hoy` y `probar:escenarios` (pantallas, con las dos fuentes).
+- **«Se ve qué otro nombre coincidió»:** las notas del día del seed no entran por «Andrea», así que Hoy no lo muestra hoy. Se prueba en Calibrar (que lee los mocks), en la base (el motivo guardado) y en las pruebas del dominio.
+- **«Abrir la fuente desde Hoy»:** la tarjeta abre el detalle de la nota, y sus enlaces son las fuentes guardadas. El detalle todavía lee los mocks; con el seed los enlaces son los mismos.
+- **«El resultado se actualiza al cambiar el radar»:** el recálculo en el servidor está probado (agregar un actor cambia lo que entra), pero la app todavía no guarda radares en la base (ver grupo 8).
+- **Pendiente para otro cambio:** con `DATA_SOURCE=supabase`, la paleta (⌘K) sigue ofreciendo las notas de ejemplo del código en «Noticias de hoy», sin importar el radar. No son datos de la base, pero al conectar datos reales la paleta debe leer las notas del radar activo.
+
 ## Seguridad
 
 Los permisos viven **dentro de la base**, con RLS. RLS es una regla por tabla que la base revisa en cada consulta: «esta persona solo ve, o solo cambia, estas filas». Así, aunque alguien pida los datos sin pasar por las pantallas, la base no le entrega lo que no le corresponde (spec `cuentas-y-permisos`).
