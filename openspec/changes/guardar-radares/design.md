@@ -126,3 +126,9 @@ Una migración agrega a `topics` los 16 temas del asistente que faltan, con su g
 3. Con `mocks`, los radares guardados en `localStorage` siguen funcionando: el campo nuevo `archivado` falta y cuenta como «no archivado».
 4. **Remoto:** nada se sube en este cambio. Cuando se suba el esquema (con OK y `--dry-run`), estas migraciones van con las demás.
 5. **Cómo volver atrás:** en local, `supabase db reset` en `main`. Las migraciones solo agregan (una función, una carpeta, reglas y filas de temas), así que no hay datos que convertir.
+
+## Ajustes al implementar
+
+### Grupo 1
+
+- **Los temas ahora vienen de una migración** (`…_temas.sql`), no del seed. Antes, los 14 temas de `topics` los creaba solo `seeds/ejemplo.sql`, así que una base sin datos de ejemplo (como la remota) quedaba sin temas. La migración crea los 30 del asistente con su grupo, y `generar-seed.ts` ya no los crea: los busca por su slug (`slugTema`, en `web/src/dominio/temas.ts`). Si un tema de los mocks no está en el catálogo, el generador falla en vez de dejar una nota sin tema.

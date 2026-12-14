@@ -4,8 +4,8 @@ Todo corre en la **base local**. Nada sube al proyecto remoto dentro de estas ta
 
 ## 1. Catálogos
 
-- [ ] 1.1 Crear la migración que agrega a `topics` los 16 temas del asistente que faltan, con su grupo (D8). Verificar con `supabase db reset` que `topics` tiene 30 temas.
-- [ ] 1.2 Escribir la prueba de Vitest que compara `gruposTemas` (`web/src/app/onboarding/opciones.ts`) con `topics` y falla si las listas se separan. Verificar que pasa, y que falla si se agrega un tema solo en `opciones.ts`.
+- [x] 1.1 Crear la migración que agrega a `topics` los 16 temas del asistente que faltan, con su grupo (D8). Verificar con `supabase db reset` que `topics` tiene 30 temas.
+- [x] 1.2 Escribir la prueba de Vitest que compara `gruposTemas` (`web/src/app/onboarding/opciones.ts`) con `topics` y falla si las listas se separan. Verificar que pasa, y que falla si se agrega un tema solo en `opciones.ts`.
 
 ## 2. Guardar un radar en la base
 
