@@ -109,6 +109,11 @@ Las pantallas no leen los mocks ni la base directamente: piden los datos a un **
 - `mocks` (o vacío): los datos de ejemplo de siempre. Es lo que usa Vercel.
 - `supabase`: la base, consultando como la cuenta con sesión. La base solo entrega lo que sus reglas le permiten ver.
 
+Para probar la app con la base local y login de verdad, pon `DATA_SOURCE=supabase` en `web/.env.local` (o arranca con `DATA_SOURCE=supabase npm run dev`) y entra con una de las cuentas de prueba de `supabase/seed.sql`. Con sesión, el modo administrador o usuario sale del rol de la cuenta. Sin sesión, toda pantalla lleva a `/login`. Los escenarios de acceso se prueban con:
+```bash
+npm run probar:acceso    # con la app corriendo en modo supabase (BASE=http://localhost:3002 para otro puerto)
+```
+
 Los clientes de Supabase están en `web/src/lib/supabase/`. El de administrador (`admin.ts`) usa la service role y lleva `import "server-only"`: si un componente del navegador lo importa, `npx next build` falla.
 
 ### Tipos de TypeScript

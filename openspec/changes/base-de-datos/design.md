@@ -355,6 +355,14 @@ Lo que cambió frente a las fichas de arriba al escribir las migraciones:
 - **La marca «Datos de ejemplo»** en Hoy sale de `esEjemplo` (radar o hechos marcados como ejemplo).
 - **El repositorio recibe el cliente de Supabase** (no lo crea), para poder probarlo con las cuentas de prueba (`npm run test:base`).
 
+### Ajustes al implementar (grupo 7)
+
+- **La sesión se lee detrás de `<Suspense>`** (`app/layout.tsx`, `ConCuenta`) y después de `await connection()`, porque el proyecto usa `cacheComponents`: leer cookies o la hora fuera de Suspense rompe el prerender. Con mocks no se lee nada y todo se prerenderiza como antes.
+- **`proxy.ts` decide antes de mostrar:** sin sesión, a `/login`; cliente en una pantalla de administración, el aviso «solo para administradores» con código 403 (`/solo-administradores`). Las pantallas de administración están en `lib/rutas.ts` y una prueba las compara con el menú. Incluye `/onboarding` (el asistente).
+- **«Salir» hace una carga completa de `/login`** (sin dejar la pantalla en el historial) y el servidor pide `no-store`: así «Atrás» vuelve a pasar por el proxy y no muestra datos guardados en el navegador.
+- **El rol sale de `memberships`:** una cuenta de cliente siempre está en modo usuario, aunque su navegador guarde «admin».
+- **Pendiente para el grupo 8:** el código JavaScript de la app todavía incluye los mocks (el radar de ejemplo con sus palabras clave), porque `ProveedorApp` los importa. No son datos de la base, pero con `DATA_SOURCE=supabase` no deberían llegar al navegador.
+
 ## Seguridad
 
 Los permisos viven **dentro de la base**, con RLS. RLS es una regla por tabla que la base revisa en cada consulta: «esta persona solo ve, o solo cambia, estas filas». Así, aunque alguien pida los datos sin pasar por las pantallas, la base no le entrega lo que no le corresponde (spec `cuentas-y-permisos`).

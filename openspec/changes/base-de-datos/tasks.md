@@ -46,9 +46,9 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 
 ## 7. Login y sesión
 
-- [ ] 7.1 Conectar `/login` (`Acceso.tsx`) al login con correo y contraseña de Supabase cuando `DATA_SOURCE=supabase`, con el mensaje único «Correo o contraseña incorrectos», y agregar «Salir». Con `DATA_SOURCE=mocks` el login sigue de muestra. Verificar con Playwright los escenarios «Entrada correcta», «Contraseña equivocada» y «Salir».
-- [ ] 7.2 Crear `web/src/proxy.ts` para que, sin sesión, toda pantalla lleve a `/login`, y para que las pantallas de administración y herramientas se nieguen a las cuentas de cliente desde el servidor. Verificar con Playwright «Entrar por dirección sin sesión» y «El cliente escribe la dirección de calibrar», revisando que la respuesta no trae datos.
-- [ ] 7.3 Hacer que `Estado.tsx` y `Shell.tsx` tomen el modo del rol de la cuenta cuando `DATA_SOURCE=supabase`: el cliente no ve el botón de modo y la administradora conserva «Ver como usuario». Verificar con Playwright con las cuentas de prueba.
+- [x] 7.1 Conectar `/login` (`Acceso.tsx`) al login con correo y contraseña de Supabase cuando `DATA_SOURCE=supabase`, con el mensaje único «Correo o contraseña incorrectos», y agregar «Salir». Con `DATA_SOURCE=mocks` el login sigue de muestra. Verificar con Playwright los escenarios «Entrada correcta», «Contraseña equivocada» y «Salir».
+- [x] 7.2 Crear `web/src/proxy.ts` para que, sin sesión, toda pantalla lleve a `/login`, y para que las pantallas de administración y herramientas se nieguen a las cuentas de cliente desde el servidor. Verificar con Playwright «Entrar por dirección sin sesión» y «El cliente escribe la dirección de calibrar», revisando que la respuesta no trae datos.
+- [x] 7.3 Hacer que `Estado.tsx` y `Shell.tsx` tomen el modo del rol de la cuenta cuando `DATA_SOURCE=supabase`: el cliente no ve el botón de modo y la administradora conserva «Ver como usuario». Verificar con Playwright con las cuentas de prueba.
 
 ## 8. Hoy conectada a la base
 
