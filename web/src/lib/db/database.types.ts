@@ -3,7 +3,25 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Database = {
   
-  "public": {
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
           Tables: {
             "articles": {
                   Row: {
@@ -851,6 +869,9 @@ isOneToOne: false
           Functions: {
             "fecha_colombia":
 { Args: { "momento": string }; Returns: string
+                           },
+"reemplazar_entradas_radar":
+{ Args: { "p_entradas": Json,"p_radar": string,"p_version": string }; Returns: number
                            }
           }
           Enums: {
@@ -968,7 +989,11 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "public": {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
           Enums: {
             "actor_relacion": ["rival", "aliado", "entidad"],"alcance": ["local", "regional", "nacional", "internacional"],"auditoria_accion": ["insert", "update", "delete"],"brief_edicion": ["manana", "tarde", "noche"],"brief_estado": ["borrador", "listo", "enviado", "error"],"canal_nota": ["prensa", "redes"],"contraste_tipo": ["oficial", "fact_checker"],"elemento_tipo": ["seccion", "funcion", "bloque_hoy"],"envio_canal": ["correo", "whatsapp"],"envio_estado": ["pendiente", "enviado", "fallido"],"fuente_tipo": ["rss", "google_news", "gdelt"],"granularidad": ["hora", "dia"],"idea_columna": ["sugerida", "produccion", "publicada", "descartada"],"idea_formato": ["video", "carrusel", "hilo"],"ingesta_estado": ["corriendo", "ok", "error"],"lectura_canal": ["prensa", "radio", "youtube", "telegram", "whatsapp", "redes"],"linea_editorial": ["izquierda", "centro", "derecha", "a_validar"],"marca_valor": ["importa", "no", "saltar"],"membership_role": ["admin", "cliente"],"mirada_linea": ["izquierda", "centro", "derecha"],"motivo_tipo": ["nombre", "actor", "tema", "clave"],"nivel": ["directa", "cercana", "agenda", "contexto"],"radar_estado": ["activo", "pausado"],"tendencia": ["sube", "estable", "baja"],"territorio_tipo": ["departamento", "nacional"],"tono": ["favor", "neutral", "contra"],"trend_fuente": ["medios", "google_trends"],"veredicto": ["verificado", "enganoso", "falso", "sin_evidencia", "sin_verificar"]
           }
