@@ -10,7 +10,8 @@ import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
 import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
 import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
-import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, vistaInicial, type IdElemento, type VistaRadar } from "./catalogo";
+import { radarEjemplo } from "@/mocks/radar";
+import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";
 
@@ -96,31 +97,6 @@ export interface Radar {
   /** Radar de muestra que trae el prototipo. */
   ejemplo?: boolean;
 }
-export const radarEjemplo: Radar = {
-  id: "ejemplo",
-  nombre: "Radar de ejemplo · Bogotá",
-  protagonista: "Andrea (ejemplo)",
-  /* Para que el nivel «Directa» se vea en la demo: las notas de ejemplo dicen «Andrea». */
-  otrosNombres: ["Andrea"],
-  creado: "2026-11-24",
-  territorio: "Bogotá D. C.",
-  territorioIds: ["bogota"],
-  objetivo: "Campaña electoral",
-  tamano: "Local: Bogotá, toda la ciudad",
-  roles: "Asesor político",
-  temas: ["Seguridad", "Movilidad", "Salud"],
-  /* Actores que sí aparecen en las noticias de ejemplo, para que el mapa tenga datos. */
-  actores: ["Concejo de Bogotá", "Ministerio de Hacienda", "Gobernación del Cauca", "Ministerio de Salud", "Registraduría Nacional", "Banco de la República"],
-  relaciones: { "Concejo de Bogotá": "entidad" },
-  lecturas: ["el-tiempo:prensa", "la-silla-vacia:prensa", "noticias-uno:youtube"],
-  mediosPropios: [],
-  claves: ["seguridad", "Bogotá", "comercio"],
-  tono: "Firme",
-  postura: "Gestión con resultados medibles; tono firme y sin ataques personales.",
-  briefs: "Brief mañana",
-  vista: vistaInicial(brief.cliente),
-  ejemplo: true,
-};
 
 /* Formato v2: { radares, activo }, con el radar de ejemplo incluido (así su vista
    también se puede editar). La clave v1 NO se toca: si se vuelve a la versión
