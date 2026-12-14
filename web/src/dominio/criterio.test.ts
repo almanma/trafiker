@@ -234,3 +234,14 @@ describe("Territorio desde texto", () => {
     expect(territorioDesdeTexto("Bogotá D. C., Gotham")).toEqual([]);
   });
 });
+
+describe("calcularEntradas (lo que guarda el servidor)", () => {
+  it("trae las mismas notas y niveles que seleccionar, con el texto de usuario ya escrito", async () => {
+    const { calcularEntradas, seleccionar } = await import("./criterio");
+    const { notasSemana } = await import("@/mocks/semana");
+    const { radarEjemplo } = await import("@/mocks/radar");
+    const entradas = calcularEntradas(notasSemana, radarEjemplo);
+    expect(entradas.map((e) => [e.notaId, e.nivel])).toEqual(seleccionar(notasSemana, radarEjemplo).map((x) => [x.nota.id, x.evaluacion.nivel]));
+    for (const e of entradas) for (const clave of radarEjemplo.claves.filter((c) => c === "comercio")) expect(e.entroPorUsuario).not.toContain(clave);
+  });
+});

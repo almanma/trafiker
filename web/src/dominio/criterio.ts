@@ -70,7 +70,15 @@ export type Motivo =
 export interface Evaluacion {
   nivel: Nivel;
   motivos: Motivo[];
+  /**
+   * «Entró por…» de usuario ya escrito por el servidor. Lo recibe una cuenta de
+   * cliente en lugar de los motivos, que son solo para administradores.
+   */
+  textoUsuario?: string;
 }
+
+/** Versión de las reglas del criterio. Se guarda con cada resultado: si cambia, hay que recalcular. */
+export const VERSION_CRITERIO = "1";
 
 /* ───────── Comparar texto ───────── */
 
@@ -233,4 +241,27 @@ export function textoEntrada(motivos: Motivo[], modo: ModoMotivo): string {
   const conClave = motivos.some((m) => m.tipo === "clave");
   if (!otros.length) return "Coincide con una palabra clave del radar";
   return `Entró por: ${otros.join(" · ")}${conClave ? " · coincide con una palabra clave del radar" : ""}`;
+}
+
+/* ───────── Resultado para guardar ───────── */
+
+export interface EntradaCalculada {
+  notaId: string;
+  nivel: Nivel;
+  /** Texto para la vista de usuario: nunca trae palabras clave ni relaciones. */
+  entroPorUsuario: string;
+  motivos: Motivo[];
+}
+
+/**
+ * Lo que el servidor guarda de cada radar: qué notas entran, en el orden del
+ * criterio, con el texto de usuario ya escrito y los motivos completos aparte.
+ */
+export function calcularEntradas(notas: NotaComun[], radar: RadarCriterio): EntradaCalculada[] {
+  return seleccionar(notas, radar).map(({ nota, evaluacion }) => ({
+    notaId: nota.id,
+    nivel: evaluacion.nivel,
+    entroPorUsuario: textoEntrada(evaluacion.motivos, "usuario"),
+    motivos: evaluacion.motivos,
+  }));
 }
