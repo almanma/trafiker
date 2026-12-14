@@ -337,6 +337,15 @@ Lo que cambió frente a las fichas de arriba al escribir las migraciones:
 - **`radar_media.media_id`:** la llave hacia `media` se agrega en la migración de fuentes, porque `media` se crea después.
 - **`alcance`** es una sola lista (`local`, `regional`, `nacional`, `internacional`) para medios, medios propios y hechos.
 
+### Ajustes al implementar (grupo 5)
+
+- **El seed son dos archivos.** `supabase/seed.sql` (a mano: agencia, clientes y 3 cuentas de prueba) y `supabase/seeds/ejemplo.sql` (generado por `web/scripts/generar-seed.ts` desde los mocks). Así los mocks y la base no se separan, y las contraseñas de prueba viven en un solo lugar.
+- **Tres cuentas, no dos:** administradora, cliente A y cliente B, para poder probar que A y B no se cruzan.
+- **El segundo cliente tiene su radar** («Radar de ejemplo · Antioquia», con Ideas apagada), para probar el aislamiento y la vista con datos reales.
+- **`radar_story_matches` ya viene calculado** con `dominio/criterio.ts` y `criterio_version = 'seed-1'`. El grupo 8 lo recalcula en el servidor.
+- **El radar de ejemplo pasó de `Estado.tsx` a `web/src/mocks/radar.ts`**, para que el generador lo lea sin cargar la interfaz. La app usa el mismo objeto.
+- **`media_health.notas_hoy` da 0 con el seed:** cuenta las notas de hoy y las de ejemplo son del 24 de noviembre de 2026. Las cifras de la web («notasHoy») eran inventadas.
+
 ## Seguridad
 
 Los permisos viven **dentro de la base**, con RLS. RLS es una regla por tabla que la base revisa en cada consulta: «esta persona solo ve, o solo cambia, estas filas». Así, aunque alguien pida los datos sin pasar por las pantallas, la base no le entrega lo que no le corresponde (spec `cuentas-y-permisos`).

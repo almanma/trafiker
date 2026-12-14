@@ -109,8 +109,8 @@ select results_eq($$ select edicion::text from public.briefs $$, $$ values ('man
 select results_eq($$ select titulo from public.content_ideas $$, $$ values ('Idea de A') $$, 'el cliente A ve solo las ideas de su radar');
 select results_eq($$ select veredicto::text from public.fact_checks $$, $$ values ('falso') $$, 'el cliente ve la verificación de su hecho');
 select is((select count(*)::int from public.claims), 1, 'y no la afirmación de un hecho ajeno');
-select is((select count(*)::int from public.media_health), 1, 'el cliente ve el estado de los medios');
-select is((select ultimo_estado::text from public.media_health), 'ok', 'con su última lectura');
+select is((select count(*)::int from public.media_health where slug = 'medio'), 1, 'el cliente ve el estado de los medios');
+select is((select ultimo_estado::text from public.media_health where slug = 'medio'), 'ok', 'con su última lectura');
 select is((select count(*)::int from public.profiles), 1, 'el cliente ve solo su propio perfil');
 
 -- Escribir

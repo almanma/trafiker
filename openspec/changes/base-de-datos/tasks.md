@@ -36,8 +36,8 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 
 ## 5. Datos de ejemplo
 
-- [ ] 5.1 Escribir `supabase/seed.sql` con los datos de los mocks marcados como ejemplo: 1 agencia, 2 clientes, el radar «Andrea (ejemplo)», los medios, hechos, verificaciones, ideas y tendencias, y 3 cuentas de prueba (administradora, cliente A y cliente B). Las contraseñas de prueba se generan y se anotan en `supabase/seed.sql`, nunca en el chat. Verificar con `supabase db reset` que carga sin errores y que la cantidad de hechos, medios y verificaciones coincide con los mocks.
-- [ ] 5.2 Verificar en el seed que todo medio queda con su línea editorial como está en los mocks (o «a validar»), que todo artículo y todo dato clave tiene URL y que ningún extracto pasa de 500 caracteres, con una consulta en `supabase/tests/`.
+- [x] 5.1 Escribir `supabase/seed.sql` con los datos de los mocks marcados como ejemplo: 1 agencia, 2 clientes, el radar «Andrea (ejemplo)», los medios, hechos, verificaciones, ideas y tendencias, y 3 cuentas de prueba (administradora, cliente A y cliente B). Las contraseñas de prueba se generan y se anotan en `supabase/seed.sql`, nunca en el chat. Verificar con `supabase db reset` que carga sin errores y que la cantidad de hechos, medios y verificaciones coincide con los mocks.
+- [x] 5.2 Verificar en el seed que todo medio queda con su línea editorial como está en los mocks (o «a validar»), que todo artículo y todo dato clave tiene URL y que ningún extracto pasa de 500 caracteres, con una consulta en `supabase/tests/`.
 
 ## 6. Capa de datos intercambiable
 

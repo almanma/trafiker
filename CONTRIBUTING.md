@@ -80,6 +80,24 @@ Una **migración** es un archivo SQL en `supabase/migrations/` con un paso de la
 - Si guarda algo privado de un radar (palabras clave, postura, relaciones o marcas), va en **una tabla aparte**, nunca como columna de una tabla que lee el cliente.
 - Si suma una sección o función de la vista, o un territorio, agrega su fila con una migración. `npm test` revisa que coincida con `catalogo.ts` y con `dominio/territorios.ts`.
 
+### Datos de ejemplo y cuentas de prueba
+`supabase db reset` carga, después de las migraciones, dos archivos:
+
+- **`supabase/seed.sql`**, escrito a mano: la agencia, los dos clientes de ejemplo y tres **cuentas de prueba** (administradora, cliente A y cliente B). Los correos y las contraseñas están al comienzo del archivo. Solo existen en tu base local: no sirven en el proyecto remoto y no se suben allá.
+- **`supabase/seeds/ejemplo.sql`**, **generado**: medios, hechos, verificaciones, ideas, tendencias y los dos radares, sacados de los mocks de la web. Qué hecho entra a cada radar se calcula con el mismo criterio de la app. No se edita a mano: si cambian los mocks, se regenera desde `web/`:
+  ```bash
+  npm run seed:generar
+  ```
+  y luego `supabase db reset`. Si cambian las cifras, se actualiza también `supabase/tests/seed.test.sql`.
+
+Todo lo de ejemplo va marcado (`es_ejemplo`, `linea_es_ejemplo`). Nunca se mezclan datos reales con el seed.
+
+### Pruebas de la base
+```bash
+supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base común, registro de cambios y seed)
+```
+Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
+
 ### Tipos de TypeScript
 Después de cambiar el esquema, regenera los tipos y haz commit del archivo:
 ```bash

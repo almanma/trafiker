@@ -34,7 +34,7 @@ insert into public.claims (id, story_id, texto, dicho_url) values
   ('00000000-0000-0000-0000-00000000ca01', '00000000-0000-0000-0000-00000000b001', 'Dato 1', 'https://medio.co/1');
 insert into public.fact_checks (id, claim_id, veredicto, fuente, fuente_tipo, url) values
   ('00000000-0000-0000-0000-0000000fc001', '00000000-0000-0000-0000-00000000ca01', 'falso', 'Verificador', 'fact_checker', 'https://verificador.co/1');
-insert into public.topics (id, slug, nombre) values ('00000000-0000-0000-0000-0000000070a1', 'salud', 'Salud');
+insert into public.topics (id, slug, nombre) values ('00000000-0000-0000-0000-0000000070a1', 'salud-prueba', 'Salud (prueba)');
 
 -- ═════════ La misma verificación para los dos radares ═════════
 set local role authenticated;
@@ -50,7 +50,7 @@ select throws_ok($$ insert into public.media (slug, nombre, fuente_tipo) values 
   '42501', null, 'el cliente no puede agregar medios');
 update public.media set linea = 'centro';
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select is((select linea::text from public.media), 'a_validar', 'el cliente intenta asignar línea editorial a un medio y sigue «a validar»');
+select is((select linea::text from public.media where slug = 'medio'), 'a_validar', 'el cliente intenta asignar línea editorial a un medio y sigue «a validar»');
 select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select throws_ok($$ insert into public.articles (media_id, url, titular, publicado_at) values ('00000000-0000-0000-0000-00000000e001', 'https://medio.co/9', 'Nota', now()) $$,
   '42501', null, 'el cliente no puede agregar notas');
@@ -58,15 +58,15 @@ select throws_ok($$ insert into public.stories (slug, titular, fecha) values ('s
   '42501', null, 'ni hechos');
 update public.stories set titular = 'Cambiado';
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
-select is((select titular from public.stories), 'Hecho 1', 'el cliente intenta cambiar un hecho y no cambia nada');
+select is((select titular from public.stories where slug = 's1'), 'Hecho 1', 'el cliente intenta cambiar un hecho y no cambia nada');
 select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select throws_ok($$ insert into public.fact_checks (claim_id, veredicto, fuente, fuente_tipo, url) values ('00000000-0000-0000-0000-00000000ca01', 'verificado', 'Yo', 'fact_checker', 'https://x.co') $$,
   '42501', null, 'el cliente no puede agregar verificaciones');
 delete from public.fact_checks;
-select is((select count(*)::int from public.fact_checks), 1, 'ni borrarlas');
+select is((select count(*)::int from public.fact_checks where id = '00000000-0000-0000-0000-0000000fc001'), 1, 'ni borrarlas');
 select throws_ok($$ insert into public.trend_points (topic_id, fuente, granularidad, momento, valor) values ('00000000-0000-0000-0000-0000000070a1', 'medios', 'dia', now(), 5) $$,
   '42501', null, 'el cliente no puede escribir tendencias');
-select throws_ok($$ insert into public.topics (slug, nombre) values ('otro', 'Otro') $$,
+select throws_ok($$ insert into public.topics (slug, nombre) values ('otro-prueba', 'Otro (prueba)') $$,
   '42501', null, 'el cliente no puede crear temas');
 
 -- ═════════ La administradora tampoco escribe notas a mano ═════════
@@ -74,8 +74,8 @@ select throws_ok($$ insert into public.topics (slug, nombre) values ('otro', 'Ot
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select throws_ok($$ insert into public.articles (media_id, url, titular, publicado_at) values ('00000000-0000-0000-0000-00000000e001', 'https://medio.co/9', 'Nota', now()) $$,
   '42501', null, 'la administradora no agrega notas desde la app');
-select lives_ok($$ insert into public.topics (slug, nombre) values ('otro', 'Otro') $$, 'la administradora sí puede crear temas');
-select lives_ok($$ update public.media set linea = 'centro', linea_validada_por = 'aaaaaaaa-0000-0000-0000-000000000001', linea_validada_at = now() $$,
+select lives_ok($$ insert into public.topics (slug, nombre) values ('otro-prueba', 'Otro (prueba)') $$, 'la administradora sí puede crear temas');
+select lives_ok($$ update public.media set linea = 'centro', linea_validada_por = 'aaaaaaaa-0000-0000-0000-000000000001', linea_validada_at = now() where slug = 'medio' $$,
   'y validar la línea editorial de un medio');
 
 select * from finish();
