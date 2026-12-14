@@ -11,7 +11,8 @@
     "seed:generar": "tsx scripts/generar-seed.ts",
     "test:base": "PRUEBAS_BASE=1 vitest run src/datos src/servicios",
     "probar:acceso": "tsx scripts/probar-acceso.ts",
-    "probar:hoy": "tsx scripts/probar-hoy.ts"
+    "probar:hoy": "tsx scripts/probar-hoy.ts",
+    "probar:escenarios": "tsx scripts/probar-escenarios.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
