@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Campo, Entrada, Selector } from "@/components/ui/Campo";
 import { cn } from "@/lib/cn";
-import type { Relacion } from "@/lib/criterio";
+import type { Relacion } from "@/dominio/criterio";
 import { EditorRelaciones } from "./EditorEntorno";
 
 /** Mínimo de actores para el mapeo de actores en Tendencias. */

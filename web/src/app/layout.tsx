@@ -1,7 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense, type ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Splash } from "@/components/firma/Splash";
 import { ProveedorApp } from "@/components/shell/Estado";
+import { cookies } from "next/headers";
+import { radarVacio } from "@/components/shell/radarVacio";
+import { repositorio } from "@/datos";
+import { obtenerCuenta } from "@/lib/cuenta";
+import { fuenteDatos } from "@/lib/entorno";
+import { COOKIE_RADAR } from "@/lib/radarActivo";
+import { radarEjemplo } from "@/mocks/radar";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin", "latin-ext"] });
@@ -36,8 +44,31 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-signal focus:px-3 focus:py-2 focus:text-sobre-senal">
           Saltar al contenido
         </a>
-        <ProveedorApp>{children}</ProveedorApp>
+        {/* La sesión se lee por pedido, así que va detrás de Suspense (cacheComponents).
+            Con mocks no hay sesión que leer y todo se prerenderiza como antes. */}
+        <Suspense fallback={null}>
+          <ConCuenta>{children}</ConCuenta>
+        </Suspense>
       </body>
     </html>
+  );
+}
+
+/**
+ * Con DATA_SOURCE=supabase: el rol de la cuenta decide el modo y los radares
+ * salen de la base (lo privado llega vacío a un cliente). Con mocks: sin cuenta
+ * y con el radar de ejemplo, que llega desde aquí y no desde el código del navegador.
+ */
+async function ConCuenta({ children }: { children: ReactNode }) {
+  if (fuenteDatos() === "mocks") {
+    return <ProveedorApp radarEjemplo={radarEjemplo}>{children}</ProveedorApp>;
+  }
+  const cuenta = await obtenerCuenta();
+  const radares = cuenta ? await (await repositorio()).radares() : [];
+  const activo = (await cookies()).get(COOKIE_RADAR)?.value;
+  return (
+    <ProveedorApp cuenta={cuenta} radarEjemplo={radarVacio} radaresServidor={radares} activoInicial={activo}>
+      {children}
+    </ProveedorApp>
   );
 }

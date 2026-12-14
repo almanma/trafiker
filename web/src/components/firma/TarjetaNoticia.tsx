@@ -2,7 +2,7 @@
 
 import { Newspaper } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { Evaluacion } from "@/lib/criterio";
+import type { Evaluacion } from "@/dominio/criterio";
 import type { Noticia, Veredicto } from "@/mocks/tipos";
 import { verificaciones } from "@/mocks/verificaciones";
 import { ChipFuente } from "../ui/ChipFuente";
@@ -13,9 +13,9 @@ import { EntroPor, InsigniaNivel } from "./Incidencia";
 import { SelloVeredicto } from "./SelloVeredicto";
 
 /** Veredicto más grave entre las verificaciones ligadas a la noticia (o «sin verificar»). */
-export function veredictoDe(noticiaId: string): Veredicto {
+export function veredictoDe(noticiaId: string, lista: { noticiaId: string; veredicto: Veredicto }[] = verificaciones): Veredicto {
   const orden: Veredicto[] = ["falso", "enganoso", "sin-evidencia", "verificado"];
-  const propios = verificaciones.filter((v) => v.noticiaId === noticiaId).map((v) => v.veredicto);
+  const propios = lista.filter((v) => v.noticiaId === noticiaId).map((v) => v.veredicto);
   return orden.find((o) => propios.includes(o)) ?? "sin-verificar";
 }
 
@@ -34,6 +34,7 @@ export function TarjetaNoticia({
   compacta = false,
   rango,
   evaluacion,
+  veredicto,
   className,
 }: {
   noticia: Noticia;
@@ -52,8 +53,11 @@ export function TarjetaNoticia({
   rango?: number;
   /** Nivel y motivos con que la nota entró al radar activo (criterio de selección). */
   evaluacion?: Evaluacion;
+  /** Veredicto a mostrar. Sin dar: el de los datos de ejemplo. null: sin sello (p. ej. Verificación apagada). */
+  veredicto?: Veredicto | null;
   className?: string;
 }) {
+  const sello = veredicto === undefined ? veredictoDe(noticia.id) : veredicto;
   const medios = Array.from(new Set(noticia.articulos.map((a) => a.medioId)));
   const resto = medios.length - maxFuentes;
 
@@ -97,7 +101,7 @@ export function TarjetaNoticia({
             <Newspaper size={12} strokeWidth={1.75} aria-hidden />
             <span className="tabular text-text">{medios.length}</span>
           </span>
-          <SelloVeredicto veredicto={veredictoDe(noticia.id)} className="relative shrink-0" />
+          {sello && <SelloVeredicto veredicto={sello} className="relative shrink-0" />}
         </div>
       </article>
     );
@@ -147,7 +151,7 @@ export function TarjetaNoticia({
             <Newspaper size={12} strokeWidth={1.75} aria-hidden />
             <span className="tabular text-text">{medios.length}</span> medios
           </span>
-          <SelloVeredicto veredicto={veredictoDe(noticia.id)} />
+          {sello && <SelloVeredicto veredicto={sello} />}
         </span>
       </div>
     </article>

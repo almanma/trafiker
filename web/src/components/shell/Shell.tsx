@@ -1,14 +1,16 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Eye, EyeOff, Info, Lock, Menu, Moon, Plus, Search, ShieldCheck, Sun } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Eye, EyeOff, Info, Lock, LogOut, Menu, Moon, Plus, Search, ShieldCheck, Sun } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
+import { salir } from "@/app/login/acciones";
 import { cn } from "@/lib/cn";
+import { esRutaAdmin } from "@/lib/rutas";
 import { fechaCorta } from "@/lib/fecha";
 import { IconoRadar } from "../firma/Iconos";
 import { noticiaPorId } from "@/mocks/noticias";
@@ -263,7 +265,7 @@ function useConScroll() {
 }
 
 function BarraSuperior() {
-  const { tema, alternarTema, setPaletaAbierta, radares, radarActivo, setRadarActivo, modo } = useApp();
+  const { tema, alternarTema, setPaletaAbierta, radares, radarActivo, setRadarActivo, modo, cuenta } = useApp();
   const [fecha, setFecha] = useState(fechas[0]);
   const conScroll = useConScroll();
   return (
@@ -362,6 +364,22 @@ function BarraSuperior() {
             </AnimatePresence>
           </button>
         </Tooltip>
+        {cuenta && (
+          <Tooltip texto={`Salir · ${cuenta.correo}`} lado="abajo" alinear="fin">
+            <button
+              type="button"
+              onClick={async () => {
+                await salir();
+                /* Carga completa y sin dejar /hoy en el historial: «Atrás» vuelve a pasar por el servidor. */
+                window.location.replace("/login");
+              }}
+              className="grid h-11 w-11 place-items-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-text md:h-9 md:w-9"
+              aria-label="Salir"
+            >
+              <LogOut size={16} strokeWidth={1.75} aria-hidden />
+            </button>
+          </Tooltip>
+        )}
       </div>
     </header>
   );
@@ -456,9 +474,10 @@ function DrawerGlobal() {
 
 /** Franja fija en modo usuario: deja claro qué se ve y cómo volver. */
 function FranjaUsuario() {
-  const { modo, setModo, radarActivo } = useApp();
+  const { modo, setModo, radarActivo, cuenta } = useApp();
   const router = useRouter();
-  if (modo !== "usuario") return null;
+  /* Una cuenta de cliente no tiene modo administrador al que volver. */
+  if (modo !== "usuario" || cuenta?.rol === "cliente") return null;
   return (
     <div className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-text px-4 py-2 text-chico text-bg">
       <Eye size={14} strokeWidth={2} aria-hidden />
@@ -503,7 +522,6 @@ function IdentidadCliente() {
   );
 }
 
-const rutasAdmin = [...administracion, ...herramientas].map((s) => s.href as string);
 
 /**
  * Aviso en lugar de la pantalla cuando se entra por la dirección a algo que el
@@ -513,7 +531,7 @@ function Contenido({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { modo, puedeUsar } = useApp();
   const seccion = seccionDeRuta(pathname);
-  const deAdmin = modo === "usuario" && rutasAdmin.some((h) => pathname === h || pathname.startsWith(h + "/"));
+  const deAdmin = modo === "usuario" && esRutaAdmin(pathname);
   if (!deAdmin && (!seccion || puedeUsar(seccion))) return <>{children}</>;
   return (
     <div role="status" className="mx-auto flex max-w-lectura flex-col items-center gap-3 py-16 text-center">

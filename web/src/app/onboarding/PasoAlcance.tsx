@@ -6,7 +6,7 @@ import { Chip } from "@/components/ui/Boton";
 import { Entrada } from "@/components/ui/Campo";
 import { cn } from "@/lib/cn";
 import { grandesCiudades } from "@/geo/ciudades";
-import { departamentos } from "@/mocks/campanas";
+import { departamentos } from "@/dominio/territorios";
 
 export type Tamano = "nacional" | "regional" | "local";
 

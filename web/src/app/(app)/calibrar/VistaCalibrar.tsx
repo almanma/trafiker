@@ -23,9 +23,9 @@ import {
   type Sugerencia,
   type SugerenciaAjuste,
   type ValorMarca,
-} from "@/lib/calibracion";
+} from "@/dominio/calibracion";
 import { cn } from "@/lib/cn";
-import { niveles, nombreNivel, nombreRelacion, nombreTerritorio, relacionesActor, type Evaluacion, type NotaComun, type Relacion } from "@/lib/criterio";
+import { niveles, nombreNivel, nombreRelacion, nombreTerritorio, relacionesActor, type Evaluacion, type NotaComun, type Relacion } from "@/dominio/criterio";
 import { fechaLarga } from "@/lib/fecha";
 import { notasSemana } from "@/mocks/semana";
 

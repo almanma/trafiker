@@ -1,6 +1,7 @@
 "use client";
 
 import { MotionConfig } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 import { campanas } from "@/mocks/campanas";
@@ -8,9 +9,11 @@ import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
-import { esRelacion, territorioDesdeTexto, type Relacion } from "@/lib/criterio";
-import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/lib/calibracion";
-import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, vistaInicial, type IdElemento, type VistaRadar } from "./catalogo";
+import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
+import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
+import { COOKIE_RADAR } from "@/lib/radarActivo";
+import type { Cuenta } from "@/lib/cuenta";
+import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, type IdElemento, type VistaRadar } from "./catalogo";
 
 type Tema = "dark" | "light";
 
@@ -96,31 +99,6 @@ export interface Radar {
   /** Radar de muestra que trae el prototipo. */
   ejemplo?: boolean;
 }
-export const radarEjemplo: Radar = {
-  id: "ejemplo",
-  nombre: "Radar de ejemplo · Bogotá",
-  protagonista: "Andrea (ejemplo)",
-  /* Para que el nivel «Directa» se vea en la demo: las notas de ejemplo dicen «Andrea». */
-  otrosNombres: ["Andrea"],
-  creado: "2026-11-24",
-  territorio: "Bogotá D. C.",
-  territorioIds: ["bogota"],
-  objetivo: "Campaña electoral",
-  tamano: "Local: Bogotá, toda la ciudad",
-  roles: "Asesor político",
-  temas: ["Seguridad", "Movilidad", "Salud"],
-  /* Actores que sí aparecen en las noticias de ejemplo, para que el mapa tenga datos. */
-  actores: ["Concejo de Bogotá", "Ministerio de Hacienda", "Gobernación del Cauca", "Ministerio de Salud", "Registraduría Nacional", "Banco de la República"],
-  relaciones: { "Concejo de Bogotá": "entidad" },
-  lecturas: ["el-tiempo:prensa", "la-silla-vacia:prensa", "noticias-uno:youtube"],
-  mediosPropios: [],
-  claves: ["seguridad", "Bogotá", "comercio"],
-  tono: "Firme",
-  postura: "Gestión con resultados medibles; tono firme y sin ataques personales.",
-  briefs: "Brief mañana",
-  vista: vistaInicial(brief.cliente),
-  ejemplo: true,
-};
 
 /* Formato v2: { radares, activo }, con el radar de ejemplo incluido (así su vista
    también se puede editar). La clave v1 NO se toca: si se vuelve a la versión
@@ -171,7 +149,7 @@ function normalizarRadar(r: Partial<Radar>, vistaVieja?: Partial<VistaRadar>): R
  * vista global que el administrador había configurado (clave trafiker-vista-v1);
  * si no había, la vista de partida.
  */
-function convertirDesdeV1(rawV1: string | null, rawVista: string | null): string | null {
+function convertirDesdeV1(rawV1: string | null, rawVista: string | null, radarEjemplo: Radar): string | null {
   if (!rawV1) return null;
   try {
     const g = JSON.parse(rawV1);
@@ -195,7 +173,7 @@ function convertirDesdeV1(rawV1: string | null, rawVista: string | null): string
 }
 
 /** Lo guardado en v2; si todavía no existe, lo convertido desde v1 (sin escribirlo). */
-const leerRadaresGuardados = () => leer(CLAVE_RADARES) ?? convertirDesdeV1(leer(CLAVE_RADARES_V1), leer(CLAVE_VISTA));
+const leerRadaresGuardados = (radarEjemplo: Radar) => leer(CLAVE_RADARES) ?? convertirDesdeV1(leer(CLAVE_RADARES_V1), leer(CLAVE_VISTA), radarEjemplo);
 
 /** Guarda la lista. Devuelve false si el navegador no tiene espacio (p. ej. por los logos). */
 function guardarRadares(radares: Radar[], activo: string): boolean {
@@ -212,9 +190,8 @@ function guardarRadares(radares: Radar[], activo: string): boolean {
 
 /* El radar de ejemplo guardado antes de este cambio recibe los datos de la demo
    que le falten (otros nombres y relaciones). Los radares de la usuaria no: los suyos quedan vacíos. */
-const camposDemo: Partial<Radar> = { otrosNombres: radarEjemplo.otrosNombres, relaciones: radarEjemplo.relaciones };
-
-function interpretarRadares(raw: string | null): { radares: Radar[]; activo: string } {
+function interpretarRadares(raw: string | null, radarEjemplo: Radar): { radares: Radar[]; activo: string } {
+  const camposDemo: Partial<Radar> = { otrosNombres: radarEjemplo.otrosNombres, relaciones: radarEjemplo.relaciones };
   try {
     const g = raw ? JSON.parse(raw) : null;
     const guardados: Radar[] = Array.isArray(g?.radares) ? g.radares.filter((r: Radar) => r && r.id && r.nombre).map((r: Radar) => normalizarRadar(r.ejemplo ? { ...camposDemo, ...r } : r)) : [];
@@ -283,6 +260,8 @@ interface EstadoApp {
   setAyudaAbierta: (v: boolean) => void;
   modo: Modo;
   setModo: (m: Modo) => void;
+  /** Cuenta con sesión (DATA_SOURCE=supabase). null con mocks: no hay cuentas. */
+  cuenta: Cuenta | null;
   /** ¿Se ve esta sección o función en el modo actual y en el radar activo? Admin: todo. */
   puedeUsar: (id: IdElemento) => boolean;
   /** true si el elemento está apagado para el usuario del radar activo (para marcarlo al admin). */
@@ -316,30 +295,83 @@ function suscribirTema(cb: () => void) {
 }
 const leerTema = (): Tema => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
 
-export function ProveedorApp({ children }: { children: ReactNode }) {
+/** Con la base, la configuración de radares todavía no se guarda desde la app (otro cambio). */
+function sinGuardarEnBase(): false {
+  toast("Todavía no se guarda en la base", { description: "En esta versión los radares se configuran con los datos de ejemplo (DATA_SOURCE=mocks)." });
+  return false;
+}
+
+/**
+ * `radarEjemplo`: el radar de muestra (mocks) o, con la base, uno vacío de respaldo.
+ * Llega desde el servidor para que el código del navegador no traiga sus palabras clave.
+ * `radaresServidor`: con DATA_SOURCE=supabase, los radares de la cuenta (null con mocks).
+ * `activoInicial`: el radar activo guardado en la cookie, si sigue siendo de la cuenta.
+ */
+export function ProveedorApp({
+  children,
+  cuenta = null,
+  radarEjemplo,
+  radaresServidor = null,
+  activoInicial,
+}: {
+  children: ReactNode;
+  cuenta?: Cuenta | null;
+  radarEjemplo: Radar;
+  radaresServidor?: Radar[] | null;
+  activoInicial?: string;
+}) {
+  const router = useRouter();
   const [campanaId, setCampanaId] = useState(campanas[0].id);
   const tema = useSyncExternalStore(suscribirTema, leerTema, () => "light" as Tema);
   const [noticiaAbierta, abrirNoticia] = useState<string | null>(null);
   const [ideas, setIdeas] = useState<Idea[]>(ideasIniciales);
   const [paletaAbierta, setPaletaAbierta] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
-  const modo = interpretarModo(useSyncExternalStore(suscribir, leerModoGuardado, () => null));
-  const setModo = useCallback((m: Modo) => guardarModo(m), []);
-  const crudoRadares = useSyncExternalStore(suscribir, leerRadaresGuardados, () => null);
-  const { radares, activo } = useMemo(() => interpretarRadares(crudoRadares), [crudoRadares]);
+  /* Una cuenta de cliente siempre ve la vista de usuario: el rol sale de la base, no del navegador. */
+  const esCliente = cuenta?.rol === "cliente";
+  const modoGuardado = interpretarModo(useSyncExternalStore(suscribir, leerModoGuardado, () => null));
+  const modo: Modo = esCliente ? "usuario" : modoGuardado;
+  const setModo = useCallback((m: Modo) => void (esCliente || guardarModo(m)), [esCliente]);
+  /* Con la base, los radares vienen del servidor; con mocks, del navegador (localStorage). */
+  const enBase = radaresServidor !== null;
+  const leerGuardados = useCallback(() => leerRadaresGuardados(radarEjemplo), [radarEjemplo]);
+  const crudoRadares = useSyncExternalStore(suscribir, leerGuardados, () => null);
+  const locales = useMemo(() => interpretarRadares(crudoRadares, radarEjemplo), [crudoRadares, radarEjemplo]);
+  const [activoBase, setActivoBase] = useState(() => (radaresServidor?.some((r) => r.id === activoInicial) ? activoInicial! : (radaresServidor?.[0]?.id ?? radarEjemplo.id)));
+  const radares = useMemo(() => (enBase ? (radaresServidor.length ? radaresServidor : [radarEjemplo]) : locales.radares), [enBase, radaresServidor, radarEjemplo, locales.radares]);
+  const activo = enBase ? activoBase : locales.activo;
   const radarActivo = radares.find((r) => r.id === activo) ?? radares[0];
+  /* Con sesión real: si el navegador muestra la pantalla desde su caché de «Atrás»
+     (p. ej. después de Salir), se vuelve a pedir al servidor, que decide. */
+  useEffect(() => {
+    if (!cuenta) return;
+    const alVolver = (e: PageTransitionEvent) => e.persisted && location.reload();
+    window.addEventListener("pageshow", alVolver);
+    return () => window.removeEventListener("pageshow", alVolver);
+  }, [cuenta]);
   /* La primera vez con esta versión, deja escrito en v2 lo convertido desde v1 (una sola vez). */
   useEffect(() => {
+    if (enBase) return;
     if (leer(CLAVE_RADARES) === null && leer(CLAVE_RADARES_V1) !== null) {
-      const { radares: r, activo: a } = interpretarRadares(leerRadaresGuardados());
+      const { radares: r, activo: a } = interpretarRadares(leerRadaresGuardados(radarEjemplo), radarEjemplo);
       guardarRadares(r, a);
     }
-  }, []);
-  const setRadarActivo = useCallback((id: string) => void guardarRadares(radares, id), [radares]);
-  const guardarRadar = useCallback((r: Radar) => guardarRadares([...radares, r], r.id), [radares]);
+  }, [enBase, radarEjemplo]);
+  const setRadarActivo = useCallback(
+    (id: string) => {
+      if (!enBase) return void guardarRadares(radares, id);
+      /* El servidor arma Hoy con el radar de la cookie: se guarda y se vuelve a pedir la pantalla. */
+      document.cookie = `${COOKIE_RADAR}=${encodeURIComponent(id)}; path=/; samesite=lax; max-age=31536000`;
+      setActivoBase(id);
+      router.refresh();
+    },
+    [enBase, radares, router],
+  );
+  const guardarRadar = useCallback((r: Radar) => (enBase ? sinGuardarEnBase() : guardarRadares([...radares, r], r.id)), [enBase, radares]);
   const actualizarRadar = useCallback(
-    (id: string, cambios: Partial<Radar>) => guardarRadares(radares.map((r) => (r.id === id ? { ...r, ...cambios, id: r.id, ejemplo: r.ejemplo } : r)), activo),
-    [radares, activo],
+    (id: string, cambios: Partial<Radar>) =>
+      enBase ? sinGuardarEnBase() : guardarRadares(radares.map((r) => (r.id === id ? { ...r, ...cambios, id: r.id, ejemplo: r.ejemplo } : r)), activo),
+    [enBase, radares, activo],
   );
   const crudoCalibracion = useSyncExternalStore(suscribir, leerCalibracion, () => null);
   const calibracion = useMemo(() => interpretarCalibracion(crudoCalibracion), [crudoCalibracion]);
@@ -355,6 +387,7 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
   );
   const eliminarRadar = useCallback(
     (id: string) => {
+      if (enBase) return void sinGuardarEnBase();
       const borrado = radares.some((r) => r.id === id && !r.ejemplo);
       if (!guardarRadares(radares.filter((r) => r.id !== id || r.ejemplo), activo === id ? radarEjemplo.id : activo) || !borrado) return;
       /* Sus marcas se van con él; las de los demás radares quedan intactas. */
@@ -364,7 +397,7 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
         guardarCalibracion(todas);
       }
     },
-    [radares, activo],
+    [enBase, radares, activo, radarEjemplo.id],
   );
   const ocultoParaUsuario = useCallback((id: IdElemento) => !visibleParaUsuario(radarActivo.vista, id), [radarActivo.vista]);
   const puedeUsar = useCallback((id: IdElemento) => modo === "admin" || !ocultoParaUsuario(id), [modo, ocultoParaUsuario]);
@@ -418,6 +451,7 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       setAyudaAbierta,
       modo,
       setModo,
+      cuenta,
       puedeUsar,
       ocultoParaUsuario,
       radares,
@@ -429,7 +463,7 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       marcas,
       marcar,
     }),
-    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar, marcas, marcar],
+    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, cuenta, puedeUsar, ocultoParaUsuario, radares, radarActivo, setRadarActivo, guardarRadar, actualizarRadar, eliminarRadar, marcas, marcar],
   );
 
   return (

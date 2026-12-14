@@ -1,12 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { departamentos } from "@/mocks/campanas";
+import { departamentos } from "@/dominio/territorios";
 
 /**
  * Cartograma de hexágonos de Colombia: un hexágono por departamento,
  * acomodado para insinuar la silueta del país. Simplificación propia,
- * no un mapa exacto. El tamaño sale de las posiciones (ver mocks/campanas).
+ * no un mapa exacto. El tamaño sale de las posiciones (ver dominio/territorios.ts).
  */
 const T = 48; // ancho del hexágono (≥ 44 px táctil)
 const H = T * 1.1547;

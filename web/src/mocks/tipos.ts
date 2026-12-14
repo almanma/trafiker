@@ -46,7 +46,7 @@ export interface Noticia {
   confianzaIA: number;
   tema: string;
   territorio: string;
-  /** «nacional» o el código del departamento (ver `departamentos` en campanas.ts). */
+  /** «nacional» o el código del departamento (ver `departamentos` en dominio/territorios.ts). */
   territorioId: string;
   alcance: "nacional" | "regional";
   tendencia: Tendencia;

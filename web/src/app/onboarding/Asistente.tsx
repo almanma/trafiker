@@ -17,13 +17,13 @@ import { EditorVista } from "@/components/shell/EditorVista";
 import { catalogo, visibleParaUsuario, vistaInicial, type VistaRadar } from "@/components/shell/catalogo";
 import { cn } from "@/lib/cn";
 import { transPanel } from "@/lib/movimiento";
-import { departamentos } from "@/mocks/campanas";
+import { departamentos } from "@/dominio/territorios";
 import { PasoAlcance, alcanceInicial, resumenAlcance, todosLosDepartamentos, type Alcance } from "./PasoAlcance";
 import { MIN_ACTORES, PasoActores, nombreActor, type ActorPropio } from "./PasoActores";
 import { PasoBrief, entregaLista, type Entrega } from "./PasoBrief";
 import { EditorDiscurso } from "./EditorDiscurso";
 import { EditorOtrosNombres } from "./EditorEntorno";
-import type { Relacion } from "@/lib/criterio";
+import type { Relacion } from "@/dominio/criterio";
 import { PasoMedios, nombreLectura, type MedioPropio } from "./PasoMedios";
 import { actividades, briefs, gruposTemas, MAX_POSTURA, MIN_TEMAS, objetivos, profesiones } from "./opciones";
 
