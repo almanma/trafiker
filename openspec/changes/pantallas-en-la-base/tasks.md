@@ -11,10 +11,10 @@
 
 ## 2. Medios, panel y paleta para todas las pantallas
 
-- [ ] 2.1 Pasar los medios del repositorio desde `web/src/app/layout.tsx` a `ProveedorApp` y ofrecer `useMedios()`. Cambiar `medioPorId` de los mocks por `useMedios()` en `ChipFuente`, `Expediente`, `Incidencia`, `Noticias`, `DetalleNoticia` y `BarraDeSesgo` (D4). Verificar que `npx tsc --noEmit` y `npm test` pasan, y que ningún archivo de `components/` importa `@/mocks/medios`.
-- [ ] 2.2 Escribir la función única que decide qué notas mostrar (`entradas` de la base o el criterio con mocks), con su prueba de Vitest para las dos formas (D2).
-- [ ] 2.3 Abrir el panel de la noticia con la acción `leerNoticia(id)` cuando hay base, y sacar el sello de verificación de `TarjetaNoticia` de los datos de la pantalla (D5). Verificar en el navegador, con las dos fuentes, que tocar una tarjeta de Hoy abre su ficha con los enlaces a las notas de cada medio.
-- [ ] 2.4 Pasar a la paleta el índice de las notas del día del radar activo (D6). Verificar con `probar:escenarios`, con las dos fuentes, que la paleta del radar de Bogotá no ofrece notas de Cali.
+- [x] 2.1 Pasar los medios del repositorio desde `web/src/app/layout.tsx` a `ProveedorApp` y ofrecer `useMedios()`. Cambiar `medioPorId` de los mocks por `useMedios()` en `ChipFuente`, `Expediente`, `Incidencia`, `Noticias`, `DetalleNoticia` y `BarraDeSesgo` (D4). Verificar que `npx tsc --noEmit` y `npm test` pasan, y que ningún archivo de `components/` importa `@/mocks/medios`.
+- [x] 2.2 Escribir la función única que decide qué notas mostrar (`entradas` de la base o el criterio con mocks), con su prueba de Vitest para las dos formas (D2).
+- [x] 2.3 Abrir el panel de la noticia con la acción `leerNoticia(id)` cuando hay base, y sacar el sello de verificación de `TarjetaNoticia` de los datos de la pantalla (D5). Verificar en el navegador, con las dos fuentes, que tocar una tarjeta de Hoy abre su ficha con los enlaces a las notas de cada medio.
+- [x] 2.4 Pasar a la paleta el índice de las notas del día del radar activo (D6). Verificar con `probar:escenarios`, con las dos fuentes, que la paleta del radar de Bogotá no ofrece notas de Cali.
 
 ## 3. Pantallas
 

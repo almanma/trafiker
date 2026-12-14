@@ -14,8 +14,11 @@ import { esRutaAdmin } from "@/lib/rutas";
 import { fechaCorta } from "@/lib/fecha";
 import { IconoRadar } from "../firma/Iconos";
 import { noticiaPorId } from "@/mocks/noticias";
+import type { Noticia } from "@/mocks/tipos";
+import { leerNoticia } from "@/servicios/acciones";
 import { DatosEjemplo } from "../firma/Basicos";
 import { DetalleNoticia } from "../firma/DetalleNoticia";
+import { SkeletonDetalle } from "../firma/Skeletons";
 import { Wordmark } from "../firma/Wordmark";
 import { Dialogo, Drawer } from "../ui/Dialogo";
 import { Tooltip } from "../ui/Tooltip";
@@ -462,12 +465,34 @@ function Ayuda() {
   );
 }
 
+/**
+ * Panel lateral de una noticia. Con mocks, la busca en los datos de ejemplo. Con
+ * la base, la pide al servidor con la sesión de la persona y el radar activo;
+ * mientras llega, muestra su esqueleto.
+ */
 function DrawerGlobal() {
-  const { noticiaAbierta, abrirNoticia } = useApp();
-  const n = noticiaAbierta ? noticiaPorId[noticiaAbierta] : null;
+  const { noticiaAbierta, abrirNoticia, enBase, radarActivo } = useApp();
+  const [leida, setLeida] = useState<{ id: string; radar: string; nota: Noticia | null } | null>(null);
+  useEffect(() => {
+    if (!enBase || !noticiaAbierta) return;
+    let vigente = true;
+    const guardar = (nota: Noticia | null) => vigente && setLeida({ id: noticiaAbierta, radar: radarActivo.id, nota });
+    leerNoticia(noticiaAbierta, radarActivo.id).then(guardar, () => guardar(null));
+    return () => {
+      vigente = false;
+    };
+  }, [enBase, noticiaAbierta, radarActivo.id]);
+  /* undefined = todavía llegando; null = no existe para esta cuenta en este radar. */
+  const n: Noticia | null | undefined = !noticiaAbierta
+    ? null
+    : !enBase
+      ? (noticiaPorId[noticiaAbierta] ?? null)
+      : leida?.id === noticiaAbierta && leida.radar === radarActivo.id
+        ? leida.nota
+        : undefined;
   return (
-    <Drawer abierto={!!n} onCambio={(v) => !v && abrirNoticia(null)} titulo={n?.titular ?? "Detalle"}>
-      {n && <DetalleNoticia noticia={n} enDrawer />}
+    <Drawer abierto={enBase ? !!noticiaAbierta : !!n} onCambio={(v) => !v && abrirNoticia(null)} titulo={n?.titular ?? "Detalle"}>
+      {n === undefined ? <SkeletonDetalle /> : n ? <DetalleNoticia noticia={n} enDrawer /> : <p className="text-cuerpo text-muted">Esta nota no existe o no entró a este radar.</p>}
     </Drawer>
   );
 }

@@ -205,6 +205,19 @@ describe.skipIf(!activa)("lectura de las pantallas (base local con seed)", () =>
     expect((await clienteB.noticia(suya, { radarId: RADAR_B, rol: "cliente" }))?.id).toBe(suya);
   });
 
+  it("el índice de la paleta trae lo mismo que la cuenta ve en Hoy, y nada de otro radar", async () => {
+    await vistaA({ "hoy:otros": false });
+    const hoyA = (await clienteA.hoy({ radarId: RADAR_A, rol: "cliente" }))!;
+    const indiceA = await clienteA.indice({ radarId: RADAR_A, rol: "cliente" });
+    expect(indiceA.listo).toBe(true);
+    expect(indiceA.notas.map((n) => n.id)).toEqual(hoyA.notas.map((n) => n.id));
+    expect(Object.keys(indiceA.notas[0]).sort()).toEqual(["id", "tema", "titular"]);
+    /* B pide el radar de A: recibe el suyo, nunca las notas de A que no entraron a B. */
+    const deB = await entraron(RADAR_B, "2000-01-01", "2100-01-01");
+    const indiceB = await clienteB.indice({ radarId: RADAR_A, rol: "cliente" });
+    expect(indiceB.notas.every((n) => deB.has(n.id))).toBe(true);
+  });
+
   it("los medios llegan a toda cuenta sin su estado; el estado, solo con «Medios» prendida", async () => {
     const identidad = ["alcance", "id", "inicial", "linea", "lineaEjemplo", "nombre", "region", "tipo"];
     const medios = await clienteA.medios();

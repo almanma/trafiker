@@ -123,3 +123,11 @@ Lo hace con la administradora y con el cliente A, a 1280 y 360 px. Con supabase 
 - **La ficha de una nota sigue al radar activo también para la administradora**: si la nota no entró a ese radar, responde «no existe», como pide la spec («la ficha muestra solo las notas que entraron al radar activo»).
 - **`medios()` devuelve el tipo `MedioIdentidad`** (código, nombre, inicial, tipo, región, alcance y línea). El estado (última lectura, errores, notas de hoy) solo sale de `estadoMedios()`, y a un cliente solo si su radar tiene «Medios» prendida.
 - **Las pruebas de la base (`datos/pantallas.integracion.test.ts`) prenden y apagan secciones del radar A** con la llave de servicio, y al terminar dejan la vista y la auditoría como estaban.
+
+### Grupo 2
+
+- **Los medios llegan a toda cuenta desde el layout, también con mocks** (`useMedios()` en `Estado.tsx`: la lista y `medio(id)`). Ningún archivo de `components/` importa los medios de los mocks. Las ayudas que no son datos (líneas, nombres de línea, agrupar por línea, el medio desconocido) pasan a `dominio/medios.ts`. `contarPorLinea` y `medioPrincipal` reciben el buscador.
+- **Una sola función decide qué notas mostrar:** `notasDelRadar` en `dominio/seleccion.ts`. Hoy ya la usa; la usarán Matriz, Verificación, el Mapa de actores y Semana (grupo 3).
+- **El panel de la noticia, con la base, la pide con `leerNoticia(id, radarId)`.** El radar es el activo del navegador; la base igual revisa que la cuenta lo pueda ver y que la nota haya entrado a él. Mientras llega, el panel muestra su esqueleto; si no existe, lo dice dentro del panel.
+- **La tarjeta ya no saca su sello de verificación de los mocks:** sin `veredicto`, no lleva sello. Hoy se lo pasa como antes; la Guía se lo pasa con sus datos de ejemplo.
+- **Cambio respecto de D6: con la base, la paleta pide su índice al abrirse** (`leerIndice(radarId)`), no lo recibe del layout. Con el índice en el layout, toda página llevaba los titulares del día, también la respuesta 403 de `/calibrar` a un cliente, y `probar:acceso` exige que esa respuesta no traiga notas. Así, además, cada página pesa menos. El índice es lo mismo que la cuenta ve en Hoy: a un cliente no le llegan las notas de un bloque apagado. Con mocks, el layout pasa las notas y el navegador aplica el criterio, como antes.

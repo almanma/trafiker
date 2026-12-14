@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Check, Landmark, PenLine, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { medioPorId } from "@/mocks/medios";
+import { useMedios } from "@/components/shell/Estado";
 import type { Verificacion } from "@/mocks/tipos";
 import { Boton } from "../ui/Boton";
 import { ChipFuente } from "../ui/ChipFuente";
@@ -30,7 +30,7 @@ export function Expediente({
   onUsar?: () => void;
   className?: string;
 }) {
-  const medio = medioPorId[v.dicho.medioId];
+  const medio = useMedios().medio(v.dicho.medioId);
   const Evidencia = v.contraste.tipo === "oficial" ? Landmark : ShieldCheck;
   return (
     <article

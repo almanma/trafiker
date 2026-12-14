@@ -52,6 +52,9 @@ export const repositorioMocks: Repositorio = {
       esEjemplo: true,
     };
   },
+  async indice() {
+    return { listo: false, notas: notasDelDia };
+  },
   async noticia(id) {
     return notasDelDia.find((n) => n.id === id) ?? null;
   },

@@ -106,6 +106,19 @@ export interface DatosTendencias {
 /** Lo que de un medio puede ver toda cuenta: quién es, no cómo está la lectura. */
 export type MedioIdentidad = Pick<Medio, "id" | "nombre" | "inicial" | "tipo" | "region" | "alcance" | "linea" | "lineaEjemplo">;
 
+/** Lo que la paleta (⌘K) necesita de una nota: nada más. */
+export interface NotaIndice {
+  id: string;
+  titular: string;
+  tema: string;
+}
+
+/**
+ * Notas del día para la paleta. Con la base, ya son las que ve la cuenta en Hoy
+ * (`listo`). Con mocks, todas: el navegador aplica el criterio del radar activo.
+ */
+export type IndiceNotas = { listo: true; notas: NotaIndice[] } | { listo: false; notas: NotaComun[] };
+
 /** Qué radar y quién pide. Sin radarId: el primero que la cuenta puede ver. */
 export interface OpcionesLectura {
   radarId?: string;
@@ -121,6 +134,8 @@ export interface Repositorio {
   verificaciones(opciones?: OpcionesLectura): Promise<DatosVerificacion | null>;
   /** Tendencias. null = no hay radar, o la sección está apagada para el cliente. */
   tendencias(opciones?: OpcionesLectura): Promise<DatosTendencias | null>;
+  /** Índice liviano de las notas del día del radar, para la paleta. Si el radar pedido ya no es de la cuenta, el primero que puede ver. */
+  indice(opciones?: OpcionesLectura): Promise<IndiceNotas>;
   /** Una nota del radar. null = no existe, la cuenta no la puede ver o no entró al radar. */
   noticia(id: string, opciones?: OpcionesLectura): Promise<NotaHoy | null>;
   /** Radares que la cuenta puede ver, en el orden del selector. A una administradora también le llegan los archivados. */

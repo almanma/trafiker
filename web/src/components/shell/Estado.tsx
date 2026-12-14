@@ -7,9 +7,10 @@ import { toast } from "sonner";
 import { campanas } from "@/mocks/campanas";
 import { ideas as ideasIniciales } from "@/mocks/ideas";
 import { brief, noticiaPorId } from "@/mocks/noticias";
-import { medios as mediosEjemplo } from "@/mocks/medios";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
-import type { ClienteAgencia, MedioIdentidad } from "@/datos/tipos";
+import type { ClienteAgencia, IndiceNotas, MedioIdentidad, NotaIndice } from "@/datos/tipos";
+import { notasDelRadar } from "@/dominio/seleccion";
+import { buscadorDeMedios } from "@/dominio/medios";
 import { archivarRadar as archivarEnServidor, crearCliente, guardarRadar as guardarEnServidor, restaurarRadar as restaurarEnServidor } from "@/servicios/acciones";
 import type { MotivoFallo } from "@/servicios/radares";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
@@ -290,8 +291,10 @@ interface EstadoApp {
   enBase: boolean;
   /** Con la base: clientes de la agencia, para el asistente. Con mocks, ninguno. */
   clientes: ClienteAgencia[];
-  /** Medios que ofrece el asistente: los de la base o, con mocks, los de ejemplo. */
-  mediosAsistente: MedioIdentidad[];
+  /** Medios (solo su identidad): los de la base o, con mocks, los de ejemplo. Ver `useMedios`. */
+  medios: Medios;
+  /** Con mocks: notas del día del radar activo, para la paleta. Con la base, la paleta las pide al abrirse. */
+  notasDelDia: NotaIndice[];
   /**
    * Guarda un radar nuevo y lo deja activo. Con la base, `cliente` dice de quién es:
    * uno que ya existe (`id`) o uno nuevo (`nuevo`, su nombre). false si no se guardó.
@@ -316,12 +319,26 @@ interface EstadoApp {
   marcar: (notaId: string, valor: ValorMarca | null) => void;
 }
 
+export interface Medios {
+  lista: MedioIdentidad[];
+  /** El medio de un código. Si no está, su código y la línea «a validar». */
+  medio: (id: string) => MedioIdentidad;
+}
+
 const Ctx = createContext<EstadoApp | null>(null);
 
 export function useApp() {
   const c = useContext(Ctx);
   if (!c) throw new Error("useApp fuera de ProveedorApp");
   return c;
+}
+
+const sinMedios: MedioIdentidad[] = [];
+const sinIndice: IndiceNotas = { listo: true, notas: [] };
+
+/** Los medios que llegan del servidor, para cualquier componente. */
+export function useMedios() {
+  return useApp().medios;
 }
 
 function suscribirTema(cb: () => void) {
@@ -371,7 +388,8 @@ export function ProveedorApp({
   radaresServidor = null,
   activoInicial,
   clientesServidor = [],
-  mediosServidor = null,
+  mediosServidor = sinMedios,
+  indiceServidor = sinIndice,
 }: {
   children: ReactNode;
   cuenta?: Cuenta | null;
@@ -379,7 +397,9 @@ export function ProveedorApp({
   radaresServidor?: Radar[] | null;
   activoInicial?: string;
   clientesServidor?: ClienteAgencia[];
-  mediosServidor?: MedioIdentidad[] | null;
+  mediosServidor?: MedioIdentidad[];
+  /** Con mocks: índice de las notas del día para la paleta (ver `IndiceNotas`). */
+  indiceServidor?: IndiceNotas;
 }) {
   const router = useRouter();
   const [campanaId, setCampanaId] = useState(campanas[0].id);
@@ -541,7 +561,11 @@ export function ProveedorApp({
   );
   const archivarRadar = useCallback((id: string) => cambiarArchivo(id, true), [cambiarArchivo]);
   const restaurarRadar = useCallback((id: string) => cambiarArchivo(id, false), [cambiarArchivo]);
-  const mediosAsistente = mediosServidor ?? mediosEjemplo;
+  const notasDelDia = useMemo<NotaIndice[]>(
+    () => (indiceServidor.listo ? indiceServidor.notas : notasDelRadar(indiceServidor.notas, null, radarActivo).map(({ nota }) => ({ id: nota.id, titular: nota.titular, tema: nota.tema }))),
+    [indiceServidor, radarActivo],
+  );
+  const medios = useMemo<Medios>(() => ({ lista: mediosServidor, medio: buscadorDeMedios(mediosServidor) }), [mediosServidor]);
   const crudoCalibracion = useSyncExternalStore(suscribir, leerCalibracion, () => null);
   const calibracion = useMemo(() => interpretarCalibracion(crudoCalibracion), [crudoCalibracion]);
   const marcas = calibracion[radarActivo.id] ?? sinMarcas;
@@ -615,7 +639,8 @@ export function ProveedorApp({
       setRadarActivo,
       enBase,
       clientes: clientesServidor,
-      mediosAsistente,
+      medios,
+      notasDelDia,
       guardarRadar,
       actualizarRadar,
       archivarRadar,
@@ -625,7 +650,7 @@ export function ProveedorApp({
       marcas,
       marcar,
     }),
-    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, cuenta, puedeUsar, ocultoParaUsuario, radares, radaresArchivados, radarActivo, setRadarActivo, enBase, clientesServidor, mediosAsistente, guardarRadar, actualizarRadar, archivarRadar, restaurarRadar, marcarSinGuardar, confirmarSalida, marcas, marcar],
+    [campanaId, tema, alternarTema, noticiaAbierta, ideas, moverIdea, convertirEnIdea, paletaAbierta, ayudaAbierta, modo, setModo, cuenta, puedeUsar, ocultoParaUsuario, radares, radaresArchivados, radarActivo, setRadarActivo, enBase, clientesServidor, medios, notasDelDia, guardarRadar, actualizarRadar, archivarRadar, restaurarRadar, marcarSinGuardar, confirmarSalida, marcas, marcar],
   );
 
   return (

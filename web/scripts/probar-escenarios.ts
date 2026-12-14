@@ -75,6 +75,17 @@ async function itemsPaleta(p: Page) {
   await p.keyboard.press("Escape");
   return items.filter((v) => /^ir /i.test(v)).map((v) => v.replace(/^ir /i, "").toLowerCase());
 }
+/** Titulares que ofrece la paleta en «Noticias de hoy». */
+async function notasPaleta(p: Page) {
+  await p.keyboard.press("Control+k");
+  await p.waitForSelector("[cmdk-item]");
+  const grupo = p.locator("[cmdk-group]").filter({ has: p.locator("[cmdk-group-heading]", { hasText: "Noticias de hoy" }) });
+  /* Con la base, las notas llegan un instante después de abrir la paleta. */
+  await grupo.locator("[cmdk-item]").first().waitFor({ timeout: 15000 }).catch(() => {});
+  const titulares = await grupo.locator("[cmdk-item]").allInnerTexts();
+  await p.keyboard.press("Escape");
+  return titulares.map((t) => t.trim());
+}
 async function atajo(p: Page, tecla: string) {
   await principal(p).click({ position: { x: 5, y: 5 } });
   await p.keyboard.press("g");
@@ -100,6 +111,8 @@ async function escenariosComunes(b: Browser, prep: (p: Page) => Promise<void>, q
     /* Abrir la fuente: la tarjeta abre el detalle, y sus enlaces van a las notas originales. */
     await p.locator("#seccion-hechos h3").first().click();
     await p.getByRole("dialog").waitFor();
+    /* Con la base, el panel muestra su esqueleto hasta que llega la nota. */
+    await p.getByRole("dialog").locator('a[target="_blank"]').first().waitFor({ timeout: 20000 });
     const enlaces = await p.getByRole("dialog").locator('a[target="_blank"]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
     const ajenos = enlaces.filter((u) => !urls.has(u));
     revisar(enlaces.some((u) => notas.has(u)), `${quien}: el detalle trae enlaces a las notas originales de los medios`);
@@ -110,6 +123,10 @@ async function escenariosComunes(b: Browser, prep: (p: Page) => Promise<void>, q
     await p.waitForLoadState("networkidle");
     revisar(/el nombre «Andrea»/.test(await textoHoy(p)), `${quien} admin: en Calibrar se ve que coincidió el otro nombre «Andrea»`);
     revisar((await itemsPaleta(p)).includes("verificación"), `${quien} admin: la paleta sí ofrece Verificación (el admin ve todo)`);
+    /* La paleta busca en las notas del radar activo (Bogotá): no ofrece las de Cali. */
+    const enPaleta = await notasPaleta(p);
+    revisar(enPaleta.some((t) => t.startsWith("El Concejo de Bogotá aplaza")), `${quien} admin: la paleta ofrece las notas del radar de Bogotá (${enPaleta.length})`);
+    revisar(!enPaleta.some((t) => /Cali/.test(t)), `${quien} admin: la paleta del radar de Bogotá no ofrece notas de Cali`);
     await p.goto(`${BASE}/admin`);
     await p.waitForLoadState("networkidle");
     const config = await principal(p).evaluate((m) => (m as HTMLElement).innerText + " " + [...m.querySelectorAll("input, textarea, select")].map((i) => (i as HTMLInputElement).value).join(" "));
@@ -548,6 +565,11 @@ async function main() {
       await p.keyboard.press("Escape");
       const paleta = await itemsPaleta(p);
       revisar(!paleta.includes("verificación") && !paleta.includes("matriz"), "cliente A: la paleta no ofrece Verificación ni Matriz");
+      /* La paleta ofrece lo mismo que ve en Hoy: «Otros hechos» está apagado y esas notas no llegan. */
+      await abrirHoy(p);
+      const enHoy = (await hechosClave(p)).map((t) => t.trim()).sort();
+      const enPaleta = (await notasPaleta(p)).sort();
+      revisar(enHoy.length > 0 && JSON.stringify(enPaleta) === JSON.stringify(enHoy), `cliente A: la paleta ofrece las mismas ${enHoy.length} notas que ve en Hoy (ofrece ${enPaleta.length})`);
       revisar((await atajo(p, "v")) === "/hoy", "cliente A: G y luego V no cambia la pantalla");
       await c.close();
     }

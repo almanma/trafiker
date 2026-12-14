@@ -188,6 +188,12 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       };
     },
 
+    async indice(opciones = {}) {
+      /* Lo mismo que ve la cuenta en Hoy: a un cliente no le llegan las notas de un bloque apagado. */
+      const hoy = (await this.hoy(opciones)) ?? (opciones.radarId ? await this.hoy({ rol: opciones.rol }) : null);
+      return { listo: true, notas: (hoy?.notas ?? []).map(({ id, titular, tema }) => ({ id, titular, tema })) };
+    },
+
     async noticia(id, opciones = {}) {
       const radar = await elegirRadar(db, opciones.radarId);
       if (!radar) return null;

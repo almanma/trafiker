@@ -61,14 +61,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
  */
 async function ConCuenta({ children }: { children: ReactNode }) {
   if (fuenteDatos() === "mocks") {
-    return <ProveedorApp radarEjemplo={radarEjemplo}>{children}</ProveedorApp>;
+    const mocks = await repositorio();
+    return (
+      <ProveedorApp radarEjemplo={radarEjemplo} mediosServidor={await mocks.medios()} indiceServidor={await mocks.indice()}>
+        {children}
+      </ProveedorApp>
+    );
   }
   const cuenta = await obtenerCuenta();
   const repo = await repositorio();
-  const radares = cuenta ? await repo.radares() : [];
-  /* Clientes y medios: solo los usa el asistente, que es de administradoras. */
-  const [clientes, medios] = cuenta?.rol === "admin" ? await Promise.all([repo.clientes(), repo.medios()]) : [[], null];
+  /* Los medios van a toda cuenta con sesión, solo su identidad (sin el estado de lectura). Los clientes, solo al asistente de una administradora. */
   const activo = (await cookies()).get(COOKIE_RADAR)?.value;
+  /* Las notas de la paleta no van aquí: la paleta las pide al abrirse (así ninguna página lleva notas que no muestra). */
+  const [radares, medios, clientes] = cuenta ? await Promise.all([repo.radares(), repo.medios(), cuenta.rol === "admin" ? repo.clientes() : []]) : [[], [], []];
   return (
     <ProveedorApp cuenta={cuenta} radarEjemplo={radarVacio} radaresServidor={radares} activoInicial={activo} clientesServidor={clientes} mediosServidor={medios}>
       {children}

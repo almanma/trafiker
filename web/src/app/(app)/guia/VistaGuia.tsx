@@ -9,7 +9,8 @@ import { EstadoError, EstadoVacio } from "@/components/firma/Estados";
 import { PulsoRadar } from "@/components/firma/PulsoRadar";
 import { SelloVeredicto } from "@/components/firma/SelloVeredicto";
 import { Sparkline } from "@/components/firma/Sparkline";
-import { TarjetaNoticia } from "@/components/firma/TarjetaNoticia";
+import { TarjetaNoticia, veredictoDe } from "@/components/firma/TarjetaNoticia";
+import { verificaciones } from "@/mocks/verificaciones";
 import { Wordmark } from "@/components/firma/Wordmark";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Campo, Entrada, Selector } from "@/components/ui/Campo";
@@ -314,7 +315,7 @@ export function VistaGuia() {
         <Seccion id="noticias" titulo="Tarjetas de noticia" texto="Tema, territorio y tendencia arriba; titular; resumen; balance de cobertura; fuentes, cuántos medios y el estado de verificación.">
           <div className="grid gap-4 md:grid-cols-2">
             {noticias.slice(0, 2).map((n) => (
-              <TarjetaNoticia key={n.id} noticia={n} />
+              <TarjetaNoticia key={n.id} noticia={n} veredicto={veredictoDe(n.id, verificaciones)} />
             ))}
           </div>
         </Seccion>

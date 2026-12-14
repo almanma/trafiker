@@ -22,7 +22,7 @@ import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
 import { useEsPrimeraCarga } from "@/lib/movimiento";
 import { fechaLarga } from "@/lib/fecha";
-import { seleccionar, type Evaluacion } from "@/dominio/criterio";
+import { notasDelRadar } from "@/dominio/seleccion";
 import { hechosClave, MAX_CLAVE, MAX_POR_TEMA } from "@/dominio/hoy";
 import type { BriefDelDia, DatosHoy } from "@/datos/tipos";
 import { EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
@@ -193,15 +193,7 @@ export function VistaHoy({ datos }: { datos: DatosHoy }) {
   const primera = useEsPrimeraCarga();
   /* Solo las notas que entran al radar activo, en el orden del criterio (nivel, cobertura, hora). */
   /* Con la base, el servidor ya calculó qué entra, en qué orden y con qué texto; con mocks se calcula aquí. */
-  const seleccion = useMemo(() => {
-    if (!datos.entradas) return seleccionar(notas, radarActivo);
-    const porId = new Map(notas.map((n) => [n.id, n]));
-    return datos.entradas.flatMap((e) => {
-      const nota = porId.get(e.notaId);
-      const evaluacion: Evaluacion = { nivel: e.nivel, motivos: e.motivos ?? [], textoUsuario: e.entroPor };
-      return nota ? [{ nota, evaluacion }] : [];
-    });
-  }, [datos.entradas, notas, radarActivo]);
+  const seleccion = useMemo(() => notasDelRadar(notas, datos.entradas, radarActivo), [datos.entradas, notas, radarActivo]);
   /* El sello de verificación es dato de Verificación: si la sección está apagada, no se muestra. */
   const veredictoHoy = (id: string) => (puedeUsar("/verificacion") ? veredictoDe(id, verificaciones) : null);
   const evaluacionDe = useMemo(() => Object.fromEntries(seleccion.map((e) => [e.nota.id, e.evaluacion])), [seleccion]);

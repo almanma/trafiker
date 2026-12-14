@@ -2,14 +2,14 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/cn";
-import { medioPorId } from "@/mocks/medios";
 import type { Articulo, Linea } from "@/mocks/tipos";
 
 export type Conteo = Record<Linea, number>;
 
-export function contarPorLinea(articulos: Articulo[]): Conteo {
+/** Cuántas notas hay de cada línea editorial. `medio`: el buscador de `useMedios`. */
+export function contarPorLinea(articulos: Pick<Articulo, "medioId">[], medio: (id: string) => { linea: Linea }): Conteo {
   const c: Conteo = { izquierda: 0, centro: 0, derecha: 0, "a-validar": 0 };
-  for (const a of articulos) c[medioPorId[a.medioId]?.linea ?? "a-validar"]++;
+  for (const a of articulos) c[medio(a.medioId).linea]++;
   return c;
 }
 

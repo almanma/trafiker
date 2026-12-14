@@ -4,7 +4,7 @@ import { Newspaper } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Evaluacion } from "@/dominio/criterio";
 import type { Noticia, Veredicto } from "@/mocks/tipos";
-import { verificaciones } from "@/mocks/verificaciones";
+import { useMedios } from "../shell/Estado";
 import { ChipFuente } from "../ui/ChipFuente";
 import { Insignia } from "../ui/Insignia";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
@@ -13,7 +13,7 @@ import { EntroPor, InsigniaNivel } from "./Incidencia";
 import { SelloVeredicto } from "./SelloVeredicto";
 
 /** Veredicto más grave entre las verificaciones ligadas a la noticia (o «sin verificar»). */
-export function veredictoDe(noticiaId: string, lista: { noticiaId: string; veredicto: Veredicto }[] = verificaciones): Veredicto {
+export function veredictoDe(noticiaId: string, lista: { noticiaId: string; veredicto: Veredicto }[]): Veredicto {
   const orden: Veredicto[] = ["falso", "enganoso", "sin-evidencia", "verificado"];
   const propios = lista.filter((v) => v.noticiaId === noticiaId).map((v) => v.veredicto);
   return orden.find((o) => propios.includes(o)) ?? "sin-verificar";
@@ -53,11 +53,12 @@ export function TarjetaNoticia({
   rango?: number;
   /** Nivel y motivos con que la nota entró al radar activo (criterio de selección). */
   evaluacion?: Evaluacion;
-  /** Veredicto a mostrar. Sin dar: el de los datos de ejemplo. null: sin sello (p. ej. Verificación apagada). */
+  /** Veredicto a mostrar, de las verificaciones que trae la pantalla. Sin dar o null: sin sello (p. ej. Verificación apagada). */
   veredicto?: Veredicto | null;
   className?: string;
 }) {
-  const sello = veredicto === undefined ? veredictoDe(noticia.id) : veredicto;
+  const sello = veredicto ?? null;
+  const { medio } = useMedios();
   const medios = Array.from(new Set(noticia.articulos.map((a) => a.medioId)));
   const resto = medios.length - maxFuentes;
 
@@ -96,7 +97,7 @@ export function TarjetaNoticia({
         </h3>
         {evaluacion && <EntroPor evaluacion={evaluacion} className="line-clamp-2" />}
         <div className="mt-auto flex items-center gap-3">
-          <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} compacta className="min-w-0 flex-1" />
+          <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, medio)} compacta className="min-w-0 flex-1" />
           <span className="inline-flex shrink-0 items-center gap-1 text-dato text-muted">
             <Newspaper size={12} strokeWidth={1.75} aria-hidden />
             <span className="tabular text-text">{medios.length}</span>
@@ -140,7 +141,7 @@ export function TarjetaNoticia({
       </h3>
       {evaluacion && <EntroPor evaluacion={evaluacion} />}
       {conResumen && <p className={destacada ? "line-clamp-3 max-w-lectura text-cuerpo text-muted" : "line-clamp-2 text-chico text-muted"}>{noticia.resumen}</p>}
-      <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} compacta={!destacada} className={destacada ? "relative mt-1 max-w-md" : undefined} />
+      <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, medio)} compacta={!destacada} className={destacada ? "relative mt-1 max-w-md" : undefined} />
       <div className="relative flex flex-wrap items-center gap-1.5">
         {medios.slice(0, maxFuentes).map((m) => (
           <ChipFuente key={m} medioId={m} />
