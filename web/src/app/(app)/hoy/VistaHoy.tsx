@@ -22,11 +22,11 @@ import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
 import { useEsPrimeraCarga } from "@/lib/movimiento";
 import { fechaLarga } from "@/lib/fecha";
-import { seleccionar } from "@/dominio/criterio";
+import { seleccionar, type Evaluacion } from "@/dominio/criterio";
+import { hechosClave, MAX_CLAVE, MAX_POR_TEMA } from "@/dominio/hoy";
 import type { BriefDelDia, DatosHoy } from "@/datos/tipos";
 import { EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
 import { Sparkline } from "@/components/firma/Sparkline";
-import type { Noticia } from "@/mocks/tipos";
 import { movimiento } from "@/styles/tokens";
 
 /* El brief entra escalonado (cada bloque 30 ms después del anterior) al llegar
@@ -112,26 +112,6 @@ function Cifra({
   );
 }
 
-/**
- * Hechos clave: hasta 6 noticias, máximo 2 por tema, tomadas en el orden del
- * criterio de selección (nivel de incidencia, luego cobertura). Lo que no entra
- * va a "Otros hechos", en ese mismo orden.
- */
-const MAX_CLAVE = 6;
-const MAX_POR_TEMA = 2;
-function hechosClave<T extends Noticia>(ordenadas: T[]) {
-  const porTema = new Map<string, number>();
-  const clave: T[] = [];
-  for (const n of ordenadas) {
-    if (clave.length >= MAX_CLAVE) break;
-    const usados = porTema.get(n.tema) ?? 0;
-    if (usados >= MAX_POR_TEMA) continue;
-    porTema.set(n.tema, usados + 1);
-    clave.push(n);
-  }
-  const resto = ordenadas.filter((n) => !clave.includes(n));
-  return { clave, resto };
-}
 
 /** Clases de cada sección destino: deja aire bajo la barra superior y acepta foco. */
 const destinoSeccion = "scroll-mt-24 outline-none";
@@ -212,7 +192,18 @@ export function VistaHoy({ datos }: { datos: DatosHoy }) {
   const filaMedios = { "--fila": `${cifrasArriba ? 2 : 1} / span ${Math.max(1, principales.length - (cifrasArriba ? 1 : 0))}` } as CSSProperties;
   const primera = useEsPrimeraCarga();
   /* Solo las notas que entran al radar activo, en el orden del criterio (nivel, cobertura, hora). */
-  const seleccion = useMemo(() => seleccionar(notas, radarActivo), [notas, radarActivo]);
+  /* Con la base, el servidor ya calculó qué entra, en qué orden y con qué texto; con mocks se calcula aquí. */
+  const seleccion = useMemo(() => {
+    if (!datos.entradas) return seleccionar(notas, radarActivo);
+    const porId = new Map(notas.map((n) => [n.id, n]));
+    return datos.entradas.flatMap((e) => {
+      const nota = porId.get(e.notaId);
+      const evaluacion: Evaluacion = { nivel: e.nivel, motivos: e.motivos ?? [], textoUsuario: e.entroPor };
+      return nota ? [{ nota, evaluacion }] : [];
+    });
+  }, [datos.entradas, notas, radarActivo]);
+  /* El sello de verificación es dato de Verificación: si la sección está apagada, no se muestra. */
+  const veredictoHoy = (id: string) => (puedeUsar("/verificacion") ? veredictoDe(id, verificaciones) : null);
   const evaluacionDe = useMemo(() => Object.fromEntries(seleccion.map((e) => [e.nota.id, e.evaluacion])), [seleccion]);
   const { clave, resto } = useMemo(() => hechosClave(seleccion.map((e) => e.nota)), [seleccion]);
   /* J/K recorren las noticias en el mismo orden en que se ven. */
@@ -387,6 +378,7 @@ export function VistaHoy({ datos }: { datos: DatosHoy }) {
                     noticia={n}
                     rango={i + 1}
                     evaluacion={evaluacionDe[n.id]}
+                    veredicto={veredictoHoy(n.id)}
                     compacta
                     onAbrir={abrirNoticia}
                     seleccionada={seleccionada === n.id}
@@ -436,7 +428,7 @@ export function VistaHoy({ datos }: { datos: DatosHoy }) {
                       <span className="hidden shrink-0 text-dato text-muted sm:inline">
                         <span className="font-medium text-text tabular">{cubren}</span> medios
                       </span>
-                      <SelloVeredicto veredicto={veredictoDe(n.id)} className="relative" />
+                      {veredictoHoy(n.id) && <SelloVeredicto veredicto={veredictoHoy(n.id)!} className="relative" />}
                     </li>
                   );
                 })}

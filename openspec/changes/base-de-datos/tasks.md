@@ -52,9 +52,9 @@ Todo corre primero en la **base local** (Supabase en Docker). Nada sube al proye
 
 ## 8. Hoy conectada a la base
 
-- [ ] 8.1 Calcular en el servidor el criterio de cada radar y guardar el resultado en `radar_story_matches`, con el «Entró por…» de usuario ya escrito y los motivos completos en `radar_match_reasons`. Recalcular al guardar cambios del radar. Verificar con Vitest y con una consulta que agregar un actor cambia el resultado.
-- [ ] 8.2 Pasar `web/src/app/(app)/hoy/page.tsx` a leer del repositorio en el servidor y entregar a `VistaHoy.tsx` solo las notas que entran, sin los bloques apagados. Verificar con Playwright que, con la cuenta de cliente, las respuestas de red no contienen la palabra clave ni los datos de un bloque apagado.
-- [ ] 8.3 Verificar con Playwright, a 1280 px y a 360 px, que Hoy con `DATA_SOURCE=supabase` y el seed muestra los mismos hechos, en el mismo orden y nivel, y la marca «Datos de ejemplo», que con `DATA_SOURCE=mocks`.
+- [x] 8.1 Calcular en el servidor el criterio de cada radar y guardar el resultado en `radar_story_matches`, con el «Entró por…» de usuario ya escrito y los motivos completos en `radar_match_reasons`. Recalcular al guardar cambios del radar. Verificar con Vitest y con una consulta que agregar un actor cambia el resultado.
+- [x] 8.2 Pasar `web/src/app/(app)/hoy/page.tsx` a leer del repositorio en el servidor y entregar a `VistaHoy.tsx` solo las notas que entran, sin los bloques apagados. Verificar con Playwright que, con la cuenta de cliente, las respuestas de red no contienen la palabra clave ni los datos de un bloque apagado.
+- [x] 8.3 Verificar con Playwright, a 1280 px y a 360 px, que Hoy con `DATA_SOURCE=supabase` y el seed muestra los mismos hechos, en el mismo orden y nivel, y la marca «Datos de ejemplo», que con `DATA_SOURCE=mocks`.
 
 ## 9. Cierre
 

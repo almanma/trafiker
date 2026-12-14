@@ -1,8 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { briefs as edicionesBrief } from "@/app/onboarding/opciones";
+import type { Radar } from "@/components/shell/Estado";
+import { normalizarVista, visibleParaUsuario, type BloqueHoy, type IdElemento, type IdSeccion } from "@/components/shell/catalogo";
+import { ordenar, TERRITORIO_NACIONAL, type Motivo, type NotaEvaluada, type Relacion } from "@/dominio/criterio";
+import { hechosClave } from "@/dominio/hoy";
+import { departamentos } from "@/dominio/territorios";
 import type { Database } from "@/lib/db/database.types";
 import type { Articulo, Linea, Medio, Mirada, SerieTema, Tendencia, Verificacion } from "@/mocks/tipos";
-import type { BriefDelDia, DatosHoy, Entrada, NotaHoy, Repositorio } from "./tipos";
+import type { BriefDelDia, DatosHoy, Entrada, NotaHoy, Repositorio, RolLectura } from "./tipos";
 
 type Cliente = SupabaseClient<Database>;
 type Fila<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -180,7 +185,21 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       });
 
       const slugHecho = new Map(stories.map((s) => [s.id, s.slug]));
-      const entradas: Entrada[] = matches.filter((m) => slugHecho.has(m.story_id)).map((m) => ({ notaId: slugHecho.get(m.story_id)!, nivel: m.nivel, entroPor: m.entro_por_usuario }));
+      /* Motivos completos: la base solo se los da a una administradora (a un cliente, ninguno). */
+      const motivosPorHecho = await leerMotivos(db, radar.id, opciones.rol);
+      const deHoy = matches.filter((m) => slugHecho.has(m.story_id));
+      const notaPorSlug = new Map(notas.map((n) => [n.id, n]));
+      /* Mismo orden que el criterio de la app: nivel, canal, cobertura y hora. */
+      const ordenadas: NotaEvaluada<NotaHoy>[] = ordenar(
+        deHoy.map((m) => ({ nota: notaPorSlug.get(slugHecho.get(m.story_id)!)!, evaluacion: { nivel: m.nivel, motivos: motivosPorHecho.get(m.story_id) ?? [], textoUsuario: m.entro_por_usuario } })),
+      );
+      let entradas: Entrada[] = ordenadas.map(({ nota, evaluacion }) => ({
+        notaId: nota.id,
+        nivel: evaluacion.nivel,
+        entroPor: evaluacion.textoUsuario!,
+        ...(opciones.rol === "admin" ? { motivos: evaluacion.motivos } : {}),
+      }));
+      let notasOrdenadas = ordenadas.map((x) => x.nota);
 
       /* Una verificación por afirmación: el contraste más reciente. Sin contraste, no se muestra. */
       const verificaciones: Verificacion[] = claims.flatMap((c) => {
@@ -212,9 +231,131 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       };
 
       const ejemplo = radar.es_ejemplo || stories.some((s) => s.es_ejemplo);
-      return { brief, notas, entradas, medios: medios.map((m) => aMedio(m, saludPorMedio.get(m.id))), verificaciones, temas, esEjemplo: ejemplo } satisfies DatosHoy;
+      let resultado: DatosHoy = { brief, notas: notasOrdenadas, entradas, medios: medios.map((m) => aMedio(m, saludPorMedio.get(m.id))), verificaciones, temas, esEjemplo: ejemplo };
+
+      /* Una cuenta de cliente no recibe lo que su radar tiene apagado: ni oculto ni vacío en pantalla. */
+      if (opciones.rol !== "admin") {
+        const visible = await leerVisibles(db, radar.id);
+        const { clave, resto } = hechosClave(notasOrdenadas);
+        const quedan = new Set([...(visible("hoy:hechos") ? clave : []), ...(visible("hoy:otros") ? resto : [])].map((n) => n.id));
+        notasOrdenadas = notasOrdenadas.filter((n) => quedan.has(n.id));
+        entradas = entradas.filter((e) => quedan.has(e.notaId));
+        resultado = {
+          ...resultado,
+          notas: notasOrdenadas,
+          entradas,
+          brief: visible("hoy:resumen") ? brief : { ...brief, enTreintaSegundos: [] },
+          medios: visible("hoy:fuentes") ? resultado.medios : [],
+          verificaciones: visible("/verificacion") ? verificaciones.filter((v) => quedan.has(v.noticiaId)) : [],
+          temas: visible("hoy:cifras") && visible("/tendencias") ? temas : [],
+        };
+      }
+      return resultado;
+    },
+
+    async radares() {
+      return leerRadares(db);
     },
   };
+}
+
+/** Motivos completos de cada hecho del radar. A una cuenta de cliente la base no le da ninguno. */
+async function leerMotivos(db: Cliente, radarId: string, rol?: RolLectura): Promise<Map<string, Motivo[]>> {
+  const porHecho = new Map<string, Motivo[]>();
+  if (rol !== "admin") return porHecho;
+  const filas = datos(
+    await db.from("radar_match_reasons").select("tipo, texto, relacion, nacional, orden, radar_story_matches!inner(radar_id, story_id)").eq("radar_story_matches.radar_id", radarId).order("orden"),
+    "los motivos",
+  );
+  for (const f of filas) {
+    const id = f.radar_story_matches.story_id;
+    const m: Motivo =
+      f.tipo === "actor"
+        ? { tipo: "actor", texto: f.texto, relacion: (f.relacion ?? "seguimiento") as Relacion }
+        : f.tipo === "tema"
+          ? { tipo: "tema", texto: f.texto, nacional: f.nacional ?? false }
+          : { tipo: f.tipo, texto: f.texto };
+    porHecho.set(id, [...(porHecho.get(id) ?? []), m]);
+  }
+  return porHecho;
+}
+
+/** ¿Se ve este elemento para el cliente? Las mismas reglas que la interfaz (`visibleParaUsuario`). */
+async function leerVisibles(db: Cliente, radarId: string) {
+  const filas = datos(await db.from("radar_sections").select("element_id, visible").eq("radar_id", radarId), "la vista del radar");
+  const vista = normalizarVista({ apagadas: filas.filter((f) => !f.visible).map((f) => f.element_id as IdElemento) });
+  return (id: IdElemento) => visibleParaUsuario(vista, id);
+}
+
+const nombreEdicion = (e: string) => edicionesBrief.find((b) => b.id === e)?.nombre ?? e;
+
+/** Los radares que la cuenta puede ver, en la forma de la interfaz. Lo privado llega vacío a un cliente. */
+async function leerRadares(db: Cliente): Promise<Radar[]> {
+  const filas = datos(
+    await db.from("radars").select("id, nombre, protagonista, objetivo, tamano, roles, ediciones, nombre_cliente, es_ejemplo, created_at").order("es_ejemplo", { ascending: false }).order("created_at"),
+    "los radares",
+  );
+  if (!filas.length) return [];
+  const ids = filas.map((r) => r.id);
+  const [alias, actores, temas, claves, estrategia, territorios, lecturas, secciones] = await Promise.all([
+    db.from("radar_aliases").select("radar_id, alias").in("radar_id", ids),
+    db.from("radar_actors").select("radar_id, nombre, radar_actor_relations(relacion)").in("radar_id", ids),
+    db.from("radar_topics").select("radar_id, topics(nombre)").in("radar_id", ids),
+    db.from("radar_keywords").select("radar_id, palabra").in("radar_id", ids),
+    db.from("radar_strategy").select("radar_id, tono, postura").in("radar_id", ids),
+    db.from("radar_territories").select("radar_id, territory_id").in("radar_id", ids),
+    db.from("radar_media").select("radar_id, canal, nombre_propio, url_propia, alcance_propio, media(slug)").in("radar_id", ids),
+    db.from("radar_sections").select("radar_id, element_id, visible, orden").in("radar_id", ids).order("orden"),
+  ]);
+  const de = <T extends { radar_id: string }>(lista: T[], id: string) => lista.filter((x) => x.radar_id === id);
+  const fActores = datos(actores, "los actores");
+  const fSecciones = datos(secciones, "la vista");
+  return filas.map((r) => {
+    const terr = de(datos(territorios, "los territorios"), r.id).map((t) => t.territory_id);
+    const todos = terr.length >= departamentos.length;
+    const relaciones: Record<string, Relacion> = {};
+    for (const a of de(fActores, r.id)) {
+      const rel = a.radar_actor_relations as { relacion: Relacion } | { relacion: Relacion }[] | null;
+      const x = Array.isArray(rel) ? rel[0] : rel;
+      if (x) relaciones[a.nombre] = x.relacion;
+    }
+    const sec = de(fSecciones, r.id);
+    const est = de(datos(estrategia, "la estrategia"), r.id)[0];
+    const lect = de(datos(lecturas, "los medios del radar"), r.id);
+    return {
+      id: r.id,
+      nombre: r.nombre,
+      protagonista: r.protagonista ?? undefined,
+      otrosNombres: de(datos(alias, "los otros nombres"), r.id).map((a) => a.alias),
+      creado: r.created_at.slice(0, 10),
+      territorio: todos ? TERRITORIO_NACIONAL : terr.map((t) => departamentos.find((d) => d.id === t)?.nombre ?? t).join(", "),
+      territorioIds: terr,
+      objetivo: r.objetivo ?? "",
+      tamano: r.tamano ?? "",
+      roles: r.roles ?? "",
+      temas: de(datos(temas, "los temas"), r.id).flatMap((t) => (t.topics ? [t.topics.nombre] : [])),
+      actores: de(fActores, r.id).map((a) => a.nombre),
+      relaciones,
+      lecturas: lect.filter((l) => l.media).map((l) => `${l.media!.slug}:${l.canal}`),
+      mediosPropios: lect
+        .filter((l) => !l.media && l.nombre_propio)
+        .map((l) => ({ nombre: l.nombre_propio!, url: l.url_propia ?? "", formato: l.canal, alcance: l.alcance_propio ?? "nacional" }) as Radar["mediosPropios"][number]),
+      claves: de(datos(claves, "las palabras clave"), r.id).map((c) => c.palabra),
+      tono: est?.tono ?? "",
+      postura: est?.postura ?? "",
+      briefs: (r.ediciones ?? []).map(nombreEdicion).join(", "),
+      vista: normalizarVista(
+        {
+          cliente: r.nombre_cliente ?? "",
+          orden: sec.filter((x) => x.element_id.startsWith("/")).map((x) => x.element_id as IdSeccion),
+          ordenHoy: sec.filter((x) => x.element_id.startsWith("hoy:")).map((x) => x.element_id.slice(4) as BloqueHoy),
+          apagadas: sec.filter((x) => !x.visible).map((x) => x.element_id as IdElemento),
+        },
+        r.protagonista ?? "",
+      ),
+      ejemplo: r.es_ejemplo || undefined,
+    } satisfies Radar;
+  });
 }
 
 /** Series de notas por tema (fuente «medios»): 24 horas y 30 días que terminan el día del brief. */

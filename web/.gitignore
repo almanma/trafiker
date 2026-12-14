@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Capturas de comparación de scripts/probar-hoy.ts (se regeneran)
+capturas/hoy-*.json

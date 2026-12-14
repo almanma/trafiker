@@ -362,6 +362,16 @@ Lo que cambió frente a las fichas de arriba al escribir las migraciones:
 - **«Salir» hace una carga completa de `/login`** (sin dejar la pantalla en el historial) y el servidor pide `no-store`: así «Atrás» vuelve a pasar por el proxy y no muestra datos guardados en el navegador.
 - **El rol sale de `memberships`:** una cuenta de cliente siempre está en modo usuario, aunque su navegador guarde «admin».
 - **Pendiente para el grupo 8:** el código JavaScript de la app todavía incluye los mocks (el radar de ejemplo con sus palabras clave), porque `ProveedorApp` los importa. No son datos de la base, pero con `DATA_SOURCE=supabase` no deberían llegar al navegador.
+- **Resuelto en el grupo 8:** ver abajo.
+
+### Ajustes al implementar (grupo 8)
+
+- **El criterio se calcula en el servidor** (`web/src/servicios/criterio.ts`) con la misma función del dominio (`calcularEntradas`, `VERSION_CRITERIO = "1"`). El resultado se guarda de una sola vez con la función `reemplazar_entradas_radar` (migración `criterio_servidor`): borra las entradas del radar y escribe las nuevas, con sus motivos. Solo el servidor (`service_role`) puede llamarla.
+- **Recálculo:** la acción `recalcularCriterio(radarId)` existe y solo la usa una admin que ve ese radar. Todavía **no hay pantalla que guarde un radar en la base**: con `DATA_SOURCE=supabase`, crear, cambiar o borrar un radar muestra el aviso «Todavía no se guarda en la base» y no cambia nada. Guardar radares en la base queda para un cambio posterior; ese cambio llamará al recálculo.
+- **Los radares llegan desde el servidor:** con `DATA_SOURCE=supabase`, `ProveedorApp` recibe los radares de la cuenta y ya no usa el radar de ejemplo. El código de la app que baja al navegador no trae sus palabras clave (lo revisa `probar:hoy`). El radar elegido se guarda en la cookie `trafiker-radar` para que el servidor sepa cuál mostrar.
+- **Hoy recibe solo lo que puede ver:** con cuenta de cliente, el servidor quita los bloques apagados antes de enviar (otros hechos, resumen, medios, verificaciones, cifras) y nunca manda motivos ni palabras clave. El «Entró por…» de usuario ya viene escrito desde la base.
+- **Sello de verificación:** si la sección Verificación está apagada para quien mira, Hoy ya no muestra el sello («Falso», «Verificado»…) en las tarjetas. Es un cambio visible también con mocks en modo usuario; el resto de Hoy es igual a `main` (comparado a 1280 y 360 px).
+- **Pendiente:** el detalle de una nota y las demás pantallas siguen leyendo los mocks. Se conectan en cambios posteriores.
 
 ## Seguridad
 

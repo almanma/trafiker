@@ -98,7 +98,7 @@ supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base
 ```
 Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
 
-Las pruebas del repositorio de Supabase (`web/src/datos/`) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
+Las pruebas del repositorio de Supabase (`web/src/datos/`) y del cálculo del criterio en el servidor (`web/src/servicios/`) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
 ```bash
 cd web && npm run test:base
 ```
@@ -113,6 +113,14 @@ Para probar la app con la base local y login de verdad, pon `DATA_SOURCE=supabas
 ```bash
 npm run probar:acceso    # con la app corriendo en modo supabase (BASE=http://localhost:3002 para otro puerto)
 ```
+
+Para comparar Hoy entre las dos fuentes (mismos hechos, orden y nivel, a 1280 y 360 px), corre la app primero con mocks y después con supabase, y en cada caso:
+```bash
+FUENTE=mocks npm run probar:hoy      # guarda capturas/hoy-mocks.json
+FUENTE=supabase npm run probar:hoy   # guarda capturas/hoy-supabase.json, revisa qué baja al navegador y compara
+```
+
+Con `DATA_SOURCE=supabase`, los radares todavía no se guardan en la base desde la app: crear o cambiar uno muestra un aviso y no cambia nada.
 
 Los clientes de Supabase están en `web/src/lib/supabase/`. El de administrador (`admin.ts`) usa la service role y lleva `import "server-only"`: si un componente del navegador lo importa, `npx next build` falla.
 

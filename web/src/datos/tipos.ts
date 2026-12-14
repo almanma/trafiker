@@ -1,4 +1,5 @@
-import type { NotaComun, Nivel } from "@/dominio/criterio";
+import type { Radar } from "@/components/shell/Estado";
+import type { Motivo, NotaComun, Nivel } from "@/dominio/criterio";
 import type { Medio, Noticia, SerieTema, Verificacion } from "@/mocks/tipos";
 
 /**
@@ -27,7 +28,12 @@ export interface Entrada {
   notaId: string;
   nivel: Nivel;
   entroPor: string;
+  /** Motivos completos: solo para administradoras. Una cuenta de cliente no los recibe. */
+  motivos?: Motivo[];
 }
+
+/** Quién pide: una cuenta de cliente no recibe lo que su radar tiene apagado. */
+export type RolLectura = "admin" | "cliente";
 
 export interface DatosHoy {
   brief: BriefDelDia;
@@ -47,5 +53,7 @@ export interface DatosHoy {
 
 export interface Repositorio {
   /** Datos de Hoy para un radar. Sin radarId: el primero que la cuenta puede ver. null = no hay radar. */
-  hoy(opciones?: { radarId?: string }): Promise<DatosHoy | null>;
+  hoy(opciones?: { radarId?: string; rol?: RolLectura }): Promise<DatosHoy | null>;
+  /** Radares que la cuenta puede ver, en el orden del selector. */
+  radares(): Promise<Radar[]>;
 }
