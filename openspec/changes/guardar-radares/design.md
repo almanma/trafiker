@@ -145,3 +145,11 @@ Una migración agrega a `topics` los 16 temas del asistente que faltan, con su g
 
 - **`private.radar_de_ruta(ruta)`** saca el id del radar de la primera carpeta de la ruta, y devuelve vacío si no es un id válido. Así una ruta rara (`cualquier-cosa/logo.png`) no rompe la regla con un error: simplemente no da permiso.
 - **Los límites los aplica Storage** (150 KB, PNG, JPG o WebP), además de la revisión que ya hace la pantalla.
+
+### Grupo 4
+
+- **La lógica y las acciones van separadas.** `servicios/radares.ts` guarda, archiva y crea clientes con las conexiones que recibe (así se prueba contra la base local con cada cuenta); las acciones del servidor (`guardarRadar`, `archivarRadar`, `restaurarRadar`, `crearCliente`) están en `servicios/acciones.ts`, revisan que la cuenta sea administradora y les pasan la sesión.
+- **Archivar sin permiso no da error en la base: no cambia ninguna fila.** Las reglas filtran sin avisar, así que si el `update` no devuelve filas, la acción responde «sin permiso».
+- **El logo:** una imagen nueva (incrustada) se sube a `logos/<radar>/logo.<ext>` y borra la de otra extensión; si la vista ya no tiene logo, se borra el archivo; si llega el enlace firmado del logo que ya estaba, no se toca. El enlace firmado dura una hora y se pone después de `normalizarVista`.
+- **Los temas se leen en el orden del catálogo.** La base no guarda un orden para los temas de un radar, y sin esto salían en un orden distinto en cada lectura.
+- **El cliente de la agencia se crea con el id generado antes**, por la misma razón que el radar (grupo 2). Un nombre repetido en la misma agencia responde «Ya existe un cliente llamado…».

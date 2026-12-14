@@ -13,4 +13,7 @@ export const repositorioMocks: Repositorio = {
   async radares() {
     return [radarEjemplo];
   },
+  async clientes() {
+    return [];
+  },
 };

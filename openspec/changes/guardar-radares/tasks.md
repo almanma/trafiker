@@ -32,12 +32,12 @@ Todo corre en la **base local**. Nada sube al proyecto remoto dentro de estas ta
 
 ## 4. Servidor
 
-- [ ] 4.1 Escribir en `web/src/dominio/radarGuardado.ts` la conversión del `Radar` de la pantalla a lo que recibe `guardar_radar`, y su validación con `zod` (D7). Verificar con Vitest que el radar de ejemplo pasa la validación y que una postura de 501 caracteres o un tema desconocido no pasan.
-- [ ] 4.2 Escribir las acciones de `web/src/servicios/radares.ts`: `guardarRadar` (con recálculo), `archivarRadar`, `restaurarRadar`, `crearCliente` y la subida del logo al guardar (D2, D5, D6). Verificar con `npm run test:base`:
+- [x] 4.1 Escribir en `web/src/dominio/radarGuardado.ts` la conversión del `Radar` de la pantalla a lo que recibe `guardar_radar`, y su validación con `zod` (D7). Verificar con Vitest que el radar de ejemplo pasa la validación y que una postura de 501 caracteres o un tema desconocido no pasan.
+- [x] 4.2 Escribir las acciones de `web/src/servicios/radares.ts`: `guardarRadar` (con recálculo), `archivarRadar`, `restaurarRadar`, `crearCliente` y la subida del logo al guardar (D2, D5, D6). Verificar con `npm run test:base`:
   - guardar el radar de ejemplo y volver a leerlo con `leerRadares` devuelve el mismo radar;
   - agregar el actor «Concejo de Bogotá» al radar de Antioquia suma notas en Hoy de ese radar;
   - una cuenta de cliente recibe `sin-permiso`.
-- [ ] 4.3 Leer en `web/src/datos/supabase.ts` los clientes de la agencia, los radares archivados (solo para la admin), la versión de cada radar y la dirección firmada del logo. Verificar con `npm run test:base` que el cliente A no recibe radares archivados ni clientes ajenos.
+- [x] 4.3 Leer en `web/src/datos/supabase.ts` los clientes de la agencia, los radares archivados (solo para la admin), la versión de cada radar y la dirección firmada del logo. Verificar con `npm run test:base` que el cliente A no recibe radares archivados ni clientes ajenos.
 
 ## 5. Pantallas
 

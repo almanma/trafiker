@@ -98,6 +98,12 @@ export interface Radar {
   vista: VistaRadar;
   /** Radar de muestra que trae el prototipo. */
   ejemplo?: boolean;
+  /** Archivado: no sale en el selector; se puede restaurar. Solo lo ve una administradora. */
+  archivado?: boolean;
+  /** Con base de datos: cliente al que pertenece el radar. */
+  clienteId?: string;
+  /** Con base de datos: versión leída (`updated_at`), para no pisar lo que guardó otra persona. */
+  version?: string;
 }
 
 /* Formato v2: { radares, activo }, con el radar de ejemplo incluido (así su vista

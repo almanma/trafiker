@@ -54,6 +54,13 @@ export interface DatosHoy {
 export interface Repositorio {
   /** Datos de Hoy para un radar. Sin radarId: el primero que la cuenta puede ver. null = no hay radar. */
   hoy(opciones?: { radarId?: string; rol?: RolLectura }): Promise<DatosHoy | null>;
-  /** Radares que la cuenta puede ver, en el orden del selector. */
+  /** Radares que la cuenta puede ver, en el orden del selector. A una administradora también le llegan los archivados. */
   radares(): Promise<Radar[]>;
+  /** Clientes de la agencia (para el asistente). A una cuenta de cliente no le llega ninguno. */
+  clientes(): Promise<ClienteAgencia[]>;
+}
+
+export interface ClienteAgencia {
+  id: string;
+  nombre: string;
 }

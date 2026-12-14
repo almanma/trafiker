@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { briefs as edicionesBrief } from "@/app/onboarding/opciones";
+import { briefs as edicionesBrief, gruposTemas } from "@/app/onboarding/opciones";
 import type { Radar } from "@/components/shell/Estado";
 import { normalizarVista, visibleParaUsuario, type BloqueHoy, type IdElemento, type IdSeccion } from "@/components/shell/catalogo";
 import { ordenar, TERRITORIO_NACIONAL, type Motivo, type NotaEvaluada, type Relacion } from "@/dominio/criterio";
@@ -256,6 +256,15 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
     async radares() {
       return leerRadares(db);
     },
+    async clientes() {
+      /* Las reglas solo le dejan ver a una administradora los clientes de su agencia; a un cliente, ninguno. */
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) return [];
+      const agencias = datos(await db.from("memberships").select("organization_id").eq("user_id", user.id).eq("rol", "admin").not("organization_id", "is", null), "la agencia");
+      if (!agencias.length) return [];
+      const ids = agencias.map((a) => a.organization_id!);
+      return datos(await db.from("clients").select("id, nombre").in("organization_id", ids).order("nombre"), "los clientes");
+    },
   };
 }
 
@@ -292,7 +301,7 @@ const nombreEdicion = (e: string) => edicionesBrief.find((b) => b.id === e)?.nom
 /** Los radares que la cuenta puede ver, en la forma de la interfaz. Lo privado llega vacío a un cliente. */
 async function leerRadares(db: Cliente): Promise<Radar[]> {
   const filas = datos(
-    await db.from("radars").select("id, nombre, protagonista, objetivo, tamano, roles, ediciones, nombre_cliente, es_ejemplo, created_at").order("es_ejemplo", { ascending: false }).order("created_at"),
+    await db.from("radars").select("id, client_id, nombre, protagonista, objetivo, tamano, roles, ediciones, nombre_cliente, logo_path, es_ejemplo, archived_at, created_at, updated_at").order("es_ejemplo", { ascending: false }).order("created_at"),
     "los radares",
   );
   if (!filas.length) return [];
@@ -310,7 +319,8 @@ async function leerRadares(db: Cliente): Promise<Radar[]> {
   const de = <T extends { radar_id: string }>(lista: T[], id: string) => lista.filter((x) => x.radar_id === id);
   const fActores = datos(actores, "los actores");
   const fSecciones = datos(secciones, "la vista");
-  return filas.map((r) => {
+  const logos = await enlacesDeLogos(db, filas.flatMap((r) => (r.logo_path ? [r.logo_path] : [])));
+  const radares = filas.map((r) => {
     const terr = de(datos(territorios, "los territorios"), r.id).map((t) => t.territory_id);
     const todos = terr.length >= departamentos.length;
     const relaciones: Record<string, Relacion> = {};
@@ -333,7 +343,9 @@ async function leerRadares(db: Cliente): Promise<Radar[]> {
       objetivo: r.objetivo ?? "",
       tamano: r.tamano ?? "",
       roles: r.roles ?? "",
-      temas: de(datos(temas, "los temas"), r.id).flatMap((t) => (t.topics ? [t.topics.nombre] : [])),
+      temas: de(datos(temas, "los temas"), r.id)
+        .flatMap((t) => (t.topics ? [t.topics.nombre] : []))
+        .sort((a, b) => ordenTema(a) - ordenTema(b)),
       actores: de(fActores, r.id).map((a) => a.nombre),
       relaciones,
       lecturas: lect.filter((l) => l.media).map((l) => `${l.media!.slug}:${l.canal}`),
@@ -354,8 +366,30 @@ async function leerRadares(db: Cliente): Promise<Radar[]> {
         r.protagonista ?? "",
       ),
       ejemplo: r.es_ejemplo || undefined,
+      archivado: r.archived_at ? true : undefined,
+      clienteId: r.client_id,
+      version: r.updated_at,
     } satisfies Radar;
   });
+  /* El logo va después de `normalizarVista`, que solo acepta imágenes incrustadas: aquí es un enlace firmado. */
+  return radares.map((r, i) => {
+    const enlace = filas[i].logo_path && logos.get(filas[i].logo_path!);
+    return enlace ? { ...r, vista: { ...r.vista, logo: enlace } } : r;
+  });
+}
+
+/** La base no guarda el orden de los temas: se muestran en el orden del catálogo. */
+const posicionTema = new Map(gruposTemas.flatMap((g) => g.temas).map((t, i) => [t, i]));
+const ordenTema = (t: string) => posicionTema.get(t) ?? posicionTema.size;
+
+/** Una hora: lo que dura la página abierta sin recargar. */
+const VIGENCIA_LOGO = 60 * 60;
+
+/** Enlaces firmados de los logos (la carpeta es privada). Si uno falla, el radar sigue sin logo. */
+async function enlacesDeLogos(db: Cliente, rutas: string[]): Promise<Map<string, string>> {
+  if (!rutas.length) return new Map();
+  const { data } = await db.storage.from("logos").createSignedUrls(rutas, VIGENCIA_LOGO);
+  return new Map((data ?? []).flatMap((x) => (x.path && x.signedUrl && !x.error ? [[x.path, x.signedUrl] as [string, string]] : [])));
 }
 
 /** Series de notas por tema (fuente «medios»): 24 horas y 30 días que terminan el día del brief. */
