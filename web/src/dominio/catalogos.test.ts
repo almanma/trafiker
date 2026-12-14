@@ -8,6 +8,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { catalogo } from "@/components/shell/catalogo";
+import { gruposTemas } from "@/app/onboarding/opciones";
+import { slugTema } from "./temas";
 import { departamentos } from "./territorios";
 
 type Valor = string | number | boolean | null;
@@ -80,5 +82,12 @@ describe("Catálogos de la base iguales a los del código", () => {
       ...s.funciones.map((f, j) => ({ id: f.id, tipo: s.id === "/hoy" ? "bloque_hoy" : "funcion", seccion_id: s.id, nombre: f.nombre, ayuda: f.ayuda ?? null, es_vista: f.vista, orden: j + 1 })),
     ]);
     expect(enBase).toEqual(esperado);
+  });
+
+  it("topics tiene los mismos temas que el asistente (gruposTemas), con su grupo", () => {
+    const enBase = filas("topics");
+    const esperado = gruposTemas.flatMap((g) => g.temas.map((t) => ({ slug: slugTema(t), nombre: t, grupo: g.grupo })));
+    expect(enBase).toEqual(esperado);
+    expect(new Set(enBase.map((t) => t.slug)).size).toBe(enBase.length);
   });
 });
