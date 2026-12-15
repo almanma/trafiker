@@ -12,6 +12,7 @@
     "test:base": "PRUEBAS_BASE=1 vitest run --no-file-parallelism src/datos src/servicios",
     "probar:acceso": "tsx scripts/probar-acceso.ts",
     "probar:hoy": "tsx scripts/probar-hoy.ts",
+    "probar:pantallas": "tsx scripts/probar-pantallas.ts",
     "probar:escenarios": "tsx scripts/probar-escenarios.ts"
   },
   "dependencies": {

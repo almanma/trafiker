@@ -26,11 +26,11 @@
 
 ## 4. Verificación
 
-- [ ] 4.1 Escribir `web/scripts/probar-pantallas.ts` (`npm run probar:pantallas`): guarda en JSON lo que ven Matriz, Verificación, Tendencias y Medios con cada fuente, como administradora y como cliente A, a 1280 y 360 px, y los compara. Con supabase, revisa que no viajen datos de lo apagado (D8). Correrlo con las dos fuentes y comprobar que todo coincide.
-- [ ] 4.2 Sumar a `web/scripts/probar-escenarios.ts` los escenarios de las specs: la Matriz sigue al radar, «Ver como usuario» igual al cliente, ficha ajena, paleta del radar, función y sección apagadas que no viajan, Semana después de guardar. Correrlo con las dos fuentes.
-- [ ] 4.3 Comprobar que `probar:acceso`, `probar:hoy` y `probar:escenarios` siguen pasando con las dos fuentes. Verificar con los scripts.
-- [ ] 4.4 Actualizar `CONTRIBUTING.md`: de dónde lee cada pantalla, el filtro por radar y `probar:pantallas`. Verificar que los pasos se pueden seguir tal como están escritos.
-- [ ] 4.5 Correr `npm run lint`, `npm test`, `npm run test:base`, `supabase test db`, `openspec validate --all` y, al final, `npx next build` dentro de `web/`. Verificar que todo pasa.
+- [x] 4.1 Escribir `web/scripts/probar-pantallas.ts` (`npm run probar:pantallas`): guarda en JSON lo que ven Matriz, Verificación, Tendencias y Medios con cada fuente, como administradora y como cliente A, a 1280 y 360 px, y los compara. Con supabase, revisa que no viajen datos de lo apagado (D8). Correrlo con las dos fuentes y comprobar que todo coincide.
+- [x] 4.2 Sumar a `web/scripts/probar-escenarios.ts` los escenarios de las specs: la Matriz sigue al radar, «Ver como usuario» igual al cliente, ficha ajena, paleta del radar, función y sección apagadas que no viajan, Semana después de guardar. Correrlo con las dos fuentes.
+- [x] 4.3 Comprobar que `probar:acceso`, `probar:hoy` y `probar:escenarios` siguen pasando con las dos fuentes. Verificar con los scripts.
+- [x] 4.4 Actualizar `CONTRIBUTING.md`: de dónde lee cada pantalla, el filtro por radar y `probar:pantallas`. Verificar que los pasos se pueden seguir tal como están escritos.
+- [x] 4.5 Correr `npm run lint`, `npm test`, `npm run test:base`, `supabase test db`, `openspec validate --all` y, al final, `npx next build` dentro de `web/`. Verificar que todo pasa.
 
 ## Workflow follow-up
 

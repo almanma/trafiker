@@ -6,7 +6,9 @@
  * coincidencias y selector de radares del cliente. Y los de `guardar-radares`:
  * borrador con «Guardar cambios» y «Descartar», aviso antes de salir, conflicto
  * entre dos administradoras, archivar y restaurar, logo, asistente con cliente,
- * Hoy después de guardar y Calibrar guardado.
+ * Hoy después de guardar y Calibrar guardado. Y los de `pantallas-en-la-base`:
+ * la Matriz sigue al radar, «Ver como usuario» igual al cliente, ficha ajena y
+ * Semana después de guardar (lo apagado que no viaja lo revisa `probar:pantallas`).
  *
  * Uso (base local arrancada; la app en el puerto de BASE):
  *   DATA_SOURCE=mocks npm run dev      →  FUENTE=mocks npm run probar:escenarios
@@ -86,6 +88,24 @@ async function notasPaleta(p: Page) {
   await p.keyboard.press("Escape");
   return titulares.map((t) => t.trim());
 }
+/** Hechos de la Matriz (pestaña «Matriz»): el titular de cada fila. */
+async function filasMatriz(p: Page) {
+  await p.goto(`${BASE}/matriz`);
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("tab", { name: /^Matriz/ }).click();
+  const grid = p.locator('[aria-label^="Cobertura por hecho"]');
+  await grid.waitFor({ timeout: 15000 });
+  return (await grid.locator("button.line-clamp-2").allInnerTexts()).map((t) => t.trim());
+}
+/** Total de notas de la semana actual en la pestaña Semana de Tendencias. */
+async function totalSemana(p: Page) {
+  await p.goto(`${BASE}/tendencias`);
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("tab", { name: /^Semana/ }).click();
+  await p.locator("#titulo-semana").waitFor({ timeout: 15000 });
+  const totales = await p.locator('table[aria-labelledby="titulo-semana"] tbody tr td:last-child span.font-semibold.tabular').allInnerTexts();
+  return totales.reduce((s, t) => s + Number(t), 0);
+}
 async function atajo(p: Page, tecla: string) {
   await principal(p).click({ position: { x: 5, y: 5 } });
   await p.keyboard.press("g");
@@ -127,6 +147,9 @@ async function escenariosComunes(b: Browser, prep: (p: Page) => Promise<void>, q
     const enPaleta = await notasPaleta(p);
     revisar(enPaleta.some((t) => t.startsWith("El Concejo de Bogotá aplaza")), `${quien} admin: la paleta ofrece las notas del radar de Bogotá (${enPaleta.length})`);
     revisar(!enPaleta.some((t) => /Cali/.test(t)), `${quien} admin: la paleta del radar de Bogotá no ofrece notas de Cali`);
+    /* La Matriz sigue al radar activo (Bogotá): sus hechos, ninguno de Cali. */
+    const matriz = await filasMatriz(p);
+    revisar(matriz.some((t) => t.startsWith("El Concejo de Bogotá aplaza")) && !matriz.some((t) => /Cali/.test(t)), `${quien} admin: la Matriz del radar de Bogotá muestra sus hechos y ninguno de Cali (${matriz.length})`);
     await p.goto(`${BASE}/admin`);
     await p.waitForLoadState("networkidle");
     const config = await principal(p).evaluate((m) => (m as HTMLElement).innerText + " " + [...m.querySelectorAll("input, textarea, select")].map((i) => (i as HTMLInputElement).value).join(" "));
@@ -148,6 +171,60 @@ async function escenariosComunes(b: Browser, prep: (p: Page) => Promise<void>, q
     revisar(!paleta.includes("verificación") && !paleta.includes("matriz"), `${quien} usuario: la paleta no ofrece Verificación ni Matriz (apagadas)`);
     revisar((await atajo(p, "m")) === "/hoy", `${quien} usuario: G y luego M no cambia la pantalla`);
     revisar((await atajo(p, "t")) === "/tendencias", `${quien} usuario: G y luego T sí lleva a Tendencias (prendida)`);
+    await c.close();
+  }
+}
+
+/* ───────── pantallas-en-la-base (solo con la base: cuentas y radares del servidor) ───────── */
+
+const titularesDelDia = (radar: string) => sql(`select s.titular from public.radar_story_matches m join public.stories s on s.id = m.story_id where m.radar_id = '${radar}' and s.fecha = '2026-11-24'`).sort();
+
+async function escenariosPantallas(b: Browser) {
+  /* Cambiar de radar cambia la Matriz */
+  {
+    const { c, p } = await nueva(b, "admin");
+    await entrar(p, "admin@trafiker.test");
+    await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    const bogota = await filasMatriz(p);
+    await p.getByRole("button", { name: "Radar", exact: true }).click();
+    await p.locator("[data-radix-popper-content-wrapper]").getByText("Radar de ejemplo · Antioquia").click();
+    await p.waitForLoadState("networkidle");
+    const antioquia = await filasMatriz(p);
+    revisar(JSON.stringify([...bogota].sort()) === JSON.stringify(titularesDelDia(RADAR_A)), `supabase: la Matriz de Bogotá trae justo los hechos que entraron a ese radar (${bogota.length})`);
+    revisar(JSON.stringify([...antioquia].sort()) === JSON.stringify(titularesDelDia(RADAR_B)), `supabase: al cambiar a Antioquia, la Matriz trae los hechos de ese radar (${antioquia.length})`);
+    await c.close();
+  }
+
+  /* «Ver como usuario» es lo que ve el cliente: con la Matriz prendida un momento en el radar de Bogotá */
+  const inicio = sql("select now()")[0];
+  try {
+    sql(`update public.radar_sections set visible = true where radar_id = '${RADAR_A}' and element_id = '/matriz'`);
+    const comoUsuario = await nueva(b, "usuario");
+    await entrar(comoUsuario.p, "admin@trafiker.test");
+    await comoUsuario.c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    const vistaAdmin = await filasMatriz(comoUsuario.p);
+    await comoUsuario.c.close();
+    const cliente = await nueva(b);
+    await entrar(cliente.p, "cliente-a@trafiker.test");
+    const vistaCliente = await filasMatriz(cliente.p);
+    await cliente.c.close();
+    revisar(vistaCliente.length > 0 && JSON.stringify(vistaAdmin) === JSON.stringify(vistaCliente), `supabase: «Ver como usuario» en la Matriz de Bogotá muestra lo mismo que la cuenta del cliente A (${vistaCliente.length} hechos)`);
+  } finally {
+    sql(`update public.radar_sections set visible = false where radar_id = '${RADAR_A}' and element_id = '/matriz'`);
+    sql(`delete from public.audit_log where tabla = 'radar_sections' and created_at >= '${inicio}'`);
+  }
+
+  /* Ficha de una nota ajena: el cliente B, por su dirección, una nota que solo entró al radar de Bogotá */
+  {
+    const { c, p } = await nueva(b);
+    await entrar(p, "cliente-b@trafiker.test");
+    const recibido: string[] = [];
+    p.on("response", async (r) => recibido.push(await r.text().catch(() => "")));
+    await p.goto(`${BASE}/noticia/cupo-endeudamiento-bogota`);
+    await p.waitForLoadState("networkidle");
+    const titular = "aplaza otra vez el cupo de endeudamiento";
+    revisar(/Esta página no está en el radar/.test(await textoHoy(p)), "supabase: el cliente B abre una nota del radar de Bogotá y ve el aviso de que no existe");
+    revisar(!recibido.some((t) => t.includes(titular)), "supabase: y su navegador no recibe ningún dato de esa nota");
     await c.close();
   }
 }
@@ -387,15 +464,19 @@ async function escenariosGuardar(b: Browser, base: boolean) {
     await c.addCookies([{ name: "trafiker-radar", value: RADAR_B, url: BASE }]);
     await abrirHoy(p);
     const antes = await hechosClave(p);
+    const semanaAntes = await totalSemana(p);
     await abrirAdmin(p);
     await agregarClave(p, "Concejo de Bogotá");
     await guardarCambios(p);
     await abrirHoy(p);
     const despues = await hechosClave(p);
     revisar(despues.length > antes.length, `supabase: después de guardar, Hoy de Antioquia trae las notas del Concejo de Bogotá (${antes.length} → ${despues.length})`);
+    const semanaDespues = await totalSemana(p);
+    revisar(semanaDespues > semanaAntes, `supabase: y la pestaña Semana también cuenta las notas nuevas (${semanaAntes} → ${semanaDespues})`);
     await abrirAdmin(p);
     await p.getByRole("button", { name: "Quitar Concejo de Bogotá" }).click();
     await guardarCambios(p);
+    revisar((await totalSemana(p)) === semanaAntes, `supabase: al quitarla, Semana vuelve a ${semanaAntes}`);
     revisar(sql(`select count(*) from public.radar_story_matches where radar_id = '${RADAR_B}'`)[0] === "6", "supabase: y quitarla devuelve el radar a sus 6 notas");
     await c.close();
   }
@@ -573,6 +654,8 @@ async function main() {
       revisar((await atajo(p, "v")) === "/hoy", "cliente A: G y luego V no cambia la pantalla");
       await c.close();
     }
+
+    await escenariosPantallas(b);
 
     const inicio = sql("select now()")[0];
     try {
