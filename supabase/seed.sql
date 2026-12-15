@@ -6,6 +6,7 @@
 -- en el proyecto remoto y nunca se suben allá. Para entrar a la app local:
 --
 --   administradora   admin@trafiker.test      RhbWNAMxSItwi0YL32UC
+--   administradora 2 admin-2@trafiker.test    16O7Rz0AnZnv0LrTeGRG
 --   cliente A         cliente-a@trafiker.test  epReOMPORtTztX1j-AOr
 --   cliente B         cliente-b@trafiker.test  tFPe4N64g3Mr-q6MThT6
 --
@@ -32,6 +33,7 @@ select
   '', '', '', ''
 from (values
   ('00000000-0000-4000-8000-0000000ad001'::uuid, 'admin@trafiker.test', 'RhbWNAMxSItwi0YL32UC', 'Administradora de prueba'),
+  ('00000000-0000-4000-8000-0000000ad002'::uuid, 'admin-2@trafiker.test', '16O7Rz0AnZnv0LrTeGRG', 'Administradora 2 de prueba'),
   ('00000000-0000-4000-8000-0000000c1a01'::uuid, 'cliente-a@trafiker.test', 'epReOMPORtTztX1j-AOr', 'Cliente A de prueba'),
   ('00000000-0000-4000-8000-0000000c1b01'::uuid, 'cliente-b@trafiker.test', 'tFPe4N64g3Mr-q6MThT6', 'Cliente B de prueba')
 ) as c (id, email, clave, nombre);
@@ -44,5 +46,6 @@ where u.email like '%@trafiker.test';
 -- Quién entra a qué.
 insert into public.memberships (user_id, organization_id, client_id, rol) values
   ('00000000-0000-4000-8000-0000000ad001', '00000000-0000-4000-8000-00000000a001', null, 'admin'),
+  ('00000000-0000-4000-8000-0000000ad002', '00000000-0000-4000-8000-00000000a001', null, 'admin'),
   ('00000000-0000-4000-8000-0000000c1a01', null, '00000000-0000-4000-8000-00000000c00a', 'cliente'),
   ('00000000-0000-4000-8000-0000000c1b01', null, '00000000-0000-4000-8000-00000000c00b', 'cliente');

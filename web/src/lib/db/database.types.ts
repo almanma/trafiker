@@ -279,14 +279,14 @@ isOneToOne: false
                   ]
                 },"media": {
                   Row: {
-                    "activo": boolean,"alcance": Database["public"]['Enums']["alcance"] | null,"created_at": string,"feed": string | null,"fuente_tipo": Database["public"]['Enums']["fuente_tipo"],"id": string,"inicial": string | null,"linea": Database["public"]['Enums']["linea_editorial"],"linea_es_ejemplo": boolean,"linea_validada_at": string | null,"linea_validada_por": string | null,"nombre": string,"region": string | null,"slug": string,"updated_at": string
+                    "activo": boolean,"alcance": Database["public"]['Enums']["alcance"] | null,"created_at": string,"created_by": string | null,"feed": string | null,"fuente_tipo": Database["public"]['Enums']["fuente_tipo"],"id": string,"inicial": string | null,"linea": Database["public"]['Enums']["linea_editorial"],"linea_es_ejemplo": boolean,"linea_validada_at": string | null,"linea_validada_por": string | null,"nombre": string,"region": string | null,"slug": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activo"?: boolean,"alcance"?: Database["public"]['Enums']["alcance"] | null,"created_at"?: string,"feed"?: string | null,"fuente_tipo": Database["public"]['Enums']["fuente_tipo"],"id"?: string,"inicial"?: string | null,"linea"?: Database["public"]['Enums']["linea_editorial"],"linea_es_ejemplo"?: boolean,"linea_validada_at"?: string | null,"linea_validada_por"?: string | null,"nombre": string,"region"?: string | null,"slug": string,"updated_at"?: string
+                    "activo"?: boolean,"alcance"?: Database["public"]['Enums']["alcance"] | null,"created_at"?: string,"created_by"?: string | null,"feed"?: string | null,"fuente_tipo": Database["public"]['Enums']["fuente_tipo"],"id"?: string,"inicial"?: string | null,"linea"?: Database["public"]['Enums']["linea_editorial"],"linea_es_ejemplo"?: boolean,"linea_validada_at"?: string | null,"linea_validada_por"?: string | null,"nombre": string,"region"?: string | null,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "activo"?: boolean,"alcance"?: Database["public"]['Enums']["alcance"] | null,"created_at"?: string,"feed"?: string | null,"fuente_tipo"?: Database["public"]['Enums']["fuente_tipo"],"id"?: string,"inicial"?: string | null,"linea"?: Database["public"]['Enums']["linea_editorial"],"linea_es_ejemplo"?: boolean,"linea_validada_at"?: string | null,"linea_validada_por"?: string | null,"nombre"?: string,"region"?: string | null,"slug"?: string,"updated_at"?: string
+                    "activo"?: boolean,"alcance"?: Database["public"]['Enums']["alcance"] | null,"created_at"?: string,"created_by"?: string | null,"feed"?: string | null,"fuente_tipo"?: Database["public"]['Enums']["fuente_tipo"],"id"?: string,"inicial"?: string | null,"linea"?: Database["public"]['Enums']["linea_editorial"],"linea_es_ejemplo"?: boolean,"linea_validada_at"?: string | null,"linea_validada_por"?: string | null,"nombre"?: string,"region"?: string | null,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -408,6 +408,32 @@ isOneToOne: false
       columns: ["radar_id"]
 isOneToOne: false
       referencedRelation: "radars"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"radar_calibration": {
+                  Row: {
+                    "radar_id": string,"responsable_id": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "radar_id": string,"responsable_id"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "radar_id"?: string,"responsable_id"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "radar_calibration_radar_id_fkey"
+      columns: ["radar_id"]
+isOneToOne: true
+      referencedRelation: "radars"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "radar_calibration_responsable_id_fkey"
+      columns: ["responsable_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -867,7 +893,59 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "fecha_colombia":
+            "agregar_medio":
+{ Args: { "p_feed": string,"p_nombre": string,"p_region": string,"p_tipo": Database["public"]['Enums']["fuente_tipo"] }; Returns: {
+              "activo": boolean,
+"alcance": Database["public"]['Enums']["alcance"] | null,
+"created_at": string,
+"created_by": string | null,
+"feed": string | null,
+"fuente_tipo": Database["public"]['Enums']["fuente_tipo"],
+"id": string,
+"inicial": string | null,
+"linea": Database["public"]['Enums']["linea_editorial"],
+"linea_es_ejemplo": boolean,
+"linea_validada_at": string | null,
+"linea_validada_por": string | null,
+"nombre": string,
+"region": string | null,
+"slug": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "media"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"convertir_en_idea":
+{ Args: { "p_radar": string,"p_story": string }; Returns: {
+              "angulo": string | null,
+"columna": Database["public"]['Enums']["idea_columna"],
+"confianza": number | null,
+"created_at": string,
+"created_by": string | null,
+"dato_fuente": string | null,
+"dato_texto": string | null,
+"dato_url": string | null,
+"duracion": string | null,
+"formato": Database["public"]['Enums']["idea_formato"],
+"gancho": string | null,
+"guion": (string)[],
+"id": string,
+"radar_id": string,
+"story_id": string | null,
+"titulo": string,
+"tono": string | null,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "content_ideas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"fecha_colombia":
 { Args: { "momento": string }; Returns: string
                            },
 "guardar_radar":

@@ -154,6 +154,10 @@ describe.skipIf(!activa)("guardar radares en la base (base local con seed)", () 
     const leido = await radar(admin, r.id);
     expect(leido).toMatchObject({ nombre: "Radar nuevo de prueba", clienteId: c.id, actores: base.actores, temas: base.temas });
     expect(await notas(r.id)).toBe(6);
+    // Quien lo crea queda como responsable de calibrarlo (escrituras-en-la-base, D1).
+    const { data: k } = await servidor().from("radar_calibration").select("responsable_id").eq("radar_id", r.id).single();
+    const { data: yo } = await admin.auth.getUser();
+    expect(k?.responsable_id).toBe(yo.user?.id);
   });
 
   it("el logo se sube a la carpeta privada, se lee con un enlace firmado y se puede quitar", async () => {

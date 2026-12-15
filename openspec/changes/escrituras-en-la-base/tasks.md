@@ -2,24 +2,24 @@
 
 ## 1. La base de datos
 
-- [ ] 1.1 Escribir la migración `escrituras` con la responsable de calibrar (D1): la tabla `radar_calibration` con RLS solo para administradoras del radar y con el trigger de auditoría, `private.es_responsable(radar)`, y el relleno con `radars.created_by` para los radares que ya existen. Verificar con `supabase db reset` y una prueba pgTAP que una cuenta de cliente no lee la responsable y que el cambio queda en `audit_log`.
-- [ ] 1.2 En la misma migración, pasar `calibration_marks` a una marca por nota y radar, con sus políticas (D2): leer, cualquier administradora del radar; escribir, solo la responsable y a su nombre. Verificar con pgTAP que:
+- [x] 1.1 Escribir la migración `escrituras` con la responsable de calibrar (D1): la tabla `radar_calibration` con RLS solo para administradoras del radar y con el trigger de auditoría, `private.es_responsable(radar)`, y el relleno con `radars.created_by` para los radares que ya existen. Verificar con `supabase db reset` y una prueba pgTAP que una cuenta de cliente no lee la responsable y que el cambio queda en `audit_log`.
+- [x] 1.2 En la misma migración, pasar `calibration_marks` a una marca por nota y radar, con sus políticas (D2): leer, cualquier administradora del radar; escribir, solo la responsable y a su nombre. Verificar con pgTAP que:
   - otra administradora no puede marcar;
   - un cliente no lee marcas;
   - si la responsable deja de ser administradora, nadie marca;
   - una marca cambiada queda a nombre de quien la cambió.
-- [ ] 1.3 Crear `convertir_en_idea(p_radar, p_story)` (D3). Verificar con pgTAP que:
+- [x] 1.3 Crear `convertir_en_idea(p_radar, p_story)` (D3). Verificar con pgTAP que:
   - la administradora crea la idea con el titular y el primer dato clave, con su fuente y enlace;
   - el cliente la crea solo con `/ideas` e `ideas:convertir` prendidas;
   - una nota que no entró al radar se rechaza;
   - un cliente sigue sin poder hacer `insert` directo ni cambiar el título.
-- [ ] 1.4 Crear `agregar_medio(...)`, la columna `created_by` en `media`, los índices únicos de nombre y feed, y el trigger que completa quién validó la línea y apaga `linea_es_ejemplo` (D4, D5). Verificar con pgTAP que:
+- [x] 1.4 Crear `agregar_medio(...)`, la columna `created_by` en `media`, los índices únicos de nombre y feed, y el trigger que completa quién validó la línea y apaga `linea_es_ejemplo` (D4, D5). Verificar con pgTAP que:
   - la administradora agrega un medio «a validar»;
   - un repetido por nombre o por feed se rechaza;
   - un cliente no puede agregar ni cambiar la línea;
   - validar una línea guarda quién y cuándo, y deja de ser de ejemplo.
-- [ ] 1.5 Actualizar `guardar_radar` para guardar `responsable_calibracion` y crear la fila al crear un radar, rechazando a una cuenta que no sea administradora de la agencia (D1, D9). Verificar con pgTAP y con `npm run test:base` (`servicios/radares`) que un radar nuevo queda con quien lo creó y que elegir a un cliente se rechaza.
-- [ ] 1.6 Sumar al seed una segunda cuenta de administradora de prueba, con la contraseña solo en `supabase/seed.sql`, y poner a la administradora actual como responsable de los dos radares. Regenerar los tipos (`database.types.ts`) y documentar la cuenta nueva en `CONTRIBUTING.md` («Datos de ejemplo y cuentas de prueba»). Verificar con `supabase db reset` y `supabase test db`.
+- [x] 1.5 Actualizar `guardar_radar` para guardar `responsable_calibracion` y crear la fila al crear un radar, rechazando a una cuenta que no sea administradora de la agencia (D1, D9). Verificar con pgTAP y con `npm run test:base` (`servicios/radares`) que un radar nuevo queda con quien lo creó y que elegir a un cliente se rechaza.
+- [x] 1.6 Sumar al seed una segunda cuenta de administradora de prueba, con la contraseña solo en `supabase/seed.sql`, y poner a la administradora actual como responsable de los dos radares. Regenerar los tipos (`database.types.ts`) y documentar la cuenta nueva en `CONTRIBUTING.md` («Datos de ejemplo y cuentas de prueba»). Verificar con `supabase db reset` y `supabase test db`.
 
 ## 2. Calibrar en la base
 

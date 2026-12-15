@@ -83,7 +83,7 @@ Una **migración** es un archivo SQL en `supabase/migrations/` con un paso de la
 ### Datos de ejemplo y cuentas de prueba
 `supabase db reset` carga, después de las migraciones, dos archivos:
 
-- **`supabase/seed.sql`**, escrito a mano: la agencia, los dos clientes de ejemplo y tres **cuentas de prueba** (administradora, cliente A y cliente B). Los correos y las contraseñas están al comienzo del archivo. Solo existen en tu base local: no sirven en el proyecto remoto y no se suben allá.
+- **`supabase/seed.sql`**, escrito a mano: la agencia, los dos clientes de ejemplo y cuatro **cuentas de prueba**: dos administradoras, el cliente A y el cliente B. La primera administradora es la responsable de calibrar los dos radares de ejemplo; la segunda sirve para probar lo que ve otra administradora del equipo. Los correos y las contraseñas están al comienzo del archivo. Solo existen en tu base local: no sirven en el proyecto remoto y no se suben allá.
 - **`supabase/seeds/ejemplo.sql`**, **generado**: medios, hechos, verificaciones, ideas, tendencias y los dos radares, sacados de los mocks de la web. Qué hecho entra a cada radar se calcula con el mismo criterio de la app. No se edita a mano: si cambian los mocks, se regenera desde `web/`:
   ```bash
   npm run seed:generar

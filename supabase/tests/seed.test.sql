@@ -2,7 +2,7 @@
 -- Si cambian los mocks de la web, regenerar con `npm run seed:generar` y ajustar las cifras de abajo.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 -- Lo mismo que hoy muestra la web.
 select is((select count(*)::int from public.stories), 40, '40 hechos, como notasSemana');
@@ -30,11 +30,17 @@ select is_empty($$ select 1 from public.articles where char_length(extracto) > 5
 select is_empty($$ select 1 from public.stories where not es_ejemplo $$, 'todos los hechos están marcados como ejemplo');
 select is_empty($$ select 1 from public.trend_points where not es_ejemplo $$, 'todas las tendencias están marcadas como ejemplo');
 
--- Cuentas de prueba: tres, cada una con un solo acceso.
+-- Cuentas de prueba: cuatro, cada una con un solo acceso.
 select results_eq(
   $$ select u.email::text, m.rol::text from auth.users u join public.memberships m on m.user_id = u.id where u.email like '%@trafiker.test' order by 1 $$,
-  $$ values ('admin@trafiker.test', 'admin'), ('cliente-a@trafiker.test', 'cliente'), ('cliente-b@trafiker.test', 'cliente') $$,
-  'tres cuentas de prueba: administradora, cliente A y cliente B');
+  $$ values ('admin-2@trafiker.test', 'admin'), ('admin@trafiker.test', 'admin'), ('cliente-a@trafiker.test', 'cliente'), ('cliente-b@trafiker.test', 'cliente') $$,
+  'cuatro cuentas de prueba: dos administradoras, cliente A y cliente B');
+
+-- La responsable de calibrar los dos radares de ejemplo es la primera administradora.
+select results_eq(
+  $$ select r.nombre, u.email::text from public.radar_calibration k join public.radars r on r.id = k.radar_id join auth.users u on u.id = k.responsable_id order by 1 $$,
+  $$ values ('Radar de ejemplo · Antioquia', 'admin@trafiker.test'), ('Radar de ejemplo · Bogotá', 'admin@trafiker.test') $$,
+  'los radares de ejemplo tienen como responsable de calibrar a la administradora');
 
 -- Lo privado del radar nunca llega escrito para el cliente: una palabra clave solo puede
 -- aparecer en el «Entró por…» si otro motivo visible la explica (p. ej. el tema Seguridad).

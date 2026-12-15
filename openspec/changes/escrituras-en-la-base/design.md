@@ -135,3 +135,14 @@ Agregar un medio, en cambio, espera la respuesta antes de cerrar el diálogo, po
 2. El seed suma la segunda administradora y pone como responsable de los dos radares a la administradora actual.
 3. `supabase db reset`, pruebas pgTAP nuevas y `supabase test db`. Después se regeneran los tipos (`database.types.ts`).
 4. No hay datos reales que migrar. **Para volver atrás:** revertir el PR y correr `supabase db reset` en local. El proyecto remoto no se toca.
+
+## Notas de implementación
+
+### Grupo 1
+
+- **La fila de la responsable la crea un trigger al crear el radar** (`responsable_inicial`), no `guardar_radar`. Así cubre cualquier camino: la pantalla, el seed (los radares de ejemplo entran por `seeds/ejemplo.sql`, que no usa `guardar_radar`) o el servidor. `guardar_radar` solo cambia la responsable cuando el JSON trae `responsable_calibracion`. La nueva `guardar_radar` de la migración se generó a partir de la anterior, sin copiarla a mano, con el bloque de la responsable agregado.
+- **Que la responsable sea administradora de la agencia** se revisa con `private.es_admin_de_la_agencia(persona, radar)`, que sirve tanto para `es_responsable` como para validar la elección en `guardar_radar`.
+- **Validar la línea con la misma línea de ejemplo:** el trigger `validar_linea` corre cuando el `update` nombra `linea`, aunque el valor no cambie. Si la fila era de ejemplo, la deja a nombre de quien la confirmó.
+- **Seed:** la segunda cuenta es `admin-2@trafiker.test`. `README.md` y `CONTRIBUTING.md` la nombran; la contraseña está solo en `supabase/seed.sql`.
+- **Pruebas:** `supabase/tests/escrituras.test.sql` (33 pruebas) usa las cuentas del seed. Se rompieron a propósito tres protecciones, una por vez (cualquier administradora marca, «Convertir en idea» sin revisar la función, sin el trigger de la línea), y en las tres falló.
+- **El rechazo de una responsable que no es administradora** lo prueba pgTAP. Del lado de la app se prueba en el grupo 2 (tarea 2.4), cuando el radar de la pantalla lleve la responsable.
