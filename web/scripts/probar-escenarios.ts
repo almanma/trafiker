@@ -32,6 +32,8 @@ const clave = (correo: string) => seed.match(new RegExp(`${correo.replace(/\./g,
 const RADAR_A = "00000000-0000-4000-8000-00000000d00a";
 const RADAR_B = "00000000-0000-4000-8000-00000000d00b";
 const RADAR_VACIO = "00000000-0000-4000-8000-00000000d0ff";
+const ADMIN = "00000000-0000-4000-8000-0000000ad001";
+const ADMIN_2 = "00000000-0000-4000-8000-0000000ad002";
 
 /** Consulta la base local como su dueña (solo para preparar y comparar, nunca desde la app). */
 function sql(q: string): string[] {
@@ -229,6 +231,74 @@ async function escenariosPantallas(b: Browser) {
   }
 }
 
+/* ───────── escrituras-en-la-base: Calibrar ───────── */
+
+/** La primera nota de «Entraron» en Calibrar: su titular. */
+async function abrirCalibrar(p: Page) {
+  await p.goto(`${BASE}/calibrar`);
+  await p.waitForLoadState("networkidle");
+  await p.locator('ul[aria-label="Notas que entraron"] > li').first().waitFor({ timeout: 15000 });
+}
+const primeraNota = (p: Page) => p.locator('ul[aria-label="Notas que entraron"] > li').first();
+
+async function escenariosCalibrar(b: Browser) {
+  const inicio = sql("select now()")[0];
+  const conRadarA = async (correo: string) => {
+    const x = await nueva(b, "admin");
+    await entrar(x.p, correo);
+    await x.c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
+    return x;
+  };
+  try {
+    /* La responsable marca; la otra administradora ve la marca y solo mira */
+    const majo = await conRadarA("admin@trafiker.test");
+    await abrirCalibrar(majo.p);
+    const titular = (await primeraNota(majo.p).locator("p.text-cuerpo").innerText()).trim();
+    await primeraNota(majo.p).getByRole("button", { name: "Importa", exact: true }).click();
+    await primeraNota(majo.p).getByText(/^Marcó Administradora de prueba/).waitFor({ timeout: 15000 });
+    revisar(sql(`select count(*) from public.calibration_marks where radar_id = '${RADAR_A}' and valor = 'importa' and marked_by = '${ADMIN}'`)[0] === "1", "supabase: la responsable marca «Importa» y la marca queda en la base, a su nombre");
+
+    const otra = await conRadarA("admin-2@trafiker.test");
+    await abrirCalibrar(otra.p);
+    const texto = await principal(otra.p).innerText();
+    revisar(texto.includes("Calibra este radar: Administradora de prueba."), "supabase: la otra administradora ve «Calibra este radar: Administradora de prueba.»");
+    const suya = otra.p.locator('ul[aria-label="Notas que entraron"] > li', { hasText: titular }).first();
+    revisar((await suya.innerText()).includes("Marcada «Importa»") && (await suya.innerText()).includes("Marcó Administradora de prueba"), "supabase: y ve la nota marcada «Importa», con quién la marcó");
+    revisar((await otra.p.getByRole("group", { name: /¿Importa/ }).count()) === 0 && (await otra.p.getByRole("button", { name: "Aplicar" }).count()) === 0, "supabase: sin botones para marcar ni «Aplicar»");
+
+    /* Cambia la responsable en «Configurar vista»: las marcas se quedan */
+    await abrirAdmin(majo.p);
+    await majo.p.getByLabel("Responsable de calibrar").selectOption({ label: "Administradora 2 de prueba" });
+    await guardarCambios(majo.p);
+    revisar(sql(`select responsable_id from public.radar_calibration where radar_id = '${RADAR_A}'`)[0] === ADMIN_2, "supabase: elegir otra responsable en «Configurar vista» y guardar la deja en la base");
+    await abrirCalibrar(otra.p);
+    const ahora = await principal(otra.p).innerText();
+    const heredada = otra.p.locator('ul[aria-label="Notas que entraron"] > li', { hasText: titular }).first();
+    revisar(!ahora.includes("Calibra este radar:") && (await otra.p.getByRole("group", { name: /¿Importa/ }).count()) > 0, "supabase: la nueva responsable ya puede marcar");
+    revisar((await heredada.innerText()).includes("Marcó Administradora de prueba"), "supabase: y ve la marca de la responsable anterior, con su nombre");
+    await heredada.getByRole("button", { name: "No importa", exact: true }).click();
+    await heredada.getByText(/^Marcó Administradora 2 de prueba/).waitFor({ timeout: 15000 });
+    revisar(sql(`select valor || '|' || marked_by from public.calibration_marks where radar_id = '${RADAR_A}'`).join() === `no|${ADMIN_2}`, "supabase: cambiar una marca heredada la deja a nombre de la nueva responsable, sin duplicarla");
+    await majo.c.close();
+    await otra.c.close();
+
+    /* Un cliente no recibe nada de la calibración */
+    const { c, p } = await nueva(b);
+    await entrar(p, "cliente-a@trafiker.test");
+    const recibido: string[] = [];
+    p.on("response", async (r) => recibido.push(await r.text().catch(() => "")));
+    await p.goto(`${BASE}/calibrar`);
+    await p.waitForLoadState("networkidle");
+    const fuera = sql(`select s.titular from public.stories s where not exists (select 1 from public.radar_story_matches m where m.story_id = s.id and m.radar_id = '${RADAR_A}') limit 1`)[0];
+    revisar(!recibido.some((t) => t.includes(fuera) || t.includes("Marcó ") || t.includes("responsable_id")), "supabase: el cliente A entra a Calibrar y su navegador no recibe notas, marcas ni responsable");
+    await c.close();
+  } finally {
+    sql(`delete from public.calibration_marks where radar_id in ('${RADAR_A}', '${RADAR_B}')`);
+    sql(`update public.radar_calibration set responsable_id = '${ADMIN}' where radar_id in ('${RADAR_A}', '${RADAR_B}')`);
+    sql(`delete from public.audit_log where created_at >= '${inicio}'`);
+  }
+}
+
 /* ───────── guardar-radares ───────── */
 
 const CLIENTE_A = "00000000-0000-4000-8000-00000000c00a";
@@ -329,7 +399,9 @@ async function escenariosGuardar(b: Browser, base: boolean) {
   {
     const { c, p } = await admin();
     if (base) await c.addCookies([{ name: "trafiker-radar", value: RADAR_A, url: BASE }]);
-    await c.addInitScript((m) => localStorage.setItem("trafiker-calibracion-v1", JSON.stringify(m)), marcasTodas(radarPrincipal));
+    /* Con la base, las marcas son de la base (a nombre de la responsable); con mocks, del navegador. */
+    if (base) sql(`insert into public.calibration_marks (radar_id, story_id, valor, marked_by) select '${RADAR_A}', s.id, 'importa', '${ADMIN}' from public.stories s on conflict do nothing`);
+    else await c.addInitScript((m) => localStorage.setItem("trafiker-calibracion-v1", JSON.stringify(m)), marcasTodas(radarPrincipal));
     const radarCal = base ? null : radarEjemplo;
     const sugerida = radarCal ? sugerir(notasSemana, radarCal, marcasTodas(radarPrincipal)[radarPrincipal]).find((x) => x.tipo === "agregarActor") : null;
     const actor = sugerida && "actor" in sugerida ? sugerida.actor : "Gobernación de Antioquia";
@@ -358,6 +430,7 @@ async function escenariosGuardar(b: Browser, base: boolean) {
       revisar(!(await actores()).includes(actor), `${quien}: «Deshacer» lo quita y queda guardado`);
     }
     await c.close();
+    if (base) sql(`delete from public.calibration_marks where radar_id = '${RADAR_A}'`);
   }
 
   /* Archivar y restaurar, con sus marcas */
@@ -656,6 +729,7 @@ async function main() {
     }
 
     await escenariosPantallas(b);
+    await escenariosCalibrar(b);
 
     const inicio = sql("select now()")[0];
     try {

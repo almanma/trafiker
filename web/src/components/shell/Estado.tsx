@@ -15,7 +15,7 @@ import { archivarRadar as archivarEnServidor, crearCliente, guardarRadar as guar
 import type { MotivoFallo } from "@/servicios/radares";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
 import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
-import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
+import { esValorMarca, QUIEN_MARCA_EJEMPLO, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
 import { COOKIE_RADAR } from "@/lib/radarActivo";
 import type { Cuenta } from "@/lib/cuenta";
 import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, type IdElemento, type VistaRadar } from "./catalogo";
@@ -109,6 +109,8 @@ export interface Radar {
   clienteId?: string;
   /** Con base de datos: versión leída (`updated_at`), para no pisar lo que guardó otra persona. */
   version?: string;
+  /** Con base de datos, solo para administradoras: quién calibra el radar (id de su cuenta). null = nadie. */
+  responsableCalibracion?: string | null;
 }
 
 /* Formato v2: { radares, activo }, con el radar de ejemplo incluido (así su vista
@@ -224,8 +226,8 @@ function interpretarRadares(raw: string | null, radarEjemplo: Radar): { radares:
    el filtro; las marcas son el juicio de una persona sobre notas concretas. Son
    parte PRIVADA de su radar: solo se exponen las del radar activo. */
 const CLAVE_CALIBRACION = "trafiker-calibracion-v1";
-/** Mientras no haya usuarios (cambio 5), toda marca la hace «administración». */
-const QUIEN_MARCA = "administración";
+/** Con mocks (sin cuentas), toda marca la hace «administración». Con la base, las marcas no pasan por aquí. */
+const QUIEN_MARCA = QUIEN_MARCA_EJEMPLO;
 const sinMarcas: Marcas = {};
 const leerCalibracion = () => leer(CLAVE_CALIBRACION);
 

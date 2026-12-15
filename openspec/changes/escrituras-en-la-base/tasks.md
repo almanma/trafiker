@@ -23,20 +23,20 @@
 
 ## 2. Calibrar en la base
 
-- [ ] 2.1 Sumar al repositorio `calibracion(opciones)` y `administradoras()` (D6), en `tipos.ts`, `mocks.ts` y `supabase.ts`. Las notas se arman con `leerNotasComunes`. Verificar con `npm run test:base` que:
+- [x] 2.1 Sumar al repositorio `calibracion(opciones)` y `administradoras()` (D6), en `tipos.ts`, `mocks.ts` y `supabase.ts`. Las notas se arman con `leerNotasComunes`. Verificar con `npm run test:base` que:
   - una cuenta de cliente recibe `null`;
   - la administradora recibe las 40 notas, las marcas del radar activo y la responsable;
   - «Entraron», evaluado con `dominio/criterio`, coincide con `radar_story_matches` del radar.
-- [ ] 2.2 Crear la acción del servidor `marcarNota(radarId, storyId, valor)` (D2, D7). Verificar con `npm run test:base` que la responsable guarda y cambia una marca y que otra administradora recibe un error.
-- [ ] 2.3 Pasar `calibrar/page.tsx` a `pedidoDePantalla()` y `VistaCalibrar.tsx` a recibir notas, marcas y responsable por props. Con la base:
+- [x] 2.2 Crear la acción del servidor `marcarNota(radarId, storyId, valor)` (D2, D7). Verificar con `npm run test:base` que la responsable guarda y cambia una marca y que otra administradora recibe un error.
+- [x] 2.3 Pasar `calibrar/page.tsx` a `pedidoDePantalla()` y `VistaCalibrar.tsx` a recibir notas, marcas y responsable por props. Con la base:
   - marca en el acto y vuelve atrás con «No se pudo guardar la marca» si falla;
   - muestra quién puso cada marca;
   - a quien no es responsable le muestra «Calibra este radar: …», sin botones para marcar ni «Aplicar»;
   - sin responsable, muestra el aviso de la spec.
 
   Con mocks, sigue igual que hoy. Verificar en el navegador con las dos fuentes, a 1280 y 360 px.
-- [ ] 2.4 Sumar el selector «Responsable de calibrar» en «Configurar vista» (D9), guardado con «Guardar cambios». Verificar en el navegador que cambiarlo y guardar se refleja en «Calibrar criterio» de la otra administradora.
-- [ ] 2.5 Sumar a `web/scripts/probar-escenarios.ts` los escenarios de las specs `calibracion-criterio` y `configuracion-radar`:
+- [x] 2.4 Sumar el selector «Responsable de calibrar» en «Configurar vista» (D9), guardado con «Guardar cambios». Verificar en el navegador que cambiarlo y guardar se refleja en «Calibrar criterio» de la otra administradora.
+- [x] 2.5 Sumar a `web/scripts/probar-escenarios.ts` los escenarios de las specs `calibracion-criterio` y `configuracion-radar`:
   - la marca se ve desde la otra administradora;
   - la otra administradora solo mira;
   - cambia la responsable y las marcas se quedan;
@@ -62,6 +62,7 @@
   - las ideas no se cruzan entre radares.
 
   Verificar con las dos fuentes. En `probar:pantallas`, comparar el tablero de Ideas entre las dos fuentes y verificar que coincide.
+- [ ] 3.5 Dejar «Convertir en idea» apagada en la vista de partida de un radar nuevo (`vistaInicial`), sin cambiar la vista de los radares que ya existen. Verificar con `npm test` (catálogo) y en el navegador que un radar creado sin tocar «Acceso y vista» queda con la función apagada, con las dos fuentes, y que el radar de Bogotá la sigue teniendo prendida.
 
 ## 4. Medios en la base
 

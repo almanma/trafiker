@@ -6,7 +6,9 @@ import { clienteAdmin } from "@/lib/supabase/admin";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import type { Radar } from "@/components/shell/Estado";
 import { crearRepositorioSupabase } from "@/datos/supabase";
-import type { NotaHoy, NotaIndice } from "@/datos/tipos";
+import type { Administradora, NotaHoy, NotaIndice } from "@/datos/tipos";
+import type { ValorMarca } from "@/dominio/calibracion";
+import { marcarNotaEnBase, type ResultadoMarca } from "./calibracion";
 import { recalcularRadar } from "./criterio";
 import { archivarRadarEnBase, crearClienteEnBase, guardarRadarEnBase } from "./radares";
 
@@ -90,4 +92,21 @@ export async function leerNoticia(id: string, radarId: string): Promise<NotaHoy 
   const cuenta = await obtenerCuenta();
   if (!cuenta) return null;
   return crearRepositorioSupabase(await clienteServidor()).noticia(id, { radarId, rol: cuenta.rol });
+}
+
+/* ─── Escribir (cambio escrituras-en-la-base) ──────────────────────────── */
+
+/** Administradoras de la agencia del radar, para elegir la responsable de calibrar. A un cliente, ninguna. */
+export async function leerAdministradoras(radarId: string): Promise<Administradora[]> {
+  if ((await obtenerCuenta())?.rol !== "admin") return [];
+  return crearRepositorioSupabase(await clienteServidor()).administradoras(radarId);
+}
+
+/**
+ * Guarda, cambia o quita (`valor` null) la marca de una nota en «Calibrar
+ * criterio». Solo la responsable de calibrar el radar puede; la base lo revisa.
+ */
+export async function marcarNota(radarId: string, notaId: string, valor: ValorMarca | null): Promise<ResultadoMarca> {
+  if ((await obtenerCuenta())?.rol !== "admin") return { ok: false, motivo: "sin-permiso", mensaje: "Solo la responsable de calibrar este radar puede marcar." };
+  return marcarNotaEnBase(await clienteServidor(), radarId, notaId, valor);
 }

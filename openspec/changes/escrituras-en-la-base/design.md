@@ -146,3 +146,11 @@ Agregar un medio, en cambio, espera la respuesta antes de cerrar el diálogo, po
 - **Seed:** la segunda cuenta es `admin-2@trafiker.test`. `README.md` y `CONTRIBUTING.md` la nombran; la contraseña está solo en `supabase/seed.sql`.
 - **Pruebas:** `supabase/tests/escrituras.test.sql` (33 pruebas) usa las cuentas del seed. Se rompieron a propósito tres protecciones, una por vez (cualquier administradora marca, «Convertir en idea» sin revisar la función, sin el trigger de la línea), y en las tres falló.
 - **El rechazo de una responsable que no es administradora** lo prueba pgTAP. Del lado de la app se prueba en el grupo 2 (tarea 2.4), cuando el radar de la pantalla lleve la responsable.
+
+### Grupo 2
+
+- **`leerNotasComunes` en una sola consulta.** Ahora trae tema, actores y artículos de cada nota con una consulta anidada y acepta un filtro `desde`. Calibrar pide las notas de los últimos 14 días contados desde la nota más reciente, no desde hoy: así el seed de noviembre sigue funcionando.
+- **Mismo orden en las dos fuentes.** `ordenarSemana` ordena las notas por fecha (más reciente primero) y luego por id. Los artículos de cada nota se ordenan con `ordenarArticulos`. Sin esto, `probar:pantallas` encontraba las mismas notas en otro orden.
+- **Un cliente no ve nada de Calibrar.** `calibracion()` devuelve `null` para un cliente, y la página muestra «Esta pantalla es solo para administradores.» sin pedir notas ni marcas.
+- **«Nadie» en el selector.** El selector de responsable ofrece «Nadie», las administradoras de la agencia y, si la responsable guardada ya no es administradora, «Ya no es administradora». Con mocks queda fijo en «administración», como hoy.
+- **El escenario «Aplicar» usa marcas de la base.** Con `FUENTE=supabase`, `probar:escenarios` inserta las marcas por SQL en el radar de Bogotá y las borra al final, en vez de marcarlas en el navegador.

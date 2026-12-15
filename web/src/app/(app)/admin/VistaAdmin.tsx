@@ -9,6 +9,7 @@ import { EditorDiscurso } from "@/app/onboarding/EditorDiscurso";
 import { EditorOtrosNombres, EditorRelaciones } from "@/app/onboarding/EditorEntorno";
 import { nombreLectura } from "@/app/onboarding/PasoMedios";
 import { Boton, Chip, clasesBoton } from "@/components/ui/Boton";
+import { Campo, Selector } from "@/components/ui/Campo";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { useApp, type Radar } from "@/components/shell/Estado";
 import { EditorVista } from "@/components/shell/EditorVista";
@@ -17,9 +18,64 @@ import { seccionesEnOrden } from "@/components/shell/Navegacion";
 import { nombreCliente } from "@/components/shell/Shell";
 import { Insignia } from "@/components/ui/Insignia";
 import { cn } from "@/lib/cn";
+import type { Administradora } from "@/datos/tipos";
+import { leerAdministradoras } from "@/servicios/acciones";
 
 const esEnlace = (u: string) => /^https?:\/\//i.test(u);
 /** ¿El borrador es igual al radar guardado? La versión no cuenta: es de la base, no de lo editado. */
+/**
+ * Quién calibra el radar (escrituras-en-la-base, D9). Con la base, una de las
+ * administradoras de la agencia, o nadie; se guarda con «Guardar cambios».
+ * Con los datos de ejemplo no hay cuentas: calibra «administración».
+ */
+function ResponsableCalibracion({ radar, enBase, onCambio }: { radar: Radar; enBase: boolean; onCambio: (id: string | null) => void }) {
+  const [lista, setLista] = useState<Administradora[] | null>(null);
+  useEffect(() => {
+    if (!enBase) return;
+    let vigente = true;
+    leerAdministradoras(radar.id)
+      .then((l) => vigente && setLista(l))
+      .catch(() => vigente && setLista([]));
+    return () => {
+      vigente = false;
+    };
+  }, [enBase, radar.id]);
+  const ayuda = "Solo ella marca notas y aplica sugerencias en «Calibrar criterio». Las demás administradoras ven sus marcas.";
+  if (!enBase) {
+    return (
+      <Campo etiqueta="Responsable de calibrar" ayuda="Con los datos de ejemplo, calibra «administración».">
+        {(a) => (
+          <Selector {...a} compacto disabled value="administracion">
+            <option value="administracion">administración</option>
+          </Selector>
+        )}
+      </Campo>
+    );
+  }
+  const valor = radar.responsableCalibracion ?? "";
+  return (
+    <Campo etiqueta="Responsable de calibrar" ayuda={ayuda}>
+      {(a) => (
+        <Selector {...a} compacto value={valor} disabled={!lista} onChange={(e) => onCambio(e.target.value || null)}>
+          {!lista ? (
+            <option value={valor}>Cargando…</option>
+          ) : (
+            <>
+              <option value="">Nadie</option>
+              {lista.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nombre}
+                </option>
+              ))}
+              {valor && !lista.some((x) => x.id === valor) && <option value={valor}>Ya no es administradora</option>}
+            </>
+          )}
+        </Selector>
+      )}
+    </Campo>
+  );
+}
+
 const mismoRadar = (a: Radar, b: Radar) => JSON.stringify({ ...a, version: undefined }) === JSON.stringify({ ...b, version: undefined });
 
 export function VistaAdmin() {
@@ -195,6 +251,9 @@ export function VistaAdmin() {
                 <Link href="/calibrar" className={clasesBoton("secundario", "shrink-0", "sm")}>
                   <Target size={14} strokeWidth={2} aria-hidden /> Calibrar criterio
                 </Link>
+              </div>
+              <div className="mt-4 sm:max-w-xs">
+                <ResponsableCalibracion radar={r} enBase={enBase} onCambio={(responsableCalibracion) => cambiar({ responsableCalibracion })} />
               </div>
               <p className="mt-4 text-chico font-medium">Territorio</p>
               {r.territorioIds.length ? (

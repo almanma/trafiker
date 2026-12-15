@@ -9,7 +9,8 @@ import { notasSemana, semanas } from "@/mocks/semana";
 import { dias30, dias7, enAscenso, horas24, interesTrends, temas as temasEjemplo } from "@/mocks/tendencias";
 import type { Medio } from "@/mocks/tipos";
 import { verificaciones } from "@/mocks/verificaciones";
-import type { MedioIdentidad, NotaHoy, NotasDelRadar, Repositorio } from "./tipos";
+import { ordenarSemana, QUIEN_MARCA_EJEMPLO } from "@/dominio/calibracion";
+import type { Administradora, MedioIdentidad, NotaHoy, NotasDelRadar, Repositorio } from "./tipos";
 
 /**
  * Los mocks solo traen la hora. La edición de la mañana cubre desde el mediodía
@@ -79,4 +80,13 @@ export const repositorioMocks: Repositorio = {
   async estadoMedios() {
     return medios;
   },
+  /* Con mocks las marcas viven en el navegador (`marcas: null`) y «administración» es la responsable. */
+  async calibracion() {
+    return { radarId: null, notas: ordenarSemana(notasSemana.map(conArticulosOrdenados)), marcas: null, responsable: administracion, puedoMarcar: true, esEjemplo: true };
+  },
+  async administradoras() {
+    return [administracion];
+  },
 };
+
+const administracion: Administradora = { id: "administracion", nombre: QUIEN_MARCA_EJEMPLO };

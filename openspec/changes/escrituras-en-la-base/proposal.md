@@ -23,6 +23,7 @@ Hace falta que esas acciones queden guardadas para todo el equipo antes de que l
   - Mover una idea de columna queda guardado. El cliente también puede moverlas, como hoy.
   - «Convertir en idea» crea la idea en la base a partir de la noticia: su titular y su dato clave con la fuente y el enlace. No inventa ningún dato.
   - La puede crear una administradora, o una cuenta de cliente si su radar tiene prendidas «Ideas» y «Convertir en idea». Hoy la base solo deja crear ideas a una administradora, aunque «Configurar vista» deja prenderle esa función al cliente.
+  - **En los radares nuevos, «Convertir en idea» viene apagada:** la administradora decide cuándo dársela a cada cliente. Los radares que ya existen no cambian.
 - **Medios guarda en la base.**
   - Una administradora puede **agregar un medio** al catálogo común. Entra con su línea editorial «a validar».
   - Se rechaza un medio con el mismo nombre o el mismo feed que otro ya existente.
@@ -52,7 +53,7 @@ _(ninguna: todo cabe en capacidades que ya existen)_
 - `calibracion-criterio`: las marcas se guardan en la base y son del radar. Cada radar tiene una responsable de calibrar: solo ella marca y aplica sugerencias, y las demás administradoras ven sin cambiar. Las notas de la semana salen de la base.
 - `configuracion-radar`: el radar guarda quién es su responsable de calibrar, que se elige en «Configurar vista».
 - `base-comun-de-notas`: una administradora puede agregar un medio al catálogo común y validar su línea editorial desde la pantalla; las ideas se guardan en la base y un cliente puede crearlas solo si su radar tiene prendida esa función.
-- `vista-radar`: «Convertir en idea» prendida para un cliente funciona de verdad, no solo muestra el botón.
+- `vista-radar`: «Convertir en idea» prendida para un cliente funciona de verdad, no solo muestra el botón, y en los radares nuevos viene apagada.
 
 ## Impact
 

@@ -3,7 +3,9 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, FlaskConical, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { DatosEjemplo } from "@/components/firma/Basicos";
+import { SkeletonLista } from "@/components/firma/Skeletons";
 import { EnlaceFuente, EntroPor, InsigniaNivel } from "@/components/firma/Incidencia";
 import { useApp, type Radar } from "@/components/shell/Estado";
 import { Boton, Chip } from "@/components/ui/Boton";
@@ -20,14 +22,17 @@ import {
   valoresMarca,
   type Ajuste,
   type Cifra,
+  type Marca,
+  type Marcas,
   type Sugerencia,
   type SugerenciaAjuste,
   type ValorMarca,
 } from "@/dominio/calibracion";
 import { cn } from "@/lib/cn";
 import { niveles, nombreNivel, nombreRelacion, nombreTerritorio, relacionesActor, type Evaluacion, type NotaComun, type Relacion } from "@/dominio/criterio";
-import { fechaLarga } from "@/lib/fecha";
-import { notasSemana } from "@/mocks/semana";
+import type { DatosCalibracion } from "@/datos/tipos";
+import { diaEnColombia, fechaCorta, fechaLarga } from "@/lib/fecha";
+import { marcarNota } from "@/servicios/acciones";
 
 /* ───────── Cifras ───────── */
 
@@ -62,18 +67,35 @@ function LineaNota({ nota, evaluacion }: { nota: NotaComun; evaluacion?: Evaluac
   );
 }
 
-function NotaParaMarcar({ nota, evaluacion, marca, onMarcar }: { nota: NotaComun; evaluacion?: Evaluacion; marca?: ValorMarca; onMarcar: (v: ValorMarca | null) => void }) {
+/** «Marcó Majo · 24/11/2026». Con la base, cada marca dice quién la puso y cuándo. */
+function QuienMarco({ marca }: { marca?: Marca }) {
+  if (!marca) return null;
+  return (
+    <p className="mt-1 text-dato text-muted">
+      Marcó {marca.por}
+      {marca.fecha && ` · ${fechaCorta(diaEnColombia(marca.fecha))}`}
+    </p>
+  );
+}
+
+function NotaParaMarcar({ nota, evaluacion, marca, puedeMarcar, onMarcar }: { nota: NotaComun; evaluacion?: Evaluacion; marca?: Marca; puedeMarcar: boolean; onMarcar: (v: ValorMarca | null) => void }) {
+  const valor = marca?.marca;
   return (
     <li className="border-b border-border px-4 py-3 last:border-b-0 sm:px-5">
       <LineaNota nota={nota} evaluacion={evaluacion} />
-      <div role="group" aria-label={`¿Importa «${nota.titular}»?`} className="mt-2 flex flex-wrap gap-1.5">
-        {valoresMarca.map((v) => (
-          /* Tocar la marca elegida otra vez la quita. */
-          <Chip key={v.id} activo={marca === v.id} onClick={() => onMarcar(marca === v.id ? null : v.id)}>
-            {v.nombre}
-          </Chip>
-        ))}
-      </div>
+      {puedeMarcar ? (
+        <div role="group" aria-label={`¿Importa «${nota.titular}»?`} className="mt-2 flex flex-wrap gap-1.5">
+          {valoresMarca.map((v) => (
+            /* Tocar la marca elegida otra vez la quita. */
+            <Chip key={v.id} activo={valor === v.id} onClick={() => onMarcar(valor === v.id ? null : v.id)}>
+              {v.nombre}
+            </Chip>
+          ))}
+        </div>
+      ) : (
+        valor && <p className="mt-2 text-chico font-medium">Marcada «{valoresMarca.find((v) => v.id === valor)?.nombre}»</p>
+      )}
+      <QuienMarco marca={marca} />
     </li>
   );
 }
@@ -127,7 +149,7 @@ function NotasCambian({ titulo, notas }: { titulo: string; notas: { id: string; 
   );
 }
 
-function TarjetaSugerencia({ s, onAplicar }: { s: Sugerencia; onAplicar: (ajuste: Ajuste, texto: string) => void }) {
+function TarjetaSugerencia({ s, puedeAplicar, onAplicar }: { s: Sugerencia; puedeAplicar: boolean; onAplicar: (ajuste: Ajuste, texto: string) => void }) {
   const [probando, setProbando] = useState(false);
   const [relacion, setRelacion] = useState<Relacion | "">("");
   const idPanel = useId();
@@ -155,7 +177,7 @@ function TarjetaSugerencia({ s, onAplicar }: { s: Sugerencia; onAplicar: (ajuste
 
       {ajuste && sim && (
         <>
-          {ajuste.tipo === "darRelacion" && (
+          {puedeAplicar && ajuste.tipo === "darRelacion" && (
             <div className="mt-2 w-full sm:w-56">
               <Selector compacto aria-label={`Relación de ${ajuste.actor} con el protagonista`} value={relacion} onChange={(e) => setRelacion(e.target.value as Relacion | "")}>
                 <option value="">Elige la relación…</option>
@@ -173,9 +195,11 @@ function TarjetaSugerencia({ s, onAplicar }: { s: Sugerencia; onAplicar: (ajuste
             <Boton tamano="sm" variante="secundario" aria-expanded={probando} aria-controls={idPanel} onClick={() => setProbando((v) => !v)}>
               <FlaskConical size={14} strokeWidth={2} aria-hidden /> {probando ? "Ocultar prueba" : "Probar"}
             </Boton>
-            <Boton tamano="sm" variante="primario" disabled={ajuste.tipo === "darRelacion" && !relacion} onClick={() => aplicar(ajuste)}>
-              Aplicar
-            </Boton>
+            {puedeAplicar && (
+              <Boton tamano="sm" variante="primario" disabled={ajuste.tipo === "darRelacion" && !relacion} onClick={() => aplicar(ajuste)}>
+                Aplicar
+              </Boton>
+            )}
           </div>
           {probando && (
             <div id={idPanel} className="mt-3 rounded-control border border-border bg-surface-2 px-3 py-2.5">
@@ -211,16 +235,45 @@ type Previo = { radarId: string; texto: string; datos: Pick<Radar, "claves" | "a
  * Shell). La administradora marca qué notas importan; con esas marcas se mide el
  * criterio del radar activo y se sugieren ajustes, que se prueban antes de
  * aplicarlos. Las marcas son de este radar y nunca se muestran en otro.
+ *
+ * `datos` llega del servidor. Con la base trae las marcas del radar y quién es
+ * su responsable: solo ella marca y aplica; las demás administradoras miran.
+ * Con mocks (`marcas: null`), las marcas viven en este navegador, como antes.
  */
-export function VistaCalibrar() {
-  const { radarActivo: r, marcas, marcar, actualizarRadar } = useApp();
+export function VistaCalibrar({ datos }: { datos: DatosCalibracion }) {
+  const { radarActivo: r, marcas: marcasNavegador, marcar: marcarNavegador, actualizarRadar } = useApp();
   const [grupo, setGrupo] = useState("dentro");
   const [soloSinMarcar, setSoloSinMarcar] = useState(false);
   const [previo, setPrevio] = useState<Previo | null>(null);
+  const enNavegador = datos.marcas === null;
+  const [marcasBase, setMarcasBase] = useState<Marcas>(datos.marcas ?? {});
+  const marcas = enNavegador ? marcasNavegador : marcasBase;
+  const { notas, puedoMarcar } = datos;
 
-  const medicion = useMemo(() => medir(notasSemana, r, marcas), [r, marcas]);
-  const sugerencias = useMemo(() => sugerir(notasSemana, r, marcas), [r, marcas]);
+  const medicion = useMemo(() => medir(notas, r, marcas), [notas, r, marcas]);
+  const sugerencias = useMemo(() => sugerir(notas, r, marcas), [notas, r, marcas]);
   const { dentro, fuera } = medicion;
+
+  /* Con la base: la marca cambia en el acto y se guarda; si no se guarda, vuelve a como estaba. */
+  const cambiarNota = (m: Marcas, notaId: string, marca: Marca | null | undefined) => {
+    const n = { ...m };
+    if (marca) n[notaId] = marca;
+    else delete n[notaId];
+    return n;
+  };
+  const marcar = async (notaId: string, valor: ValorMarca | null) => {
+    if (enNavegador) return marcarNavegador(notaId, valor);
+    if (!puedoMarcar) return;
+    const antes = marcasBase[notaId];
+    setMarcasBase((m) => cambiarNota(m, notaId, valor ? { marca: valor, por: datos.responsable?.nombre ?? "", fecha: new Date().toISOString() } : null));
+    const res = await marcarNota(r.id, notaId, valor);
+    if (!res.ok) {
+      setMarcasBase((m) => cambiarNota(m, notaId, antes));
+      toast.error("No se pudo guardar la marca", { description: res.mensaje });
+      return;
+    }
+    setMarcasBase((m) => cambiarNota(m, notaId, res.marca));
+  };
 
   const pendiente = (id: string) => !soloSinMarcar || !["importa", "no"].includes(marcas[id]?.marca ?? "");
   const deshacerVisible = previo?.radarId === r.id ? previo : null;
@@ -248,6 +301,9 @@ export function VistaCalibrar() {
 
   const vacio = (texto: string) => <p className="px-4 py-4 text-chico text-muted sm:px-5">{texto}</p>;
 
+  /* Recién cambiado de radar, el servidor todavía trae los datos del anterior: no se muestran sus marcas en este. */
+  if (!enNavegador && datos.radarId !== r.id) return <SkeletonLista filas={6} />;
+
   return (
     <div>
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -255,16 +311,26 @@ export function VistaCalibrar() {
           <p className="text-dato font-medium text-signal">Administrador</p>
           <h1 className="mt-1 text-hero">Calibrar criterio</h1>
           <p className="mt-1 max-w-lectura text-cuerpo text-muted">
-            Marca qué notas de la semana le importan a «{r.nombre}». Con tus marcas se mide qué tan bien elige el criterio y qué conviene ajustar. Las marcas son solo de este radar y se guardan en este navegador.
+            Marca qué notas de la semana le importan a «{r.nombre}». Con tus marcas se mide qué tan bien elige el criterio y qué conviene ajustar.{" "}
+            {enNavegador ? "Las marcas son solo de este radar y se guardan en este navegador." : "Las marcas son solo de este radar y las ve todo el equipo de la agencia."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <DatosEjemplo />
+          {datos.esEjemplo && <DatosEjemplo />}
           <Link href="/admin" className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-chico font-medium text-muted hover:bg-surface-2 hover:text-text md:min-h-9">
             <ArrowLeft size={14} strokeWidth={2} aria-hidden /> Configurar vista
           </Link>
         </div>
       </header>
+
+      {!puedoMarcar && (
+        <div role="status" className="mt-6 rounded-control border border-border bg-surface-2 px-4 py-2.5">
+          <p className="text-chico font-medium">
+            {datos.responsable ? `Calibra este radar: ${datos.responsable.nombre}.` : "Este radar no tiene responsable de calibrar. Elígela en Configurar vista."}
+          </p>
+          <p className="text-dato text-muted">Puedes ver las marcas y las cifras, pero solo la responsable marca y aplica sugerencias.</p>
+        </div>
+      )}
 
       {deshacerVisible && (
         <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-control border border-signal bg-signal-suave px-4 py-2.5">
@@ -284,7 +350,7 @@ export function VistaCalibrar() {
                 Qué tan bien elige
               </h2>
               <p className="text-dato text-muted tabular">
-                {medicion.marcadas} de {notasSemana.length} notas marcadas
+                {medicion.marcadas} de {notas.length} notas marcadas
               </p>
             </div>
             {medicion.marcadas < MIN_MARCAS_TOTAL && (
@@ -323,7 +389,7 @@ export function VistaCalibrar() {
                 <h2 id="titulo-notas" className="text-tarjeta">
                   Notas de la semana
                 </h2>
-                <p className="text-dato text-muted">Para cada nota: ¿le importa a este radar? Toca otra vez tu marca para quitarla.</p>
+                <p className="text-dato text-muted">{puedoMarcar ? "Para cada nota: ¿le importa a este radar? Toca otra vez tu marca para quitarla." : "Las marcas de la responsable de este radar."}</p>
               </div>
               <Chip activo={soloSinMarcar} onClick={() => setSoloSinMarcar((v) => !v)}>
                 Solo sin marcar
@@ -345,7 +411,7 @@ export function VistaCalibrar() {
                     {dentro
                       .filter((e) => pendiente(e.nota.id))
                       .map((e) => (
-                        <NotaParaMarcar key={e.nota.id} nota={e.nota} evaluacion={e.evaluacion} marca={marcas[e.nota.id]?.marca} onMarcar={(v) => marcar(e.nota.id, v)} />
+                        <NotaParaMarcar key={e.nota.id} nota={e.nota} evaluacion={e.evaluacion} marca={marcas[e.nota.id]} puedeMarcar={puedoMarcar} onMarcar={(v) => void marcar(e.nota.id, v)} />
                       ))}
                   </ul>
                 ) : (
@@ -358,7 +424,7 @@ export function VistaCalibrar() {
                     {fuera
                       .filter((n) => pendiente(n.id))
                       .map((n) => (
-                        <NotaParaMarcar key={n.id} nota={n} marca={marcas[n.id]?.marca} onMarcar={(v) => marcar(n.id, v)} />
+                        <NotaParaMarcar key={n.id} nota={n} marca={marcas[n.id]} puedeMarcar={puedoMarcar} onMarcar={(v) => void marcar(n.id, v)} />
                       ))}
                   </ul>
                 ) : (
@@ -376,12 +442,12 @@ export function VistaCalibrar() {
                 <h2 id="titulo-sugerencias" className="text-tarjeta">
                   Sugerencias
                 </h2>
-                <p className="text-dato text-muted">Salen de tus marcas. Nada cambia hasta que toques «Aplicar».</p>
+                <p className="text-dato text-muted">{puedoMarcar ? "Salen de tus marcas. Nada cambia hasta que toques «Aplicar»." : "Salen de las marcas de la responsable. Solo ella puede aplicarlas."}</p>
               </div>
               {sugerencias.length ? (
                 <ul aria-labelledby="titulo-sugerencias">
                   {sugerencias.map((s) => (
-                    <TarjetaSugerencia key={`${r.id}:${s.id}`} s={s} onAplicar={aplicar} />
+                    <TarjetaSugerencia key={`${r.id}:${s.id}`} s={s} puedeAplicar={puedoMarcar} onAplicar={aplicar} />
                   ))}
                 </ul>
               ) : (

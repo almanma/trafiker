@@ -30,6 +30,17 @@ export interface Marca {
 /** Marcas de UN radar, por id de nota. */
 export type Marcas = Record<string, Marca>;
 
+/**
+ * Orden de las notas de la semana en «Calibrar criterio», el mismo con las dos
+ * fuentes: de la más reciente a la más antigua y, el mismo día, por código.
+ */
+export function ordenarSemana<T extends NotaComun>(notas: T[]): T[] {
+  return [...notas].sort((a, b) => (a.fecha === b.fecha ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.fecha < b.fecha ? 1 : -1));
+}
+
+/** Con los datos de ejemplo no hay cuentas: toda marca la hace «administración», que es la responsable. */
+export const QUIEN_MARCA_EJEMPLO = "administración";
+
 /** Menos marcas que esto: la cifra es débil. */
 export const MIN_MARCAS_TOTAL = 20;
 export const MIN_MARCAS_NIVEL = 5;

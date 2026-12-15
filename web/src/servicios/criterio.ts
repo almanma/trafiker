@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcularEntradas, VERSION_CRITERIO, type EntradaCalculada, type NotaComun, type RadarCriterio, type Relacion } from "@/dominio/criterio";
+import { ordenarArticulos } from "@/dominio/hoy";
 import type { Database } from "@/lib/db/database.types";
 
 type Cliente = SupabaseClient<Database>;
@@ -43,20 +44,21 @@ export async function leerRadarCriterio(db: Cliente, radarId: string): Promise<R
 
 /**
  * Las notas de la base común en la forma que espera el criterio. Devuelve
- * también el id interno de cada hecho, para guardar el resultado.
+ * también el id interno de cada hecho, para guardar el resultado. Con `desde`,
+ * solo las de esa fecha en adelante (por ejemplo, la semana de «Calibrar
+ * criterio»). Cada hecho llega con sus actores y sus notas en una sola consulta.
  */
-export async function leerNotasComunes(db: Cliente): Promise<{ notas: NotaComun[]; idPorSlug: Map<string, string> }> {
-  const [hechos, actores, enlaces, medios] = await Promise.all([
-    db.from("stories").select("id, slug, titular, resumen, fecha, canal, territory_id, topics(nombre)"),
-    db.from("story_actors").select("story_id, nombre"),
-    db.from("story_articles").select("story_id, intensidad, articles(media_id, titular, publicado_at, url)"),
-    db.from("media").select("id, slug"),
-  ]);
+export async function leerNotasComunes(db: Cliente, filtro: { desde?: string } = {}): Promise<{ notas: NotaComun[]; idPorSlug: Map<string, string> }> {
+  let consulta = db
+    .from("stories")
+    .select("id, slug, titular, resumen, fecha, canal, territory_id, topics(nombre), story_actors(nombre), story_articles(intensidad, articles(media_id, titular, publicado_at, url))")
+    .order("fecha", { ascending: false })
+    .order("slug");
+  if (filtro.desde) consulta = consulta.gte("fecha", filtro.desde);
+  const [hechos, medios] = await Promise.all([consulta, db.from("media").select("id, slug")]);
   const slugMedio = new Map(datos(medios, "los medios").map((m) => [m.id, m.slug]));
   const hora = (iso: string) =>
     new Intl.DateTimeFormat("en-GB", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
-  const filasActores = datos(actores, "los actores");
-  const filasEnlaces = datos(enlaces, "las notas de cada hecho");
   const filas = datos(hechos, "los hechos");
   const notas: NotaComun[] = filas.map((h) => ({
     id: h.slug,
@@ -66,10 +68,14 @@ export async function leerNotasComunes(db: Cliente): Promise<{ notas: NotaComun[
     territorioId: h.territory_id ?? "nacional",
     fecha: h.fecha,
     canal: h.canal,
-    actores: filasActores.filter((a) => a.story_id === h.id).map((a) => ({ nombre: a.nombre })),
-    articulos: filasEnlaces
-      .filter((e) => e.story_id === h.id && e.articles)
-      .map((e) => ({ medioId: slugMedio.get(e.articles!.media_id) ?? "", titular: e.articles!.titular, hora: hora(e.articles!.publicado_at), intensidad: e.intensidad ?? 1, url: e.articles!.url })),
+    actores: h.story_actors.map((a) => ({ nombre: a.nombre })),
+    /* Por hora de publicación, como en Hoy: la base no guarda un orden. */
+    articulos: ordenarArticulos(
+      h.story_articles
+        .filter((e) => e.articles)
+        .map((e) => ({ medioId: slugMedio.get(e.articles!.media_id) ?? "", titular: e.articles!.titular, hora: hora(e.articles!.publicado_at), intensidad: e.intensidad ?? 1, url: e.articles!.url, publicado: e.articles!.publicado_at })),
+      (a) => a.publicado,
+    ).map((a) => ({ medioId: a.medioId, titular: a.titular, hora: a.hora, intensidad: a.intensidad, url: a.url })),
   }));
   return { notas, idPorSlug: new Map(filas.map((h) => [h.slug, h.id])) };
 }

@@ -20,4 +20,9 @@ export function fechaCorta(iso: string) {
   return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
 }
 
+/** "2026-11-24" de un momento (ISO con hora), en hora de Colombia. */
+export function diaEnColombia(momento: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(momento));
+}
+
 export const zonaHoraria = "Hora de Colombia (UTC−5)";
