@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Check, Landmark, PenLine, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { medioPorId } from "@/mocks/medios";
+import { useMedios } from "@/components/shell/Estado";
 import type { Verificacion } from "@/mocks/tipos";
 import { Boton } from "../ui/Boton";
 import { ChipFuente } from "../ui/ChipFuente";
@@ -17,6 +17,9 @@ const enlace = "inline-flex min-h-11 items-center gap-1 text-chico font-medium t
  * dónde y quién la dijo, la evidencia que la contrasta y las dos fuentes
  * enlazadas. La decisión final la toma la persona («Marcar revisado»).
  */
+/** Código corto del expediente: el de los mocks («v-recorte» → RECORTE) o, con la base, el comienzo del UUID. */
+const codigoExpediente = (id: string) => (/^[0-9a-f]{8}-/i.test(id) ? id.slice(0, 8) : id.replace("v-", "")).toUpperCase();
+
 export function Expediente({
   v,
   revisado = false,
@@ -30,7 +33,7 @@ export function Expediente({
   onUsar?: () => void;
   className?: string;
 }) {
-  const medio = medioPorId[v.dicho.medioId];
+  const medio = useMedios().medio(v.dicho.medioId);
   const Evidencia = v.contraste.tipo === "oficial" ? Landmark : ShieldCheck;
   return (
     <article
@@ -46,7 +49,7 @@ export function Expediente({
           <div className="flex flex-wrap items-center gap-2">
             <SelloVeredicto veredicto={v.veredicto} grande />
             <span className="text-dato text-muted">
-              Expediente <span className="font-medium text-text">{v.id.replace("v-", "").toUpperCase()}</span>
+              Expediente <span className="font-medium text-text">{codigoExpediente(v.id)}</span>
             </span>
             <AnimatePresence>
               {revisado && (

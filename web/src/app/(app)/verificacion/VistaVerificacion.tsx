@@ -1,23 +1,29 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DatosEjemplo } from "@/components/firma/Basicos";
 import { EstadoVacio } from "@/components/firma/Estados";
 import { Expediente } from "@/components/firma/Expediente";
 import { CircleCheck, CircleHelp, CircleX, TriangleAlert } from "lucide-react";
 import { Chip } from "@/components/ui/Boton";
-import { noticiaPorId } from "@/mocks/noticias";
+import { useApp } from "@/components/shell/Estado";
+import type { DatosVerificacion } from "@/datos/tipos";
+import { notasDelRadar } from "@/dominio/seleccion";
+import { nombreVeredicto } from "@/dominio/verificacion";
 import type { Veredicto } from "@/mocks/tipos";
-import { nombreVeredicto, verificaciones } from "@/mocks/verificaciones";
 
 const veredictos = ["falso", "enganoso", "sin-evidencia", "verificado"] as const satisfies readonly Veredicto[];
 const iconos = { falso: CircleX, enganoso: TriangleAlert, "sin-evidencia": CircleHelp, verificado: CircleCheck };
 const colorIcono = { falso: "text-falso", enganoso: "text-enganoso", "sin-evidencia": "text-sin-verificar", verificado: "text-verificado" };
 
-export function VistaVerificacion() {
+export function VistaVerificacion({ datos }: { datos: DatosVerificacion }) {
   const noticia = useSearchParams().get("noticia");
+  const { radarActivo } = useApp();
+  /* Solo los datos verificados de las notas que entraron al radar activo. */
+  const notas = useMemo(() => new Map(notasDelRadar(datos.notas, datos.entradas, radarActivo).map(({ nota }) => [nota.id, nota])), [datos, radarActivo]);
+  const verificaciones = useMemo(() => datos.verificaciones.filter((v) => notas.has(v.noticiaId)), [datos, notas]);
   const [filtro, setFiltro] = useState<Veredicto | null>(null);
   const [revisados, setRevisados] = useState<string[]>([]);
   const lista = verificaciones.filter((v) => (!filtro || v.veredicto === filtro) && (!noticia || v.noticiaId === noticia));
@@ -32,12 +38,12 @@ export function VistaVerificacion() {
             Datos que circulan hoy, cruzados con fuentes oficiales y fact-checkers. Cada expediente enlaza a su fuente; la decisión final es tuya.
           </p>
         </div>
-        <DatosEjemplo className="lg:hidden" />
+        {datos.esEjemplo && <DatosEjemplo className="lg:hidden" />}
       </header>
 
-      {noticia && noticiaPorId[noticia] && (
+      {noticia && notas.get(noticia) && (
         <p className="mb-4 rounded-control border border-border bg-surface px-3 py-2 text-chico text-muted">
-          Filtrado por la noticia <span className="font-medium text-text">{noticiaPorId[noticia].titular}</span>
+          Filtrado por la noticia <span className="font-medium text-text">{notas.get(noticia)!.titular}</span>
         </p>
       )}
 

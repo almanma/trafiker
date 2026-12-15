@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { temas } from "@/mocks/tendencias";
-import { horaBogota, resumirSerie } from "./supabase";
+import { resumirSerie } from "@/dominio/temas";
+import { horaBogota } from "./supabase";
 
 describe("resumirSerie", () => {
   it("lee igual que los mocks si un tema sube, baja o está estable", () => {

@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { curveMonotoneX, line } from "d3-shape";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { DatosEjemplo, DeltaTendencia } from "@/components/firma/Basicos";
 import { Contador } from "@/components/firma/Contador";
 import { MapaActores } from "@/components/firma/MapaActores";
@@ -15,7 +15,8 @@ import type { IdFuncion } from "@/components/shell/catalogo";
 import { Tarjeta } from "@/components/ui/Tarjeta";
 import { cn } from "@/lib/cn";
 import { useReducirMovimiento } from "@/lib/movimiento";
-import { dias30, dias7, enAscenso, horas24, interesTrends, temas } from "@/mocks/tendencias";
+import type { DatosTendencias } from "@/datos/tipos";
+import { notasDelRadar } from "@/dominio/seleccion";
 import type { SerieTema } from "@/mocks/tipos";
 import { PanelSemana } from "./PanelSemana";
 
@@ -23,7 +24,6 @@ type Serie = Pick<SerieTema, "tema" | "h24" | "d7" | "d30">;
 
 /** 24 horas, 7 días y 1 mes: la base para luego construir la narrativa del periodo. */
 type Periodo = "h24" | "d7" | "d30";
-const etiquetasDe: Record<Periodo, string[]> = { h24: horas24, d7: dias7, d30: dias30 };
 const nombrePeriodo: Record<Periodo, string> = { h24: "las últimas 24 horas", d7: "los últimos 7 días", d30: "el último mes" };
 const curva = [0.4, 0, 0.2, 1] as const;
 
@@ -52,7 +52,7 @@ function marcasY(max: number) {
  * final de la línea; los demás quedan en gris como contexto. La cruz de
  * lectura sigue al puntero (o al teclado) y el tooltip da la cifra exacta.
  */
-function GraficoLineas({ periodo, elegido, series = temas, unidad = "notas" }: { periodo: Periodo; elegido: string; series?: Serie[]; unidad?: string }) {
+function GraficoLineas({ periodo, elegido, series, etiquetasDe, unidad = "notas" }: { periodo: Periodo; elegido: string; series: Serie[]; etiquetasDe: Record<Periodo, string[]>; unidad?: string }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
   const reducir = useReducirMovimiento();
   const [i, setI] = useState<number | null>(null);
@@ -250,9 +250,12 @@ function BarraDelta({ delta, max }: { delta: number; max: number }) {
   );
 }
 
-export function VistaTendencias() {
+export function VistaTendencias({ datos }: { datos: DatosTendencias }) {
   const [periodo, setPeriodo] = useState<Periodo>("h24");
-  const { puedeUsar } = useApp();
+  const { puedeUsar, radarActivo } = useApp();
+  const { temas, trends: interesTrends, enAscenso, etiquetas: etiquetasDe } = datos;
+  /* Mapa de actores: solo las notas del día que entraron al radar activo. */
+  const notasMapa = useMemo(() => (datos.mapa ? notasDelRadar(datos.mapa.notas, datos.mapa.entradas, radarActivo).map((x) => x.nota) : []), [datos.mapa, radarActivo]);
   /* Solo las señales que el radar tiene habilitadas; si la elegida se apaga, se abre la primera que quede. */
   const senales = (
     [
@@ -263,9 +266,9 @@ export function VistaTendencias() {
   ).filter((o) => puedeUsar(o.funcion));
   const [elegida, setSenal] = useState("medios");
   const senal = senales.some((o) => o.id === elegida) ? elegida : (senales[0]?.id ?? elegida);
-  const conMapa = puedeUsar("tendencias:mapa");
+  const conMapa = puedeUsar("tendencias:mapa") && Boolean(datos.mapa);
   const ranking = [...temas].sort((a, b) => b.delta - a.delta);
-  const [elegido, setElegido] = useState(ranking[0].tema);
+  const [elegido, setElegido] = useState(ranking[0]?.tema ?? interesTrends[0]?.tema ?? "");
   const maxDelta = Math.max(...temas.map((t) => Math.abs(t.delta)));
   const total = (t: (typeof temas)[number]) => t[periodo].reduce((s, v) => s + v, 0);
 
@@ -276,7 +279,7 @@ export function VistaTendencias() {
           <h1 className="text-hero">Tendencias</h1>
           <p className="mt-2 max-w-lectura text-cuerpo text-muted">Qué temas ganan espacio y cuáles se apagan, medidos por el número de notas publicadas.</p>
         </div>
-        <DatosEjemplo className="lg:hidden" />
+        {datos.esEjemplo && <DatosEjemplo className="lg:hidden" />}
       </header>
 
       <Pestanas
@@ -311,14 +314,14 @@ export function VistaTendencias() {
                 </div>
               </div>
               <div className="mt-5">
-                <GraficoLineas periodo={periodo} elegido={elegido} />
+                <GraficoLineas periodo={periodo} elegido={elegido} series={temas} etiquetasDe={etiquetasDe} />
               </div>
             </Tarjeta>
 
             {conMapa && (
               <Tarjeta className="min-w-0 md:p-6">
                 <MarcaOculto id="tendencias:mapa" className="mb-3" />
-                <MapaActores alto={380} />
+                <MapaActores notas={notasMapa} alto={380} />
               </Tarjeta>
             )}
           </div>
@@ -362,11 +365,15 @@ export function VistaTendencias() {
             </Tarjeta>
 
             <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
-              {(
-                [
-                  ["actores", "Actores en ascenso", enAscenso.actores],
-                ] as const
-              ).map(([id, titulo, lista]) => {
+              {!enAscenso && (
+                <Tarjeta relleno={false}>
+                  <div className="border-b border-border px-5 py-4">
+                    <h2 className="text-tarjeta">Actores en ascenso</h2>
+                  </div>
+                  <p className="px-5 py-4 text-chico text-muted">Sin dato todavía: se calculará con las notas que recoja el radar.</p>
+                </Tarjeta>
+              )}
+              {(enAscenso ? ([["actores", "Actores en ascenso", enAscenso.actores]] as const) : []).map(([id, titulo, lista]) => {
                 const max = Math.max(...lista.map((a) => a.menciones));
                 return (
                   <Tarjeta key={id} relleno={false}>
@@ -430,14 +437,14 @@ export function VistaTendencias() {
                 ))}
               </div>
               <div className="mt-4">
-                <GraficoLineas periodo={periodo} elegido={elegido} series={interesTrends} unidad="de interés" />
+                <GraficoLineas periodo={periodo} elegido={elegido} series={interesTrends} etiquetasDe={etiquetasDe} unidad="de interés" />
               </div>
             </Tarjeta>
 
             {conMapa && (
               <Tarjeta className="min-w-0 md:p-6">
                 <MarcaOculto id="tendencias:mapa" className="mb-3" />
-                <MapaActores alto={380} />
+                <MapaActores notas={notasMapa} alto={380} />
               </Tarjeta>
             )}
           </div>
@@ -445,7 +452,7 @@ export function VistaTendencias() {
 
         {/* Semana: esta semana contra la anterior, con el criterio del radar activo */}
         <PanelPestana value="semana" className="pt-6 outline-none">
-          <PanelSemana />
+          {datos.semana && <PanelSemana semana={datos.semana} />}
         </PanelPestana>
       </Pestanas>
     </div>

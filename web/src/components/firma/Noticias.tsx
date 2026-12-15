@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import { Newspaper } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { medioPorId } from "@/mocks/medios";
+import { useMedios } from "@/components/shell/Estado";
+import type { MedioIdentidad } from "@/datos/tipos";
 import type { Noticia } from "@/mocks/tipos";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
 import { DeltaTendencia, FilaMeta, Meta } from "./Basicos";
@@ -15,9 +16,10 @@ type PropsNoticia = {
   className?: string;
 };
 
-export function medioPrincipal(n: Noticia) {
+/** El medio de la nota de mayor despliegue (empate: la más temprana). `medio`: el buscador de `useMedios`. */
+export function medioPrincipal(n: Noticia, medio: (id: string) => MedioIdentidad) {
   const a = [...n.articulos].sort((x, y) => y.intensidad - x.intensidad || x.hora.localeCompare(y.hora))[0];
-  return { medio: medioPorId[a.medioId], articulo: a };
+  return { medio: medio(a.medioId), articulo: a };
 }
 
 /** Botón-titular común: abre el detalle y es el destino de J/K. */
@@ -37,7 +39,8 @@ function Titular({ noticia, onAbrir, className, children }: { noticia: Noticia; 
 }
 
 export function NoticiaHero({ noticia, onAbrir, seleccionada, className }: PropsNoticia) {
-  const { medio, articulo } = medioPrincipal(noticia);
+  const buscar = useMedios().medio;
+  const { medio, articulo } = medioPrincipal(noticia, buscar);
   return (
     <article
       className={cn("relative pb-8 ", seleccionada ? "shadow-regla-senal" : "shadow-regla", seleccionada && " pl-4", className)}
@@ -55,7 +58,7 @@ export function NoticiaHero({ noticia, onAbrir, seleccionada, className }: Props
       </Titular>
       <p className="mt-5 max-w-lectura text-lectura text-text">{noticia.resumen}</p>
       <div className="mt-6 grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} className="max-w-md" />
+        <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, buscar)} className="max-w-md" />
         <FilaMeta>
           <Meta etiqueta="Medios" mono>
             {noticia.articulos.length}
@@ -73,7 +76,8 @@ export function NoticiaHero({ noticia, onAbrir, seleccionada, className }: Props
 
 /** Noticia estándar. "amplia" ocupa 6 columnas; "columna", 3. */
 export function NoticiaEstandar({ noticia, onAbrir, seleccionada, variante = "columna", className }: PropsNoticia & { variante?: "amplia" | "columna" }) {
-  const { medio, articulo } = medioPrincipal(noticia);
+  const buscar = useMedios().medio;
+  const { medio, articulo } = medioPrincipal(noticia, buscar);
   return (
     <article className={cn("relative flex flex-col pb-6 ", seleccionada ? "shadow-regla-senal" : "shadow-regla", seleccionada && " pl-3", className)}>
       <FilaMeta className="mb-3 text-dato">
@@ -85,7 +89,7 @@ export function NoticiaEstandar({ noticia, onAbrir, seleccionada, variante = "co
       </Titular>
       {variante === "amplia" && <p className="mt-3 max-w-lectura text-cuerpo text-muted">{noticia.resumen}</p>}
       <div className="mt-auto pt-4">
-        <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} compacta />
+        <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, buscar)} compacta />
         <FilaMeta className="mt-2 text-dato">
           <Meta etiqueta="Medios" mono>
             {noticia.articulos.length}

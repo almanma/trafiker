@@ -7,7 +7,7 @@ import { DatosEjemplo, EtiquetaLinea } from "@/components/firma/Basicos";
 import { MuestraLinea } from "@/components/firma/BarraDeSesgo";
 import { CeldaMatriz, GlifoTono } from "@/components/firma/CeldaMatriz";
 import { EstadoVacio } from "@/components/firma/Estados";
-import { useApp } from "@/components/shell/Estado";
+import { useApp, useMedios } from "@/components/shell/Estado";
 import { Boton, Chip } from "@/components/ui/Boton";
 import { Selector } from "@/components/ui/Campo";
 import { ChipFuente } from "@/components/ui/ChipFuente";
@@ -15,8 +15,9 @@ import { PanelPestana, Pestanas } from "@/components/ui/Pestanas";
 import { MarcaOculto } from "@/components/shell/MarcaOculto";
 import type { IdFuncion } from "@/components/shell/catalogo";
 import { cn } from "@/lib/cn";
-import { medioPorId, medios, mediosPorLinea, nombreLinea } from "@/mocks/medios";
-import { noticias } from "@/mocks/noticias";
+import type { DatosMatriz, MedioIdentidad } from "@/datos/tipos";
+import { mediosPorLinea, nombreLinea } from "@/dominio/medios";
+import { notasDelRadar } from "@/dominio/seleccion";
 import type { Linea, Mirada, Noticia } from "@/mocks/tipos";
 
 const subrayado: Record<Exclude<Linea, "a-validar">, string> = {
@@ -25,8 +26,6 @@ const subrayado: Record<Exclude<Linea, "a-validar">, string> = {
   derecha: "decoration-derecha",
 };
 
-const temas = Array.from(new Set(noticias.map((n) => n.tema)));
-
 const tinte: Record<Linea, string> = {
   izquierda: "bg-izquierda-suave",
   centro: "bg-centro-suave",
@@ -34,8 +33,12 @@ const tinte: Record<Linea, string> = {
   "a-validar": "bg-surface-2",
 };
 
-export function VistaMatriz() {
-  const { abrirNoticia, puedeUsar } = useApp();
+export function VistaMatriz({ datos }: { datos: DatosMatriz }) {
+  const { abrirNoticia, puedeUsar, radarActivo } = useApp();
+  const { lista: medios } = useMedios();
+  /* Solo los hechos del radar activo, en el orden del criterio (los mismos que Hoy). */
+  const notas = useMemo(() => notasDelRadar(datos.notas, datos.entradas, radarActivo).map((x) => x.nota), [datos, radarActivo]);
+  const temas = useMemo(() => Array.from(new Set(notas.map((n) => n.tema))), [notas]);
   /* Solo las vistas que el radar tiene habilitadas; si la elegida se apaga, se abre la primera que quede. */
   const vistas = (
     [
@@ -51,8 +54,8 @@ export function VistaMatriz() {
   const [activa, setActiva] = useState<[number, number]>([0, 0]);
   const [encima, setEncima] = useState<[number, number] | null>(null);
 
-  const filas = noticias.filter((n) => (!tema || n.tema === tema) && (!alcance || n.alcance === alcance));
-  const grupos = useMemo(() => mediosPorLinea(medios).filter((g) => lineasOn.includes(g.id) && g.medios.length), [lineasOn]);
+  const filas = notas.filter((n) => (!tema || n.tema === tema) && (!alcance || n.alcance === alcance));
+  const grupos = useMemo(() => mediosPorLinea(medios).filter((g) => lineasOn.includes(g.id) && g.medios.length), [lineasOn, medios]);
   const columnas = grupos.flatMap((g) => g.medios);
   const inicioGrupo = new Set(grupos.slice(1).map((g) => g.medios[0].id));
 
@@ -87,7 +90,7 @@ export function VistaMatriz() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <DatosEjemplo className="lg:hidden" />
+          {datos.esEjemplo && <DatosEjemplo className="lg:hidden" />}
           <Boton
             variante="secundario"
             onClick={() => toast.success("Imagen exportada", { description: "Lleva la marca de agua de Trafiker. Se guardó solo en este equipo; nada se envía." })}
@@ -268,7 +271,7 @@ export function VistaMatriz() {
         </PanelPestana>
 
         <PanelPestana value="miradas" className="pt-5 outline-none">
-          <TresMiradas />
+          <TresMiradas notas={notas} />
         </PanelPestana>
       </Pestanas>
     </div>
@@ -303,11 +306,11 @@ const LADOS: Lado[] = ["izquierda", "centro", "derecha"];
  * titulares REALES de sus artículos: el de mayor despliegue de un medio de cada
  * línea editorial. Sin un medio de cada línea, el hecho no entra (no se inventa).
  */
-function miradasDe(n: Noticia): Record<Lado, Mirada> | null {
+function miradasDe(n: Noticia, medio: (id: string) => MedioIdentidad): Record<Lado, Mirada> | null {
   if (n.tresMiradas) return n.tresMiradas;
   const res: Partial<Record<Lado, Mirada>> = {};
   for (const l of LADOS) {
-    const art = n.articulos.filter((a) => medioPorId[a.medioId]?.linea === l).sort((a, b) => b.intensidad - a.intensidad)[0];
+    const art = n.articulos.filter((a) => medio(a.medioId).linea === l).sort((a, b) => b.intensidad - a.intensidad)[0];
     if (!art) return null;
     res[l] = { medioId: art.medioId, titular: art.titular, resaltar: [] };
   }
@@ -317,11 +320,12 @@ function miradasDe(n: Noticia): Record<Lado, Mirada> | null {
 /** Relevancia = cuántos medios distintos cubren el hecho. */
 const cobertura = (n: Noticia) => new Set(n.articulos.map((a) => a.medioId)).size;
 
-function TresMiradas() {
+function TresMiradas({ notas }: { notas: Noticia[] }) {
   const { abrirNoticia } = useApp();
-  /* Los 3 hechos más importantes que tienen una mirada de cada línea. */
-  const hechos = noticias
-    .map((n) => ({ n, m: miradasDe(n) }))
+  const { medio: medioDe } = useMedios();
+  /* Los 3 hechos del radar más importantes que tienen una mirada de cada línea. */
+  const hechos = notas
+    .map((n) => ({ n, m: miradasDe(n, medioDe) }))
     .filter((x): x is { n: Noticia; m: Record<Lado, Mirada> } => !!x.m)
     .sort((a, b) => cobertura(b.n) - cobertura(a.n))
     .slice(0, 3);
@@ -348,7 +352,7 @@ function TresMiradas() {
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {LADOS.map((l) => {
               const mirada = m[l];
-              const medio = medioPorId[mirada.medioId];
+              const medio = medioDe(mirada.medioId);
               const art = n.articulos.find((a) => a.medioId === mirada.medioId);
               return (
                 <section key={l} className="overflow-hidden rounded-panel border border-border bg-surface" aria-label={`${nombreLinea[l]}: ${medio.nombre}`}>

@@ -1,14 +1,71 @@
-import { medios } from "@/mocks/medios";
+import type { NotaComun } from "@/dominio/criterio";
+import { ordenarArticulos } from "@/dominio/hoy";
+import { ordenarMedios } from "@/dominio/medios";
+import { resumirSerie } from "@/dominio/temas";
+import { medios as mediosEjemplo } from "@/mocks/medios";
 import { brief, notasDeHoy } from "@/mocks/noticias";
 import { radarEjemplo } from "@/mocks/radar";
-import { temas } from "@/mocks/tendencias";
+import { notasSemana, semanas } from "@/mocks/semana";
+import { dias30, dias7, enAscenso, horas24, interesTrends, temas as temasEjemplo } from "@/mocks/tendencias";
+import type { Medio } from "@/mocks/tipos";
 import { verificaciones } from "@/mocks/verificaciones";
-import type { Repositorio } from "./tipos";
+import type { MedioIdentidad, NotaHoy, NotasDelRadar, Repositorio } from "./tipos";
 
-/** Los datos de ejemplo de siempre. Es la fuente por defecto (`DATA_SOURCE=mocks`). */
+/**
+ * Los mocks solo traen la hora. La edición de la mañana cubre desde el mediodía
+ * anterior: en las notas de Hoy, una hora desde las 12:00 es del día antes (la
+ * misma regla con la que `generar-seed` fecha los artículos en la base). Las
+ * notas de días anteriores son de un solo día.
+ */
+const idsHoy = new Set(notasDeHoy.map((n) => n.id));
+const momentoEnLaEdicion = (a: { hora: string }) => (a.hora >= "12:00" ? "0 " : "1 ") + a.hora;
+function conArticulosOrdenados<T extends NotaComun>(n: T): T {
+  return { ...n, articulos: ordenarArticulos([...n.articulos], idsHoy.has(n.id) ? momentoEnLaEdicion : (a) => a.hora) };
+}
+
+const notasDelDia: NotaHoy[] = notasDeHoy.map(conArticulosOrdenados);
+const delDia: NotasDelRadar = { fecha: brief.fecha, notas: notasDelDia, entradas: null, esEjemplo: true };
+
+/* Lo mismo que hace la base: medios por nombre y el cambio de cada tema calculado de su serie. */
+const medios = ordenarMedios(mediosEjemplo);
+const temas = temasEjemplo.map((t) => ({ ...t, ...resumirSerie(t.d30) }));
+
+const identidad = ({ id, nombre, inicial, tipo, region, alcance, linea, lineaEjemplo }: Medio): MedioIdentidad => ({ id, nombre, inicial, tipo, region, alcance, linea, lineaEjemplo });
+
+/**
+ * Los datos de ejemplo de siempre. Es la fuente por defecto (`DATA_SOURCE=mocks`).
+ * El servidor no conoce los radares de mocks (viven en el navegador): devuelve
+ * todas las notas y cada pantalla aplica el criterio del radar activo.
+ */
 export const repositorioMocks: Repositorio = {
+  async radarVigente() {
+    return null;
+  },
   async hoy() {
-    return { brief, notas: notasDeHoy, entradas: null, medios, verificaciones, temas, esEjemplo: true };
+    return { brief, notas: notasDelDia, entradas: null, medios, verificaciones, temas, esEjemplo: true };
+  },
+  async matriz() {
+    return delDia;
+  },
+  async verificaciones() {
+    return { ...delDia, verificaciones };
+  },
+  async tendencias() {
+    return {
+      etiquetas: { h24: horas24, d7: dias7, d30: dias30 },
+      temas,
+      trends: interesTrends,
+      enAscenso,
+      mapa: delDia,
+      semana: { fecha: brief.fecha, notas: notasSemana.map(conArticulosOrdenados), entradas: null, esEjemplo: true, semanas },
+      esEjemplo: true,
+    };
+  },
+  async indice() {
+    return { listo: false, notas: notasDelDia };
+  },
+  async noticia(id) {
+    return notasDelDia.find((n) => n.id === id) ?? null;
   },
   async radares() {
     return [radarEjemplo];
@@ -17,6 +74,9 @@ export const repositorioMocks: Repositorio = {
     return [];
   },
   async medios() {
+    return medios.map(identidad);
+  },
+  async estadoMedios() {
     return medios;
   },
 };

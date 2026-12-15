@@ -5,6 +5,8 @@ import { obtenerCuenta } from "@/lib/cuenta";
 import { clienteAdmin } from "@/lib/supabase/admin";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import type { Radar } from "@/components/shell/Estado";
+import { crearRepositorioSupabase } from "@/datos/supabase";
+import type { NotaHoy, NotaIndice } from "@/datos/tipos";
 import { recalcularRadar } from "./criterio";
 import { archivarRadarEnBase, crearClienteEnBase, guardarRadarEnBase } from "./radares";
 
@@ -64,4 +66,28 @@ export async function crearCliente(nombre: string) {
   const r = await crearClienteEnBase(await clienteServidor(), nombre);
   if (r.ok) revalidatePath("/", "layout");
   return r;
+}
+
+/* ─── Leer (cambio pantallas-en-la-base) ───────────────────────────────── */
+
+/**
+ * Las notas del día del radar activo para la paleta (⌘K), con la base: las mismas
+ * que la cuenta ve en Hoy. Se piden al abrir la paleta.
+ */
+export async function leerIndice(radarId: string): Promise<NotaIndice[]> {
+  const cuenta = await obtenerCuenta();
+  if (!cuenta) return [];
+  const indice = await crearRepositorioSupabase(await clienteServidor()).indice({ radarId, rol: cuenta.rol });
+  return indice.listo ? indice.notas : [];
+}
+
+/**
+ * La nota que abre el panel lateral, con la base. `radarId` es el radar activo
+ * del navegador; la base igual revisa que la cuenta lo pueda ver y que la nota
+ * haya entrado a él. Si no, responde null, como si la nota no existiera.
+ */
+export async function leerNoticia(id: string, radarId: string): Promise<NotaHoy | null> {
+  const cuenta = await obtenerCuenta();
+  if (!cuenta) return null;
+  return crearRepositorioSupabase(await clienteServidor()).noticia(id, { radarId, rol: cuenta.rol });
 }

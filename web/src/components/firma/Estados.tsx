@@ -126,3 +126,15 @@ export function EstadoSinConexion({ className }: { className?: string }) {
     </MarcoEstado>
   );
 }
+
+/**
+ * Cuando el servidor no entrega datos a una pantalla: no hay radar, o la sección
+ * está apagada para esta cuenta (el menú ya la esconde; esto cubre la dirección escrita).
+ */
+export function SinDatosDePantalla({ hayRadar }: { hayRadar: boolean }) {
+  return hayRadar ? (
+    <EstadoVacio titulo="Esta sección no está habilitada para este radar." texto="El administrador decide qué secciones ve cada radar." />
+  ) : (
+    <EstadoVacio titulo="Todavía no tienes un radar." texto="Cuando la agencia configure tu radar, aquí vas a ver sus datos." />
+  );
+}

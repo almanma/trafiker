@@ -4,10 +4,10 @@ import { motion } from "framer-motion";
 import { Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
-import { mediosPorLinea, medioPorId } from "@/mocks/medios";
+import { lineas } from "@/dominio/medios";
 import type { Noticia } from "@/mocks/tipos";
 import { Boton } from "../ui/Boton";
-import { useApp } from "../shell/Estado";
+import { useApp, useMedios } from "../shell/Estado";
 import { MarcaOculto } from "../shell/MarcaOculto";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
 import { ConfianzaIA, DeltaTendencia, EtiquetaLinea, FilaMeta, Meta } from "./Basicos";
@@ -17,8 +17,9 @@ const tono = { favor: "a favor", neutral: "neutral", contra: "en contra" } as co
 
 export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia; enDrawer?: boolean }) {
   const { convertirEnIdea, puedeUsar } = useApp();
-  const grupos = mediosPorLinea()
-    .map((g) => ({ ...g, articulos: noticia.articulos.filter((a) => medioPorId[a.medioId].linea === g.id) }))
+  const { medio } = useMedios();
+  const grupos = lineas
+    .map((g) => ({ ...g, articulos: noticia.articulos.filter((a) => medio(a.medioId).linea === g.id) }))
     .filter((g) => g.articulos.length);
 
   return (
@@ -46,7 +47,7 @@ export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia
       </section>
 
       <div className="mt-6 max-w-md">
-        <BarraDeSesgo conteo={contarPorLinea(noticia.articulos)} />
+        <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, medio)} />
       </div>
 
       <div className="mt-10 grid gap-10 md:grid-cols-12">
@@ -68,7 +69,7 @@ export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia
                         {a.titular}
                       </a>
                       <FilaMeta className="mt-1 text-dato">
-                        <Meta etiqueta="Medio">{medioPorId[a.medioId].nombre}</Meta>
+                        <Meta etiqueta="Medio">{medio(a.medioId).nombre}</Meta>
                         <Meta etiqueta="Hora" mono>
                           {a.hora}
                         </Meta>

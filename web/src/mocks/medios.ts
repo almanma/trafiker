@@ -1,4 +1,5 @@
-import type { Linea, Medio } from "./tipos";
+import { mediosPorLinea as mediosPorLineaDe } from "@/dominio/medios";
+import type { Medio } from "./tipos";
 
 /**
  * Medios reales; datos de lectura ficticios.
@@ -22,22 +23,10 @@ export const medios: Medio[] = [
 
 export const medioPorId = Object.fromEntries(medios.map((m) => [m.id, m])) as Record<string, Medio>;
 
-export const lineas: { id: Linea; nombre: string }[] = [
-  { id: "izquierda", nombre: "Izquierda" },
-  { id: "centro", nombre: "Centro" },
-  { id: "derecha", nombre: "Derecha" },
-  { id: "a-validar", nombre: "A validar" },
-];
-
-export const nombreLinea: Record<Linea, string> = {
-  izquierda: "Izquierda",
-  centro: "Centro",
-  derecha: "Derecha",
-  "a-validar": "A validar",
-};
+export { lineas, nombreLinea } from "@/dominio/medios";
 
 export function mediosPorLinea(lista: Medio[] = medios) {
-  return lineas.map((l) => ({ ...l, medios: lista.filter((m) => m.linea === l.id) }));
+  return mediosPorLineaDe(lista);
 }
 
 /** URL de ejemplo: dominio inexistente a propósito, para no apuntar a notas reales. */

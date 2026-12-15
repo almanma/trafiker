@@ -6,7 +6,7 @@ import { repositorioMocks } from "./mocks";
 import { crearRepositorioSupabase } from "./supabase";
 import type { Repositorio } from "./tipos";
 
-export type { ClienteAgencia, DatosHoy, Entrada, NotaHoy, Repositorio, RolLectura } from "./tipos";
+export type { Ascenso, ClienteAgencia, DatosHoy, DatosMatriz, DatosTendencias, DatosVerificacion, Entrada, IndiceNotas, MedioIdentidad, NotaIndice, NotaHoy, NotasDelRadar, OpcionesLectura, Repositorio, RolLectura, Semanas } from "./tipos";
 
 /**
  * El repositorio que toca según `DATA_SOURCE`. Con Supabase, consulta como la

@@ -1,5 +1,7 @@
+"use client";
+
 import { cn } from "@/lib/cn";
-import { medioPorId } from "@/mocks/medios";
+import { useMedios } from "../shell/Estado";
 import { MuestraLinea } from "../firma/BarraDeSesgo";
 
 /**
@@ -7,8 +9,7 @@ import { MuestraLinea } from "../firma/BarraDeSesgo";
  * editorial si se pide). Si lleva `href`, enlaza a la nota original.
  */
 export function ChipFuente({ medioId, href, conLinea = false, className }: { medioId: string; href?: string; conLinea?: boolean; className?: string }) {
-  const m = medioPorId[medioId];
-  if (!m) return null;
+  const m = useMedios().medio(medioId);
   const clases = cn(
     "inline-flex h-7 max-w-full items-center gap-1.5 rounded-control border border-border bg-surface pl-1 pr-2 text-dato font-medium text-text",
     href && "transition-colors duration-150 hover:border-border-strong hover:bg-surface-2",

@@ -110,6 +110,14 @@ Las pantallas no leen los mocks ni la base directamente: piden los datos a un **
 - `mocks` (o vacío): los datos de ejemplo de siempre. Es lo que usa Vercel.
 - `supabase`: la base, consultando como la cuenta con sesión. La base solo entrega lo que sus reglas le permiten ver.
 
+Hoy, Matriz, Verificación, Tendencias, Medios, la ficha de una nota (`/noticia/[id]`), el panel lateral de la noticia y la paleta ⌘K leen todas del repositorio y muestran **solo las notas que entraron al radar activo**. La regla para elegir esas notas es una sola (`notasDelRadar`, en `web/src/dominio/seleccion.ts`). Con la base, además, el servidor decide qué viaja:
+
+- Una sección o función apagada para un cliente no llega a su navegador. Por ejemplo, con «Google Trends» apagada, sus series no se envían.
+- La ficha de una nota que no entró a su radar responde «no existe».
+- Cada página resuelve primero qué radar leer y después pide sus datos. Así, nunca muestra los datos de otro radar del mismo cliente.
+
+Una pantalla nueva sigue el mismo patrón: en su `page.tsx` (servidor), `pedidoDePantalla()` (`web/src/datos/pedido.ts`) da el repositorio y las opciones de lectura (radar y rol). Con eso se pide el método de la pantalla. Si devuelve `null` (sección apagada o sin radar), se muestra `SinDatosDePantalla`. La vista (cliente) recibe los datos por props.
+
 Para probar la app con la base local y login de verdad, pon `DATA_SOURCE=supabase` en `web/.env.local` (o arranca con `DATA_SOURCE=supabase npm run dev`) y entra con una de las cuentas de prueba de `supabase/seed.sql`. Con sesión, el modo administrador o usuario sale del rol de la cuenta. Sin sesión, toda pantalla lleva a `/login`. Los escenarios de acceso se prueban con:
 ```bash
 npm run probar:acceso    # con la app corriendo en modo supabase (BASE=http://localhost:3002 para otro puerto)
@@ -125,6 +133,12 @@ Los demás escenarios de pantalla de las specs («Entró por…» en cada modo, 
 ```bash
 FUENTE=mocks npm run probar:escenarios      # con la app en modo mocks
 FUENTE=supabase npm run probar:escenarios   # con la app en modo supabase; crea radares y un cliente de prueba y los borra al final
+```
+
+Para comparar Matriz, Verificación, Tendencias y Medios entre las dos fuentes (como administrador y como usuario, a 1280 y 360 px), igual que con Hoy. Con supabase revisa también que lo apagado no viaje: entra como cliente A, y apaga un momento «Google Trends» y la deja como estaba.
+```bash
+FUENTE=mocks npm run probar:pantallas      # guarda capturas/pantallas-mocks.json
+FUENTE=supabase npm run probar:pantallas   # guarda capturas/pantallas-supabase.json, revisa lo apagado y compara
 ```
 
 ### Guardar radares

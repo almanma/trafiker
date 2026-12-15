@@ -4,7 +4,9 @@ import * as D from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { noticias } from "@/mocks/noticias";
+import { useEffect, useState } from "react";
+import type { NotaIndice } from "@/datos/tipos";
+import { leerIndice } from "@/servicios/acciones";
 import { useApp } from "./Estado";
 import { seccionesEnOrden, secundarias } from "./Navegacion";
 
@@ -13,7 +15,21 @@ import { seccionesEnOrden, secundarias } from "./Navegacion";
  * se descargue solo la primera vez que alguien la abre, no en cada página.
  */
 export function Paleta() {
-  const { paletaAbierta, setPaletaAbierta, abrirNoticia, alternarTema, setAyudaAbierta, puedeUsar, radarActivo, modo } = useApp();
+  const { paletaAbierta, setPaletaAbierta, abrirNoticia, alternarTema, setAyudaAbierta, puedeUsar, radarActivo, modo, notasDelDia, enBase } = useApp();
+  /* Con la base, las notas del radar activo se piden cada vez que se abre (siempre al día). */
+  const [deBase, setDeBase] = useState<{ radar: string; notas: NotaIndice[] } | null>(null);
+  useEffect(() => {
+    if (!enBase || !paletaAbierta) return;
+    let vigente = true;
+    leerIndice(radarActivo.id).then(
+      (notas) => vigente && setDeBase({ radar: radarActivo.id, notas }),
+      () => vigente && setDeBase({ radar: radarActivo.id, notas: [] }),
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [enBase, paletaAbierta, radarActivo.id]);
+  const notas = enBase ? (deBase?.radar === radarActivo.id ? deBase.notas : []) : notasDelDia;
   /* Solo lo que se ve en el radar activo; las pantallas de administrador, solo para el admin. */
   const destinos = [...seccionesEnOrden(radarActivo.vista.orden).filter((s) => puedeUsar(s.href)), ...(modo === "admin" ? secundarias : [])];
   const router = useRouter();
@@ -48,7 +64,8 @@ export function Paleta() {
                 ))}
               </Command.Group>
               <Command.Group heading="Noticias de hoy" className={grupoCls}>
-                {noticias.map((n) => (
+                {/* Solo las notas que entraron al radar activo. */}
+                {notas.map((n) => (
                   <Command.Item
                     key={n.id}
                     value={`${n.titular} ${n.tema}`}
