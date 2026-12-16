@@ -98,7 +98,7 @@ supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base
 ```
 Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
 
-Las pruebas del repositorio de Supabase (`web/src/datos/`) y de los servicios del servidor (`web/src/servicios/`: el criterio, guardar radares y los logos) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
+Las pruebas del repositorio de Supabase (`web/src/datos/`) y de los servicios del servidor (`web/src/servicios/`: el criterio, guardar radares, los logos, las marcas de Calibrar, las ideas y los medios) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
 ```bash
 cd web && npm run test:base
 ```
@@ -110,7 +110,7 @@ Las pantallas no leen los mocks ni la base directamente: piden los datos a un **
 - `mocks` (o vacío): los datos de ejemplo de siempre. Es lo que usa Vercel.
 - `supabase`: la base, consultando como la cuenta con sesión. La base solo entrega lo que sus reglas le permiten ver.
 
-Hoy, Matriz, Verificación, Tendencias, Medios, la ficha de una nota (`/noticia/[id]`), el panel lateral de la noticia y la paleta ⌘K leen todas del repositorio y muestran **solo las notas que entraron al radar activo**. La regla para elegir esas notas es una sola (`notasDelRadar`, en `web/src/dominio/seleccion.ts`). Con la base, además, el servidor decide qué viaja:
+Hoy, Matriz, Verificación, Tendencias, Medios, Ideas, Calibrar, la ficha de una nota (`/noticia/[id]`), el panel lateral de la noticia y la paleta ⌘K leen todas del repositorio y muestran **solo las notas que entraron al radar activo**. La regla para elegir esas notas es una sola (`notasDelRadar`, en `web/src/dominio/seleccion.ts`). Con la base, además, el servidor decide qué viaja:
 
 - Una sección o función apagada para un cliente no llega a su navegador. Por ejemplo, con «Google Trends» apagada, sus series no se envían.
 - La ficha de una nota que no entró a su radar responde «no existe».
@@ -129,13 +129,13 @@ FUENTE=mocks npm run probar:hoy      # guarda capturas/hoy-mocks.json
 FUENTE=supabase npm run probar:hoy   # guarda capturas/hoy-supabase.json, revisa qué baja al navegador y compara
 ```
 
-Los demás escenarios de pantalla de las specs («Entró por…» en cada modo, enlaces de fuente, paleta y atajos sin lo apagado, «Configurar vista», cambiar de radar, radar sin coincidencias, selector del cliente, y guardar, archivar y crear radares):
+Los demás escenarios de pantalla de las specs («Entró por…» en cada modo, enlaces de fuente, paleta y atajos sin lo apagado, «Configurar vista», cambiar de radar, radar sin coincidencias, selector del cliente, guardar, archivar y crear radares, y lo que guardan Calibrar, Ideas y Medios):
 ```bash
 FUENTE=mocks npm run probar:escenarios      # con la app en modo mocks
-FUENTE=supabase npm run probar:escenarios   # con la app en modo supabase; crea radares y un cliente de prueba y los borra al final
+FUENTE=supabase npm run probar:escenarios   # con la app en modo supabase; crea radares, ideas, marcas y medios de prueba y los borra al final
 ```
 
-Para comparar Matriz, Verificación, Tendencias y Medios entre las dos fuentes (como administrador y como usuario, a 1280 y 360 px), igual que con Hoy. Con supabase revisa también que lo apagado no viaje: entra como cliente A, y apaga un momento «Google Trends» y la deja como estaba.
+Para comparar Matriz, Verificación, Tendencias, Medios, Ideas y Calibrar entre las dos fuentes (como administrador y como usuario, a 1280 y 360 px), igual que con Hoy. Con supabase revisa también que lo apagado no viaje: entra como cliente A, y apaga un momento «Google Trends» y la deja como estaba.
 ```bash
 FUENTE=mocks npm run probar:pantallas      # guarda capturas/pantallas-mocks.json
 FUENTE=supabase npm run probar:pantallas   # guarda capturas/pantallas-supabase.json, revisa lo apagado y compara
@@ -157,6 +157,23 @@ Por dentro:
 - **Antes de enviarlo,** `web/src/dominio/radarGuardado.ts` convierte el radar de la pantalla al formato de la base y lo revisa con `zod`.
 - **Las acciones del servidor** (`guardarRadar`, `archivarRadar`, `restaurarRadar`, `crearCliente`) están en `web/src/servicios/acciones.ts`, y su lógica en `web/src/servicios/radares.ts`. Responden `conflicto`, `sin-permiso`, `invalido` o `fallo`, y la pantalla convierte cada motivo en un aviso.
 - **Los temas del asistente vienen de una migración** (`…_temas.sql`): los 30, con su grupo. Si agregas un tema en `web/src/app/onboarding/opciones.ts`, agrégalo también con una migración; `npm test` revisa que coincidan.
+
+### Calibrar, Ideas y Medios
+Con `DATA_SOURCE=supabase`, estas tres pantallas guardan en la base, para todo el equipo. Con `mocks`, siguen como antes: las marcas en el `localStorage` del navegador, y las ideas y los medios agregados solo en la memoria de la página («Solo en esta sesión»).
+
+| Pantalla | Qué guarda (con la base) | Quién puede |
+|---|---|---|
+| Calibrar criterio | Una marca por nota y por radar, con quién la puso y cuándo (`calibration_marks`) | Solo la **responsable de calibrar** del radar |
+| Ideas | Mover una idea de columna; crear una con «Convertir en idea» (`content_ideas`) | Una administradora del radar, o un cliente si su radar tiene prendidas «Ideas» y «Convertir en idea» (el cliente solo crea y mueve) |
+| Medios | Agregar un medio al catálogo común y validar su línea editorial (`media`) | Solo una administradora de la agencia |
+
+- **La responsable de calibrar.** Cada radar tiene una, guardada en `radar_calibration`, una tabla que un cliente no puede leer. Al crear un radar es quien lo creó. Se cambia en «Configurar vista» → «Responsable de calibrar» y se guarda con «Guardar cambios». Las demás administradoras ven las marcas y las cifras, pero no marcan ni aplican ajustes. Si cambia la responsable, las marcas se quedan con el radar.
+- **Cambia en el acto y vuelve atrás si falla.** Marcar, mover una idea y validar una línea se ven en el momento y después se guardan. Si la base no responde, la pantalla vuelve a como estaba y avisa. Agregar un medio, en cambio, espera la respuesta antes de cerrar el diálogo, porque puede ser un repetido («Ya hay un medio con ese nombre o ese feed»).
+- **La base arma lo que no debe inventarse.** «Convertir en idea» usa `public.convertir_en_idea(radar, nota)`, que toma el titular y el primer dato clave de la noticia con su fuente: el navegador solo dice qué noticia. Agregar un medio usa `public.agregar_medio(...)`, que deja la línea «a validar». Al validar una línea, un trigger guarda quién y cuándo, y una línea de ejemplo deja de serlo.
+- **«Convertir en idea» viene apagada en los radares nuevos.** La administradora la prende en «Configurar vista» cuando quiera dársela a un cliente. Los radares de ejemplo la tienen prendida.
+- **Por dentro:** las acciones del servidor (`marcarNota`, `moverIdea`, `convertirEnIdea`, `agregarMedio`, `validarLinea`) están en `web/src/servicios/acciones.ts`, y su lógica en `web/src/servicios/calibracion.ts`, `ideas.ts` y `medios.ts`. Las pruebas contra la base están en `web/src/datos/escrituras.integracion.test.ts` y en `supabase/tests/escrituras.test.sql`.
+
+Para probarlas a mano con la base, entra con `admin@trafiker.test` (responsable de los dos radares de ejemplo) y con `admin-2@trafiker.test` (otra administradora) en dos navegadores: lo que marque, mueva o valide una aparece en la otra al recargar.
 
 ### Logos
 Los logos de los clientes van en la **carpeta privada `logos`** de Supabase Storage (migración `…_logos.sql`): como máximo 150 KB, y solo PNG, JPG o WebP.

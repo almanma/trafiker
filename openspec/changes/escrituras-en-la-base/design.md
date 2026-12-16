@@ -170,3 +170,8 @@ Agregar un medio, en cambio, espera la respuesta antes de cerrar el diálogo, po
 - **Validar responde con lo que guardó la base.** `validarLinea` hace el update y lee `linea_validada_por` y `linea_validada_at`, que pone el trigger. Si la base no cambió la fila (un cliente, o un medio que no existe), responde «sin permiso».
 - **La lista se vuelve a armar con lo del servidor.** Como en Ideas, la página le pone a la lista una clave hecha de los medios y sus líneas. Después de agregar un medio, `router.refresh()` trae la lista nueva y también los medios del layout, así el medio aparece en el asistente.
 - **El paso «Medios» del asistente es el cuarto.** Va después de elegir el tipo de protagonista y antes de los actores. El escenario llega ahí directo.
+
+### Grupo 5
+
+- **Una prueba anterior dejaba rastro en el registro de cambios.** `criterio.integracion.test.ts` (del PR #12) agrega un momento el actor «Concejo de Bogotá» al radar de Antioquia y lo quita, pero dejaba sus filas en `audit_log`. Ahora las borra al terminar. Se borraron también los restos de corridas anteriores: la base local quedó con las 75 filas que carga el seed.
+- **Calibrar es estática con mocks.** Compilando con `DATA_SOURCE=mocks` (como Vercel), `/calibrar` sale como página estática: con mocks no lee nada por persona. Con `DATA_SOURCE=supabase` se arma en cada pedido, como las demás pantallas.

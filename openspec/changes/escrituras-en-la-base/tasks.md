@@ -86,9 +86,9 @@
 
 ## 5. Verificación final
 
-- [ ] 5.1 Actualizar `CONTRIBUTING.md`: qué guarda cada pantalla y dónde, con cada fuente, y la responsable de calibrar. Verificar que los pasos se pueden seguir tal como están escritos.
-- [ ] 5.2 Correr `probar:acceso`, `probar:hoy`, `probar:escenarios` y `probar:pantallas` con las dos fuentes (`probar:acceso` solo con la base). Verificar que todo pasa y que la base queda como el seed.
-- [ ] 5.3 Correr `npm run lint`, `npm test`, `npm run test:base`, `supabase test db`, `openspec validate --all` y, al final, `npx next build` dentro de `web/`. Verificar que todo pasa.
+- [x] 5.1 Actualizar `CONTRIBUTING.md`: qué guarda cada pantalla y dónde, con cada fuente, y la responsable de calibrar. Verificar que los pasos se pueden seguir tal como están escritos.
+- [x] 5.2 Correr `probar:acceso`, `probar:hoy`, `probar:escenarios` y `probar:pantallas` con las dos fuentes (`probar:acceso` solo con la base). Verificar que todo pasa y que la base queda como el seed.
+- [x] 5.3 Correr `npm run lint`, `npm test`, `npm run test:base`, `supabase test db`, `openspec validate --all` y, al final, `npx next build` dentro de `web/`. Verificar que todo pasa.
 
 ## Workflow follow-up
 
