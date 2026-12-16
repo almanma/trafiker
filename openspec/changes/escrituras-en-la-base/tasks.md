@@ -66,17 +66,17 @@
 
 ## 4. Medios en la base
 
-- [ ] 4.1 Crear las acciones del servidor `agregarMedio(...)` y `validarLinea(medioId, linea)` (D4, D5). Verificar con `npm run test:base` que:
+- [x] 4.1 Crear las acciones del servidor `agregarMedio(...)` y `validarLinea(medioId, linea)` (D4, D5). Verificar con `npm run test:base` que:
   - un repetido devuelve «Ya hay un medio con ese nombre o ese feed»;
   - la línea queda con quién la validó;
   - un cliente recibe un error.
-- [ ] 4.2 Pasar `VistaFuentes.tsx` a las acciones con la base:
+- [x] 4.2 Pasar `VistaFuentes.tsx` a las acciones con la base:
   - el diálogo espera la respuesta antes de cerrarse;
   - después de agregar, `router.refresh()`;
   - la línea muestra quién la validó y cuándo, y «de ejemplo» hasta validarla.
 
   Con mocks, sigue «Solo en esta sesión». Verificar en el navegador que el medio nuevo aparece en Medios y en el paso «Medios» del asistente.
-- [ ] 4.3 Sumar a `probar:escenarios` los escenarios de Medios:
+- [x] 4.3 Sumar a `probar:escenarios` los escenarios de Medios:
   - agregar un medio y que siga ahí al recargar;
   - un medio repetido se rechaza;
   - validar una línea de ejemplo;

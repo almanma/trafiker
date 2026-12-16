@@ -12,6 +12,7 @@ import { medir } from "@/dominio/calibracion";
 import type { Database } from "@/lib/db/database.types";
 import { marcarNotaEnBase } from "@/servicios/calibracion";
 import { convertirEnIdeaEnBase, moverIdeaEnBase } from "@/servicios/ideas";
+import { agregarMedioEnBase, validarLineaEnBase } from "@/servicios/medios";
 import { crearRepositorioSupabase } from "./supabase";
 
 const activa = process.env.PRUEBAS_BASE === "1";
@@ -202,6 +203,67 @@ describe.skipIf(!activa)("escrituras en la base (base local con seed)", () => {
       expect(await convertirEnIdeaEnBase(clienteB, RADAR_B, "cupo-endeudamiento-bogota")).toMatchObject({ ok: false, motivo: "invalido" });
       const { count } = await servidor().from("content_ideas").select("id", { count: "exact", head: true }).gte("created_at", inicio);
       expect(count).toBe(0);
+    });
+  });
+
+  /* ───────── Medios ───────── */
+
+  describe("Medios", () => {
+    type FilaMedio = Database["public"]["Tables"]["media"]["Row"];
+    let antes: FilaMedio[] = [];
+    beforeAll(async () => {
+      if (activa) antes = (await servidor().from("media").select("*")).data ?? [];
+    });
+    /* Deja el catálogo como en el seed: sin los medios nuevos y con las líneas de antes. */
+    afterEach(async () => {
+      if (!activa) return;
+      const s = servidor();
+      await s.from("media").delete().gte("created_at", inicio);
+      for (const m of antes) {
+        await s.from("media").update({ linea: m.linea, linea_es_ejemplo: m.linea_es_ejemplo, linea_validada_por: m.linea_validada_por, linea_validada_at: m.linea_validada_at }).eq("id", m.id);
+      }
+    });
+    const VANGUARDIA = { nombre: "Vanguardia (prueba)", tipo: "RSS" as const, feed: "https://prueba.trafiker.local/vanguardia.xml", region: "Santander" };
+
+    it("una administradora agrega un medio: entra al catálogo «a validar» y sin repetidos", async () => {
+      const r = await agregarMedioEnBase(admin, VANGUARDIA);
+      expect(r).toMatchObject({ ok: true, medio: { nombre: VANGUARDIA.nombre, tipo: "RSS", region: "Santander", linea: "a-validar", lineaEjemplo: false, feed: VANGUARDIA.feed } });
+      expect((await crearRepositorioSupabase(admin2).estadoMedios({ rol: "admin" }))?.some((m) => m.nombre === VANGUARDIA.nombre)).toBe(true);
+      expect((await crearRepositorioSupabase(clienteA).medios()).some((m) => m.nombre === VANGUARDIA.nombre)).toBe(true);
+      /* No entra a ningún radar. */
+      const { count } = await servidor().from("radar_media").select("radar_id", { count: "exact", head: true }).eq("media_id", (await servidor().from("media").select("id").eq("nombre", VANGUARDIA.nombre).single()).data!.id);
+      expect(count).toBe(0);
+
+      const repetido = { ok: false, motivo: "repetido", mensaje: "Ya hay un medio con ese nombre o ese feed" };
+      expect(await agregarMedioEnBase(admin2, { ...VANGUARDIA, nombre: " vanguardia (PRUEBA) ", feed: "" })).toEqual(repetido);
+      const feedElTiempo = (await servidor().from("media").select("feed").eq("slug", "el-tiempo").single()).data!.feed!;
+      expect(await agregarMedioEnBase(admin, { ...VANGUARDIA, nombre: "Otro nombre (prueba)", feed: feedElTiempo })).toEqual(repetido);
+      expect((await servidor().from("media").select("id")).data).toHaveLength(antes.length + 1);
+    });
+
+    it("un cliente no puede agregar medios ni validar líneas", async () => {
+      expect(await agregarMedioEnBase(clienteA, VANGUARDIA)).toMatchObject({ ok: false, motivo: "sin-permiso" });
+      expect(await validarLineaEnBase(clienteA, "el-tiempo", "derecha")).toMatchObject({ ok: false, motivo: "sin-permiso" });
+      const directo = await clienteA.from("media").insert({ slug: "inventado", nombre: "Inventado", fuente_tipo: "rss" });
+      expect(directo.error).not.toBeNull();
+      expect((await servidor().from("media").select("linea").eq("slug", "el-tiempo").single()).data!.linea).toBe(antes.find((m) => m.slug === "el-tiempo")!.linea);
+    });
+
+    it("validar una línea guarda quién y cuándo; una línea de ejemplo deja de serlo", async () => {
+      const r = await validarLineaEnBase(admin2, "el-tiempo", "centro");
+      expect(r).toMatchObject({ ok: true, linea: "centro", validada: { por: "Administradora 2 de prueba" } });
+      const fila = (await servidor().from("media").select("linea, linea_validada_por, linea_es_ejemplo").eq("slug", "el-tiempo").single()).data!;
+      expect(fila).toEqual({ linea: "centro", linea_validada_por: ADMIN_2, linea_es_ejemplo: false });
+      const vista = (await crearRepositorioSupabase(admin).estadoMedios({ rol: "admin" }))!.find((m) => m.id === "el-tiempo")!;
+      expect(vista.lineaValidada).toMatchObject({ por: "Administradora 2 de prueba" });
+
+      /* Confirmar la misma línea de ejemplo también la valida. */
+      const ejemplo = antes.find((m) => m.linea_es_ejemplo)!;
+      const lineaUi = ejemplo.linea === "a_validar" ? "a-validar" : ejemplo.linea;
+      expect(await validarLineaEnBase(admin, ejemplo.slug, lineaUi)).toMatchObject({ ok: true, validada: { por: "Administradora de prueba" } });
+      expect((await servidor().from("media").select("linea_es_ejemplo, linea_validada_por").eq("id", ejemplo.id).single()).data).toEqual({ linea_es_ejemplo: false, linea_validada_por: ADMIN });
+      /* A un cliente no le llega quién validó. */
+      expect(JSON.stringify(await crearRepositorioSupabase(clienteA).medios())).not.toContain("Administradora");
     });
   });
 });

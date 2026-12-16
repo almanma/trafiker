@@ -53,7 +53,7 @@ const linea = (l: Fila<"media">["linea"]): Linea => (l === "a_validar" ? "a-vali
 const tipoMedio = { rss: "RSS", google_news: "Google News", gdelt: "GDELT" } as const;
 const veredicto = (v: Fila<"fact_checks">["veredicto"]): Verificacion["veredicto"] => v.replace("_", "-") as Verificacion["veredicto"];
 
-function aMedio(m: Fila<"media">, salud: Database["public"]["Views"]["media_health"]["Row"] | undefined): Medio {
+export function aMedio(m: Fila<"media">, salud: Database["public"]["Views"]["media_health"]["Row"] | undefined): Medio {
   return {
     id: m.slug,
     nombre: m.nombre,
@@ -225,7 +225,14 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
         if (!radar || !(await leerVisibles(db, radar.id))("/fuentes")) return null;
       }
       const { medios, salud } = await leerCatalogos(db);
-      return medios.map((m) => aMedio(m, salud.get(m.id)));
+      const lista = medios.map((m) => aMedio(m, salud.get(m.id)));
+      if (opciones.rol !== "admin") return lista;
+      /* A una administradora: quién validó cada línea y cuándo. */
+      const nombres = await nombresDePerfiles(db, medios.map((m) => m.linea_validada_por));
+      return lista.map((x, i) => {
+        const m = medios[i];
+        return m.linea_validada_por && m.linea_validada_at && !m.linea_es_ejemplo ? { ...x, lineaValidada: { por: nombres.get(m.linea_validada_por) ?? "Alguien del equipo", fecha: m.linea_validada_at } } : x;
+      });
     },
     async calibracion(opciones = {}) {
       /* «Calibrar criterio» es solo para administradoras: a un cliente no le llega nada, ni las notas. */
@@ -303,6 +310,14 @@ async function leerAdministradoras(db: Cliente, radarId: string): Promise<Admini
 }
 
 /* ───────── Lectura común: el radar, los catálogos y los hechos que entraron ───────── */
+
+/** El nombre de cada perfil que la cuenta puede ver. */
+export async function nombresDePerfiles(db: Cliente, ids: (string | null)[]) {
+  const unicos = [...new Set(ids.filter((x): x is string => Boolean(x)))];
+  if (!unicos.length) return new Map<string, string>();
+  const filas = datos(await db.from("profiles").select("id, nombre").in("id", unicos), "los perfiles");
+  return new Map(filas.map((f) => [f.id, f.nombre ?? ""]));
+}
 
 /** El radar pedido, o el primero que la cuenta puede ver. null si no ve ninguno. */
 async function elegirRadar(db: Cliente, radarId?: string) {

@@ -10,6 +10,8 @@ import type { Administradora, NotaHoy, NotaIndice } from "@/datos/tipos";
 import type { ValorMarca } from "@/dominio/calibracion";
 import { marcarNotaEnBase, type ResultadoMarca } from "./calibracion";
 import { convertirEnIdeaEnBase, moverIdeaEnBase, type ResultadoIdea } from "./ideas";
+import { agregarMedioEnBase, validarLineaEnBase, type MedioNuevo, type ResultadoLinea, type ResultadoMedio } from "./medios";
+import type { Linea } from "@/mocks/tipos";
 import type { ColumnaIdea } from "@/mocks/tipos";
 import { recalcularRadar } from "./criterio";
 import { archivarRadarEnBase, crearClienteEnBase, guardarRadarEnBase } from "./radares";
@@ -125,4 +127,18 @@ export async function moverIdea(id: string, columna: ColumnaIdea): Promise<Resul
 export async function convertirEnIdea(radarId: string, notaId: string): Promise<ResultadoIdea> {
   if (!(await obtenerCuenta())) return sinSesion;
   return convertirEnIdeaEnBase(await clienteServidor(), radarId, notaId);
+}
+
+const soloAdminMedios = { ok: false as const, motivo: "sin-permiso" as const, mensaje: "Solo una administradora puede cambiar el catálogo de medios." };
+
+/** Agrega un medio al catálogo común desde Medios. Después, el layout se vuelve a pedir: el medio aparece también en el asistente. */
+export async function agregarMedio(medio: MedioNuevo): Promise<ResultadoMedio> {
+  if ((await obtenerCuenta())?.rol !== "admin") return soloAdminMedios;
+  return agregarMedioEnBase(await clienteServidor(), medio);
+}
+
+/** Valida la línea editorial de un medio: la base guarda quién y cuándo. */
+export async function validarLinea(medioId: string, linea: Linea): Promise<ResultadoLinea> {
+  if ((await obtenerCuenta())?.rol !== "admin") return soloAdminMedios;
+  return validarLineaEnBase(await clienteServidor(), medioId, linea);
 }

@@ -162,3 +162,11 @@ Agregar un medio, en cambio, espera la respuesta antes de cerrar el diálogo, po
 - **El tablero se vuelve a armar con lo del servidor.** La página le pone al tablero una clave hecha del radar y de las ideas con su columna. Al cambiar de radar o al crear una idea (`router.refresh()`), el tablero muestra lo que trae la base.
 - **Pedir el radar de otro cliente no devuelve nada.** `ideas({ radarId })` con un radar que la cuenta no ve devuelve `null`, como las demás pantallas. Las páginas ya resuelven antes qué radar le toca a cada cuenta.
 - **«Convertir en idea» apagada en los radares nuevos.** `vistaInicial` la apaga. Los radares de ejemplo, en mocks y en el seed, usan `vistaDeEjemplo`, que la deja prendida: el seed generado no cambia.
+
+### Grupo 4
+
+- **Solo una administradora ve los controles de Medios.** «Agregar medio» y el selector de línea se muestran solo en la vista de administradora. Un cliente, y «Ver como usuario», ven la línea como texto. Antes, con mocks, cualquiera podía cambiarla en su sesión; la spec dice que solo una administradora la cambia.
+- **Quién validó, solo para administradoras.** `estadoMedios` suma `lineaValidada` (nombre y fecha) solo cuando pide una administradora. A un cliente no le llega ningún nombre del equipo.
+- **Validar responde con lo que guardó la base.** `validarLinea` hace el update y lee `linea_validada_por` y `linea_validada_at`, que pone el trigger. Si la base no cambió la fila (un cliente, o un medio que no existe), responde «sin permiso».
+- **La lista se vuelve a armar con lo del servidor.** Como en Ideas, la página le pone a la lista una clave hecha de los medios y sus líneas. Después de agregar un medio, `router.refresh()` trae la lista nueva y también los medios del layout, así el medio aparece en el asistente.
+- **El paso «Medios» del asistente es el cuarto.** Va después de elegir el tipo de protagonista y antes de los actores. El escenario llega ahí directo.

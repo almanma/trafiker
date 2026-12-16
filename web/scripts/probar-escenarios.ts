@@ -426,6 +426,108 @@ async function escenariosIdeasMocks(b: Browser) {
   await c.close();
 }
 
+/* ───────── escrituras-en-la-base: Medios ───────── */
+
+const VANGUARDIA = "Vanguardia (prueba)";
+async function abrirMedios(p: Page) {
+  await p.goto(`${BASE}/fuentes`);
+  await p.waitForLoadState("networkidle");
+  await principal(p).locator("table tbody tr").first().waitFor({ timeout: 15000 });
+}
+const filaMedio = (p: Page, nombre: string) => principal(p).locator("table tbody tr", { hasText: nombre }).first();
+async function agregarMedioEnPantalla(p: Page, nombre: string, feed: string) {
+  await principal(p).getByRole("button", { name: "Agregar medio" }).click();
+  const d = p.getByRole("dialog");
+  await d.getByLabel("Nombre del medio").fill(nombre);
+  await d.getByLabel("URL del feed o consulta").fill(feed);
+  await d.getByLabel("Región").fill("Santander");
+  await d.getByRole("button", { name: "Agregar medio" }).click();
+}
+/** Recorre el asistente hasta el paso «Medios» (¿Cómo te informas?). */
+async function asistenteHastaMedios(p: Page) {
+  await p.goto(`${BASE}/configurar`);
+  await p.waitForLoadState("networkidle");
+  const siguiente = () => p.getByRole("button", { name: "Siguiente" }).click();
+  await p.locator("#nombre-radar").fill("Radar medios (prueba)");
+  await p.locator("#protagonista").fill("Protagonista de prueba");
+  await siguiente();
+  await siguiente();
+  await p.getByRole("button", { name: "Político o candidato" }).click();
+  await siguiente(); // → «Medios», el cuarto paso
+  await p.getByText("¿Cómo te informas?").waitFor();
+}
+
+async function escenariosMedios(b: Browser) {
+  const inicio = sql("select now()")[0];
+  const lineas = sql("select id || '|' || linea || '|' || linea_es_ejemplo || '|' || coalesce(linea_validada_por::text, '') || '|' || coalesce(linea_validada_at::text, '') from public.media");
+  const { c, p } = await nueva(b, "admin");
+  try {
+    await entrar(p, "admin@trafiker.test");
+    await abrirMedios(p);
+    /* Agregar un medio: sigue ahí al recargar y entra «a validar» */
+    await agregarMedioEnPantalla(p, VANGUARDIA, "https://prueba.trafiker.local/vanguardia.xml");
+    await p.getByText("Medio agregado").first().waitFor({ timeout: 15000 });
+    revisar(sql(`select linea from public.media where nombre = '${VANGUARDIA}'`)[0] === "a_validar", "supabase: la administradora agrega «Vanguardia (prueba)» y entra al catálogo con línea «a validar»");
+    await abrirMedios(p);
+    revisar((await filaMedio(p, VANGUARDIA).count()) === 1 && (await filaMedio(p, VANGUARDIA).innerText()).includes("prueba.trafiker.local/vanguardia.xml"), "supabase: y sigue en la lista al recargar Medios");
+
+    /* Un medio repetido se rechaza y el diálogo sigue abierto */
+    const total = sql("select count(*) from public.media")[0];
+    const feedElTiempo = sql("select feed from public.media where slug = 'el-tiempo'")[0];
+    await agregarMedioEnPantalla(p, "Otro medio (prueba)", feedElTiempo);
+    await p.getByText("Ya hay un medio con ese nombre o ese feed").first().waitFor({ timeout: 15000 });
+    revisar(sql("select count(*) from public.media")[0] === total && (await p.getByRole("dialog").count()) === 1, "supabase: un medio con el feed de El Tiempo muestra «Ya hay un medio con ese nombre o ese feed» y el catálogo queda igual");
+    await p.keyboard.press("Escape");
+
+    /* Validar una línea de ejemplo */
+    const [slugEj, nombreEj, lineaEj] = sql("select slug || '|' || nombre || '|' || linea from public.media where linea_es_ejemplo order by nombre limit 1")[0].split("|");
+    const otra = lineaEj === "centro" ? "derecha" : "centro";
+    await abrirMedios(p);
+    revisar((await filaMedio(p, nombreEj).innerText()).includes("ejemplo"), `supabase: la línea de ${nombreEj} se muestra «de ejemplo» antes de validarla`);
+    await filaMedio(p, nombreEj).getByLabel(`Línea editorial de ${nombreEj}`).selectOption(otra);
+    revisar(await esperarBase(`select linea || '|' || linea_es_ejemplo || '|' || linea_validada_por from public.media where slug = '${slugEj}'`, `${otra}|false|${ADMIN}`), `supabase: validar la línea de ${nombreEj} la guarda a nombre de la administradora y deja de ser de ejemplo`);
+    await abrirMedios(p);
+    const fila = await filaMedio(p, nombreEj).innerText();
+    revisar(fila.includes("Validó Administradora de prueba") && !/\bejemplo\b/.test(fila), "supabase: al recargar muestra «Validó Administradora de prueba» y ya no dice «ejemplo»");
+
+    /* El medio nuevo se puede elegir en el asistente */
+    await asistenteHastaMedios(p);
+    revisar((await p.getByRole("group", { name: `Formatos de ${VANGUARDIA}` }).count()) === 1, "supabase: «Vanguardia (prueba)» aparece en el paso «Medios» del asistente");
+    await c.close();
+
+    /* El cliente no ve los controles para cambiar el catálogo */
+    sql(`update public.radar_sections set visible = true where radar_id = '${RADAR_A}' and element_id = '/fuentes'`);
+    const x = await nueva(b);
+    await entrar(x.p, "cliente-a@trafiker.test");
+    await abrirMedios(x.p);
+    revisar((await principal(x.p).getByRole("button", { name: "Agregar medio" }).count()) === 0 && (await principal(x.p).locator("select").count()) === 0, "supabase: el cliente A, con Medios prendida, ve la lista sin «Agregar medio» ni selectores de línea");
+    await x.c.close();
+  } finally {
+    sql(`update public.radar_sections set visible = false where radar_id = '${RADAR_A}' and element_id = '/fuentes'`);
+    sql(`delete from public.media where created_at >= '${inicio}'`);
+    for (const f of lineas) {
+      const [id, linea, ej, por, at] = f.split("|");
+      sql(`update public.media set linea = '${linea}', linea_es_ejemplo = ${ej}, linea_validada_por = ${por ? `'${por}'` : "null"}, linea_validada_at = ${at ? `'${at}'` : "null"} where id = '${id}'`);
+    }
+    sql(`delete from public.audit_log where created_at >= '${inicio}'`);
+  }
+}
+
+/** Con mocks: agregar y validar quedan en esta sesión; «Ver como usuario» no ve los controles. */
+async function escenariosMediosMocks(b: Browser) {
+  const { c, p } = await nueva(b, "admin");
+  await abrirMedios(p);
+  await agregarMedioEnPantalla(p, VANGUARDIA, "https://prueba.trafiker.local/vanguardia.xml");
+  await p.getByText("Medio agregado").first().waitFor({ timeout: 15000 });
+  revisar((await filaMedio(p, VANGUARDIA).innerText()).includes("A validar"), "mocks: agregar un medio lo suma a la lista con su línea «a validar»");
+  await c.close();
+  const u = await nueva(b, "usuario");
+  await u.p.goto(`${BASE}/fuentes`);
+  await u.p.waitForLoadState("networkidle");
+  revisar((await principal(u.p).getByRole("button", { name: "Agregar medio" }).count()) === 0 && (await principal(u.p).locator("select").count()) === 0, "mocks: «Ver como usuario» no muestra «Agregar medio» ni los selectores de línea");
+  await u.c.close();
+}
+
 /* ───────── guardar-radares ───────── */
 
 const CLIENTE_A = "00000000-0000-4000-8000-00000000c00a";
@@ -798,6 +900,7 @@ async function main() {
   if (FUENTE === "mocks") {
     await escenariosComunes(b, async () => {}, "mocks");
     await escenariosIdeasMocks(b);
+    await escenariosMediosMocks(b);
     await escenariosGuardar(b, false);
   } else {
     /* La administradora y su «Ver como usuario» */
@@ -867,6 +970,7 @@ async function main() {
     await escenariosPantallas(b);
     await escenariosCalibrar(b);
     await escenariosIdeas(b);
+    await escenariosMedios(b);
 
     const inicio = sql("select now()")[0];
     try {
