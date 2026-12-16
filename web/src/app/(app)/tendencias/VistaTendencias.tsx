@@ -250,6 +250,11 @@ function BarraDelta({ delta, max }: { delta: number; max: number }) {
   );
 }
 
+/** Un radar real todavía sin series: se dice, en lugar de mostrar las de ejemplo. */
+function SinSeries({ className }: { className?: string }) {
+  return <p className={cn("py-8 text-chico text-muted", className)}>Aún no hay datos de tendencias para este radar.</p>;
+}
+
 export function VistaTendencias({ datos }: { datos: DatosTendencias }) {
   const [periodo, setPeriodo] = useState<Periodo>("h24");
   const { puedeUsar, radarActivo } = useApp();
@@ -314,7 +319,7 @@ export function VistaTendencias({ datos }: { datos: DatosTendencias }) {
                 </div>
               </div>
               <div className="mt-5">
-                <GraficoLineas periodo={periodo} elegido={elegido} series={temas} etiquetasDe={etiquetasDe} />
+                {temas.length ? <GraficoLineas periodo={periodo} elegido={elegido} series={temas} etiquetasDe={etiquetasDe} /> : <SinSeries />}
               </div>
             </Tarjeta>
 
@@ -334,6 +339,7 @@ export function VistaTendencias({ datos }: { datos: DatosTendencias }) {
                 </h2>
                 <p className="text-dato text-muted">Cambio frente al periodo anterior. Toca un tema para resaltarlo arriba.</p>
               </div>
+              {!ranking.length && <SinSeries className="px-5" />}
               <ol aria-labelledby="ranking">
                 {ranking.map((t, k) => {
                   const on = t.tema === elegido;
@@ -437,7 +443,7 @@ export function VistaTendencias({ datos }: { datos: DatosTendencias }) {
                 ))}
               </div>
               <div className="mt-4">
-                <GraficoLineas periodo={periodo} elegido={elegido} series={interesTrends} etiquetasDe={etiquetasDe} unidad="de interés" />
+                {interesTrends.length ? <GraficoLineas periodo={periodo} elegido={elegido} series={interesTrends} etiquetasDe={etiquetasDe} unidad="de interés" /> : <SinSeries />}
               </div>
             </Tarjeta>
 

@@ -132,3 +132,13 @@ El SDK busca las credenciales solo: primero `ANTHROPIC_API_KEY` y, si no está, 
 ## Open Questions
 
 - ¿Cuántos hechos al día traen de verdad los 12 medios? El tope de 200 se ajusta después de la primera semana, mirando `ai_runs`.
+
+## Notas de implementación
+
+### Grupo 1
+- **«En tus medios» se calcula en el navegador, no en el servidor** (cambia D11). La tarjeta y la ficha usan `radarActivo.lecturas`, que llega igual con mocks y con la base: el cliente puede leer los medios de su radar. Así hay un solo cálculo (`enTusMedios`) para las dos fuentes. El orden, en cambio, sí sale del servidor con la base: `leerHechos` lee `radar_media` y se lo pasa a `ordenar()`.
+- `RadarCriterio` suma `lecturas` (opcional). `leerRadarCriterio` las lee de `radar_media`, así que `recalcularRadar` también guarda las entradas en el orden nuevo.
+- Hoy se rompía en un radar real: el indicador «Tendencias» esperaba al menos una serie. Ahora dice «Aún no hay datos de tendencias».
+- `radares.integracion.test.ts` esperaba que un radar nuevo recibiera 6 notas de ejemplo. Ahora espera 0, porque un radar nuevo es real.
+- `probar:hoy` y `probar:pantallas` no necesitaron cambios: las dos fuentes cambian de orden igual. El archivo de mocks que compara `probar:pantallas` hay que regenerarlo corriendo primero con mocks.
+- **Pendiente para el grupo 4:** la ficha de la noticia muestra «Resumen neutral · Resumen por IA» con `resumenIA`. Para las notas reales, el resumen es el extracto del medio (D5), así que esa etiqueta tiene que cambiar.

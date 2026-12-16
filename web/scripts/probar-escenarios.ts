@@ -130,6 +130,10 @@ async function escenariosComunes(b: Browser, prep: (p: Page) => Promise<void>, q
     await abrirHoy(p);
     const t = await textoHoy(p);
     revisar(/Entró por: .*palabra clave «(seguridad|Bogotá|comercio)»/.test(t), `${quien} admin: la tarjeta dice «Entró por: palabra clave «…»»`);
+    /* «En tus medios»: solo nombra medios que sigue el radar de Bogotá (El Tiempo, La Silla Vacía y Noticias Uno, por YouTube). */
+    const mios = [...t.matchAll(/En tus medios: ([^\n]+)/g)].flatMap((m) => m[1].split(", "));
+    const delRadar = new Set(["El Tiempo", "La Silla Vacía", "Noticias Uno"]);
+    revisar(mios.length > 0 && mios.every((m) => delRadar.has(m)), `${quien} admin: Hoy marca «En tus medios» solo con medios del radar (${[...new Set(mios)].join(", ")})`);
     /* Abrir la fuente: la tarjeta abre el detalle, y sus enlaces van a las notas originales. */
     await p.locator("#seccion-hechos h3").first().click();
     await p.getByRole("dialog").waitFor();

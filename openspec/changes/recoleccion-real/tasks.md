@@ -2,11 +2,11 @@
 
 ## 1. Cada radar con su tipo de notas y la prioridad de sus medios
 
-- [ ] 1.1 Filtrar por tipo de nota (D8): `leerNotasComunes()` recibe `esEjemplo` y `recalcularRadar()` lo toma del radar. Verificar con una prueba de `test:base` que un radar real no recibe notas de ejemplo aunque coincidan, y que el radar de ejemplo de Bogotá sigue con sus mismas entradas.
-- [ ] 1.2 La semana de Calibrar y Tendencias según el tipo del radar (D8). En un radar real, Tendencias dice «Aún no hay datos de tendencias para este radar». Verificar con `test:base`: un radar real ve una semana vacía en Calibrar y ninguna serie de ejemplo en Tendencias.
-- [ ] 1.3 Prioridad de los medios del radar en `ordenar()` y la función `enTusMedios()` (D11), con pruebas de Vitest para los escenarios de «Orden de las notas», «Prioridad de los medios del radar» y «En tus medios».
-- [ ] 1.4 Pasar los medios del radar al orden, con la base (`web/src/datos/supabase.ts`) y con mocks (`web/src/datos/mocks.ts`), y mostrar «En tus medios: …» en la tarjeta de Hoy y en la ficha de la noticia. Verificar en el navegador a 1280 y 360 px, con las dos fuentes, que el radar de Bogotá muestra la marca y el mismo orden.
-- [ ] 1.5 Actualizar las expectativas de orden de `probar:hoy` y `probar:escenarios`, y sumar un escenario: «En tus medios» se ve igual con las dos fuentes. Verificar que `probar:hoy`, `probar:escenarios` y `probar:pantallas` pasan con las dos fuentes.
+- [x] 1.1 Filtrar por tipo de nota (D8): `leerNotasComunes()` recibe `esEjemplo` y `recalcularRadar()` lo toma del radar. Verificar con una prueba de `test:base` que un radar real no recibe notas de ejemplo aunque coincidan, y que el radar de ejemplo de Bogotá sigue con sus mismas entradas.
+- [x] 1.2 La semana de Calibrar y Tendencias según el tipo del radar (D8). En un radar real, Tendencias dice «Aún no hay datos de tendencias para este radar». Verificar con `test:base`: un radar real ve una semana vacía en Calibrar y ninguna serie de ejemplo en Tendencias.
+- [x] 1.3 Prioridad de los medios del radar en `ordenar()` y la función `enTusMedios()` (D11), con pruebas de Vitest para los escenarios de «Orden de las notas», «Prioridad de los medios del radar» y «En tus medios».
+- [x] 1.4 Pasar los medios del radar al orden, con la base (`web/src/datos/supabase.ts`) y con mocks (`web/src/datos/mocks.ts`), y mostrar «En tus medios: …» en la tarjeta de Hoy y en la ficha de la noticia. Verificar en el navegador a 1280 y 360 px, con las dos fuentes, que el radar de Bogotá muestra la marca y el mismo orden.
+- [x] 1.5 Actualizar las expectativas de orden de `probar:hoy` y `probar:escenarios`, y sumar un escenario: «En tus medios» se ve igual con las dos fuentes. Verificar que `probar:hoy`, `probar:escenarios` y `probar:pantallas` pasan con las dos fuentes.
 
 ## 2. La base de datos
 

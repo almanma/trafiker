@@ -16,13 +16,14 @@ function datos<T>(r: { data: T | null; error: { message: string } | null }, que:
  * administrador (service role) o la sesión de una administradora.
  */
 export async function leerRadarCriterio(db: Cliente, radarId: string): Promise<RadarCriterio> {
-  const [radar, alias, actores, temas, claves, territorios] = await Promise.all([
+  const [radar, alias, actores, temas, claves, territorios, lecturas] = await Promise.all([
     db.from("radars").select("protagonista").eq("id", radarId).single(),
     db.from("radar_aliases").select("alias").eq("radar_id", radarId),
     db.from("radar_actors").select("nombre, radar_actor_relations(relacion)").eq("radar_id", radarId),
     db.from("radar_topics").select("topics(nombre)").eq("radar_id", radarId),
     db.from("radar_keywords").select("palabra").eq("radar_id", radarId),
     db.from("radar_territories").select("territory_id").eq("radar_id", radarId),
+    db.from("radar_media").select("canal, media(slug)").eq("radar_id", radarId).not("media_id", "is", null),
   ]);
   const filasActores = datos(actores, "los actores del radar");
   const relaciones: Record<string, Relacion> = {};
@@ -39,6 +40,7 @@ export async function leerRadarCriterio(db: Cliente, radarId: string): Promise<R
     temas: datos(temas, "los temas del radar").flatMap((t) => (t.topics ? [t.topics.nombre] : [])),
     claves: datos(claves, "las palabras clave").map((c) => c.palabra),
     territorioIds: datos(territorios, "los territorios").map((t) => t.territory_id),
+    lecturas: datos(lecturas, "los medios del radar").flatMap((l) => (l.media ? [`${l.media.slug}:${l.canal}`] : [])),
   };
 }
 
@@ -46,15 +48,21 @@ export async function leerRadarCriterio(db: Cliente, radarId: string): Promise<R
  * Las notas de la base común en la forma que espera el criterio. Devuelve
  * también el id interno de cada hecho, para guardar el resultado. Con `desde`,
  * solo las de esa fecha en adelante (por ejemplo, la semana de «Calibrar
- * criterio»). Cada hecho llega con sus actores y sus notas en una sola consulta.
+ * criterio»). Con `esEjemplo`, solo las de ese tipo: un radar real nunca lee
+ * notas de ejemplo, ni uno de ejemplo notas reales. Cada hecho llega con sus
+ * actores y sus notas en una sola consulta.
  */
-export async function leerNotasComunes(db: Cliente, filtro: { desde?: string } = {}): Promise<{ notas: NotaComun[]; idPorSlug: Map<string, string> }> {
+export async function leerNotasComunes(
+  db: Cliente,
+  filtro: { desde?: string; esEjemplo?: boolean } = {},
+): Promise<{ notas: NotaComun[]; idPorSlug: Map<string, string> }> {
   let consulta = db
     .from("stories")
     .select("id, slug, titular, resumen, fecha, canal, territory_id, topics(nombre), story_actors(nombre), story_articles(intensidad, articles(media_id, titular, publicado_at, url))")
     .order("fecha", { ascending: false })
     .order("slug");
   if (filtro.desde) consulta = consulta.gte("fecha", filtro.desde);
+  if (filtro.esEjemplo !== undefined) consulta = consulta.eq("es_ejemplo", filtro.esEjemplo);
   const [hechos, medios] = await Promise.all([consulta, db.from("media").select("id, slug")]);
   const slugMedio = new Map(datos(medios, "los medios").map((m) => [m.id, m.slug]));
   const hora = (iso: string) =>
@@ -86,7 +94,10 @@ export async function leerNotasComunes(db: Cliente, filtro: { desde?: string } =
  * servidor escribe resultados. Devuelve lo que entró.
  */
 export async function recalcularRadar(admin: Cliente, radarId: string): Promise<EntradaCalculada[]> {
-  const [radar, { notas, idPorSlug }] = await Promise.all([leerRadarCriterio(admin, radarId), leerNotasComunes(admin)]);
+  const { data: fila, error: errorRadar } = await admin.from("radars").select("es_ejemplo").eq("id", radarId).maybeSingle();
+  if (errorRadar || !fila) throw new Error(`No se pudo leer el radar: ${errorRadar?.message ?? "no existe"}`);
+  const esEjemplo = fila.es_ejemplo;
+  const [radar, { notas, idPorSlug }] = await Promise.all([leerRadarCriterio(admin, radarId), leerNotasComunes(admin, { esEjemplo })]);
   const entradas = calcularEntradas(notas, radar);
   const filas = entradas.map((e) => ({
     story_id: idPorSlug.get(e.notaId)!,

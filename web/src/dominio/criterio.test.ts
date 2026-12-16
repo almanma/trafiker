@@ -3,7 +3,7 @@
  * `openspec/specs/criterio-seleccion/spec.md`. Se corren con `npm test`.
  */
 import { describe, expect, it } from "vitest";
-import { contieneFrase, evaluar, normalizar, seleccionar, territorioDesdeTexto, textoEntrada, TERRITORIO_NACIONAL, type NotaComun, type RadarCriterio } from "./criterio";
+import { contieneFrase, enTusMedios, evaluar, mediosDelRadar, normalizar, seleccionar, territorioDesdeTexto, textoEntrada, TERRITORIO_NACIONAL, type NotaComun, type RadarCriterio } from "./criterio";
 
 /* ───────── Datos de prueba ───────── */
 
@@ -173,6 +173,66 @@ describe("Orden de las notas", () => {
     const redes = nota({ titular: "Peajes en redes", canal: "redes", articulos: ["a", "b", "c", "d"].map((m) => articulo(m)) });
     const prensa = nota({ titular: "Peajes en prensa", canal: "prensa" });
     expect(seleccionar([redes, prensa], radar()).map((x) => x.nota.id)).toEqual([prensa.id, redes.id]);
+  });
+});
+
+/* ───────── Prioridad de los medios del radar ───────── */
+
+describe("Prioridad de los medios del radar", () => {
+  const conElTiempo = radar({ lecturas: ["el-tiempo:prensa"] });
+
+  it("en el mismo nivel, la que cubrió un medio del radar va antes, aunque tenga menos medios", () => {
+    const cinco = nota({ titular: "El Concejo de Bogotá vota", articulos: ["a", "b", "c", "d", "e"].map((m) => articulo(m)) });
+    const dos = nota({ titular: "El Concejo de Bogotá sesiona", articulos: [articulo("el-tiempo"), articulo("b")] });
+    expect(seleccionar([cinco, dos], conElTiempo).map((x) => x.nota.id)).toEqual([dos.id, cinco.id]);
+  });
+
+  it("el nivel pesa más que los medios del radar", () => {
+    const directa = nota({ titular: "Andrea Rojas en el barrio", articulos: [articulo("a")] });
+    const agenda = nota({ tema: "Salud", territorioId: "bogota", articulos: [articulo("el-tiempo")] });
+    expect(seleccionar([agenda, directa], conElTiempo).map((x) => x.nota.id)).toEqual([directa.id, agenda.id]);
+  });
+
+  it("los medios del radar no filtran: entran las mismas notas", () => {
+    const notas = [
+      nota({ titular: "Más peajes", articulos: [articulo("a")] }),
+      nota({ titular: "El metro avanza", articulos: [articulo("el-tiempo")] }),
+      nota({ titular: "Sin coincidencias" }),
+    ];
+    const sin = seleccionar(notas, radar()).map((x) => x.nota.id).sort();
+    const con = seleccionar(notas, conElTiempo).map((x) => x.nota.id).sort();
+    expect(con).toEqual(sin);
+    expect(con).toHaveLength(2);
+  });
+
+  it("cuenta cualquier canal: seguir a Noticias Uno por YouTube también da prioridad", () => {
+    const otra = nota({ titular: "Más peajes", articulos: ["a", "b", "c"].map((m) => articulo(m)) });
+    const deNoticiasUno = nota({ titular: "Más peajes", articulos: [articulo("noticias-uno")] });
+    const porYoutube = radar({ lecturas: ["noticias-uno:youtube"] });
+    expect(seleccionar([otra, deNoticiasUno], porYoutube).map((x) => x.nota.id)).toEqual([deNoticiasUno.id, otra.id]);
+  });
+
+  it("sin medios en el radar, el orden es el de siempre", () => {
+    const tres = nota({ titular: "El Concejo de Bogotá sesiona", articulos: ["a", "b", "c"].map((m) => articulo(m)) });
+    const cinco = nota({ titular: "El Concejo de Bogotá vota", articulos: ["a", "b", "c", "d", "e"].map((m) => articulo(m)) });
+    expect(seleccionar([tres, cinco], radar({ lecturas: [] })).map((x) => x.nota.id)).toEqual([cinco.id, tres.id]);
+  });
+});
+
+/* ───────── Marca «En tus medios» ───────── */
+
+describe("Marca «En tus medios»", () => {
+  it("nombra los medios del radar que cubrieron la nota, sin repetir", () => {
+    const n1 = nota({ articulos: [articulo("caracol"), articulo("el-tiempo"), articulo("el-tiempo", 2, "10:00")] });
+    expect(enTusMedios(n1, mediosDelRadar(["el-tiempo:prensa", "la-silla-vacia:prensa"]))).toEqual(["el-tiempo"]);
+  });
+
+  it("un medio seguido por YouTube cuenta", () => {
+    expect(enTusMedios(nota({ articulos: [articulo("noticias-uno")] }), mediosDelRadar(["noticias-uno:youtube"]))).toEqual(["noticias-uno"]);
+  });
+
+  it("sin medios del radar en la nota, no hay marca", () => {
+    expect(enTusMedios(nota({ articulos: [articulo("caracol")] }), mediosDelRadar(["el-tiempo:prensa"]))).toEqual([]);
   });
 });
 
