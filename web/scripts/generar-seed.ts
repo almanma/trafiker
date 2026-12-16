@@ -23,7 +23,7 @@ import { brief, noticias } from "../src/mocks/noticias";
 import { notasSemana } from "../src/mocks/semana";
 import { interesTrends, temas } from "../src/mocks/tendencias";
 import { verificaciones } from "../src/mocks/verificaciones";
-import { catalogo, vistaInicial } from "../src/components/shell/catalogo";
+import { catalogo, vistaDeEjemplo } from "../src/components/shell/catalogo";
 import { radarEjemplo } from "../src/mocks/radar";
 import { slugTema } from "../src/dominio/temas";
 import { gruposTemas } from "../src/app/onboarding/opciones";
@@ -277,7 +277,7 @@ const radarB: RadarSeed = {
   tono: "Cercano",
   postura: "Ejemplo: priorizar seguridad rural y tarifas.",
   nombreCliente: "Equipo de ejemplo",
-  apagadas: [...vistaInicial().apagadas, "/ideas"],
+  apagadas: [...vistaDeEjemplo().apagadas, "/ideas"],
 };
 
 const radares = [radarA, radarB];
@@ -316,7 +316,7 @@ insert(
 );
 
 /* Vista: una fila por elemento del catálogo, con su orden y si se ve. */
-const vista = vistaInicial();
+const vista = vistaDeEjemplo();
 insert(
   "radar_sections",
   ["radar_id", "element_id", "visible", "orden"],

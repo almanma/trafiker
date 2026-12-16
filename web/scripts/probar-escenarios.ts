@@ -299,6 +299,133 @@ async function escenariosCalibrar(b: Browser) {
   }
 }
 
+/* ───────── escrituras-en-la-base: Ideas ───────── */
+
+async function abrirIdeas(p: Page) {
+  await p.goto(`${BASE}/ideas`);
+  await p.waitForLoadState("networkidle");
+  await principal(p).locator("h1").first().waitFor({ timeout: 15000 });
+}
+/** Las tarjetas del tablero: «título. formato. En columna.». */
+const tarjetasIdeas = (p: Page) => principal(p).locator('[role="listitem"][aria-describedby="instrucciones-kanban"]').evaluateAll((l) => l.map((e) => e.getAttribute("aria-label") ?? ""));
+const columnaDe = async (p: Page, titulo: string) => (await tarjetasIdeas(p)).find((t) => t.startsWith(`${titulo}.`))?.match(/En ([^.]+)\.$/)?.[1] ?? null;
+/** Espera a que la base diga lo esperado (las escrituras van después de cambiar la pantalla). */
+async function esperarBase(q: string, valor: string) {
+  for (let i = 0; i < 30 && sql(q)[0] !== valor; i++) await new Promise((r) => setTimeout(r, 300));
+  return sql(q)[0] === valor;
+}
+const IDEA_METRO = "Las cuentas del metro, en 20 segundos";
+
+async function escenariosIdeas(b: Browser) {
+  const inicio = sql("select now()")[0];
+  const columnas = sql(`select id || '|' || columna from public.content_ideas where radar_id = '${RADAR_A}'`);
+  const clienteA = sql("select id from auth.users where email = 'cliente-a@trafiker.test'")[0];
+  const conRadar = async (correo: string, radar: string) => {
+    const x = await nueva(b, "admin");
+    await entrar(x.p, correo);
+    await x.c.addCookies([{ name: "trafiker-radar", value: radar, url: BASE }]);
+    return x;
+  };
+  try {
+    /* Mover una idea queda guardado para todo el equipo */
+    const majo = await conRadar("admin@trafiker.test", RADAR_A);
+    await abrirIdeas(majo.p);
+    await principal(majo.p).locator(`[role="listitem"][aria-label^="${IDEA_METRO}."]`).focus();
+    await majo.p.keyboard.press("ArrowRight");
+    revisar(await esperarBase(`select columna from public.content_ideas where radar_id = '${RADAR_A}' and titulo = '${IDEA_METRO}'`, "produccion"), "supabase: la administradora mueve una idea a «En producción» con el teclado y queda en la base");
+    const otra = await conRadar("admin-2@trafiker.test", RADAR_A);
+    await abrirIdeas(otra.p);
+    revisar((await columnaDe(otra.p, IDEA_METRO)) === "En producción", "supabase: otra persona del equipo abre Ideas y la ve en «En producción»");
+    await majo.c.close();
+    await otra.c.close();
+
+    /* El cliente A crea una idea con la función prendida */
+    {
+      const { c, p } = await nueva(b);
+      await entrar(p, "cliente-a@trafiker.test");
+      await p.goto(`${BASE}/noticia/cupo-endeudamiento-bogota`);
+      await p.waitForLoadState("networkidle");
+      const titular = sql("select titular from public.stories where slug = 'cupo-endeudamiento-bogota'")[0];
+      await principal(p).getByRole("button", { name: "Convertir en idea" }).click();
+      await p.getByText("Idea creada en Sugerida").first().waitFor({ timeout: 15000 });
+      revisar(sql(`select count(*) from public.content_ideas where radar_id = '${RADAR_A}' and created_by = '${clienteA}' and titulo = '${titular.replace(/'/g, "''")}' and dato_url like 'http%'`)[0] === "1", "supabase: el cliente A convierte una noticia en idea, con su titular y el enlace de su dato");
+      await abrirIdeas(p);
+      const primera = (await tarjetasIdeas(p))[0] ?? "";
+      revisar(primera.startsWith(`${titular}.`) && primera.endsWith("En Sugerida."), "supabase: y la ve primera en «Sugerida»");
+
+      /* La tecla E en Hoy también crea una idea */
+      const delCliente = `select count(*) from public.content_ideas where created_by = '${clienteA}'`;
+      await abrirHoy(p);
+      await p.keyboard.press("j");
+      await p.keyboard.press("e");
+      revisar(await esperarBase(delCliente, "2"), "supabase: en Hoy, la tecla E sobre una noticia también crea una idea");
+
+      /* Con la función apagada, no hay botón ni tecla E, y no se crea nada */
+      sql(`update public.radar_sections set visible = false where radar_id = '${RADAR_A}' and element_id = 'ideas:convertir'`);
+      await p.goto(`${BASE}/noticia/cupo-endeudamiento-bogota`);
+      await p.waitForLoadState("networkidle");
+      revisar((await principal(p).getByRole("button", { name: "Convertir en idea" }).count()) === 0, "supabase: con «Convertir en idea» apagada, el cliente no ve el botón");
+      await abrirHoy(p);
+      await p.keyboard.press("j");
+      await p.keyboard.press("e");
+      await p.waitForTimeout(1500);
+      revisar(sql(delCliente)[0] === "2", "supabase: y la tecla E no crea ninguna idea");
+
+      /* Una noticia que no entró a su radar: aviso y sin botón */
+      sql(`update public.radar_sections set visible = true where radar_id = '${RADAR_A}' and element_id = 'ideas:convertir'`);
+      await p.goto(`${BASE}/noticia/peajes-antioquia`);
+      await p.waitForLoadState("networkidle");
+      revisar(/Esta página no está en el radar/.test(await textoHoy(p)) && (await principal(p).getByRole("button", { name: "Convertir en idea" }).count()) === 0, "supabase: una noticia de otro radar no se puede convertir en idea");
+      await c.close();
+    }
+
+    /* Las ideas no se cruzan entre radares */
+    {
+      const titulosA = sql(`select titulo from public.content_ideas where radar_id = '${RADAR_A}'`);
+      const majo = await conRadar("admin@trafiker.test", RADAR_B);
+      await abrirIdeas(majo.p);
+      const enB = await tarjetasIdeas(majo.p);
+      revisar(!enB.some((t) => titulosA.some((x) => t.startsWith(`${x}.`))), `supabase: en el radar de Antioquia, Ideas no muestra ninguna idea del de Bogotá (${enB.length} ideas)`);
+      await majo.c.close();
+      const { c, p } = await nueva(b);
+      await entrar(p, "cliente-b@trafiker.test");
+      const recibido: string[] = [];
+      p.on("response", async (r) => recibido.push(await r.text().catch(() => "")));
+      await p.goto(`${BASE}/ideas`);
+      await p.waitForLoadState("networkidle");
+      revisar(/Esta sección no está habilitada para este radar/.test(await textoHoy(p)) && !recibido.some((t) => titulosA.some((x) => t.includes(x))), "supabase: el cliente B, con Ideas apagada, ve el aviso y no recibe ninguna idea");
+      await c.close();
+    }
+  } finally {
+    for (const f of columnas) {
+      const [id, col] = f.split("|");
+      sql(`update public.content_ideas set columna = '${col}' where id = '${id}'`);
+    }
+    sql(`delete from public.content_ideas where created_at >= '${inicio}'`);
+    sql(`update public.radar_sections set visible = true where radar_id = '${RADAR_A}' and element_id = 'ideas:convertir'`);
+    sql(`delete from public.audit_log where created_at >= '${inicio}'`);
+  }
+}
+
+/** Con mocks: las ideas de ejemplo son del radar de Bogotá; convertir y mover quedan en la memoria de la página. */
+async function escenariosIdeasMocks(b: Browser) {
+  const { c, p } = await nueva(b, "admin");
+  await p.goto(`${BASE}/noticia/cupo-endeudamiento-bogota`);
+  await p.waitForLoadState("networkidle");
+  await principal(p).getByRole("button", { name: "Convertir en idea" }).click();
+  await p.getByText("Idea creada en Sugerida").first().waitFor({ timeout: 15000 });
+  await p.getByRole("link", { name: "Ideas", exact: true }).first().click();
+  await p.waitForURL(/\/ideas/);
+  await principal(p).locator('[role="listitem"][aria-describedby="instrucciones-kanban"]').first().waitFor();
+  const tarjetas = await tarjetasIdeas(p);
+  const titular = (await import("../src/mocks/noticias")).noticiaPorId["cupo-endeudamiento-bogota"].titular;
+  revisar(tarjetas.length === 7 && tarjetas[0].startsWith(`${titular}.`), `mocks: «Convertir en idea» suma la idea primera en «Sugerida» (${tarjetas.length} ideas)`);
+  await principal(p).locator(`[role="listitem"][aria-label^="${IDEA_METRO}."]`).focus();
+  await p.keyboard.press("ArrowRight");
+  revisar((await columnaDe(p, IDEA_METRO)) === "En producción", "mocks: mover una idea con el teclado la cambia de columna");
+  await c.close();
+}
+
 /* ───────── guardar-radares ───────── */
 
 const CLIENTE_A = "00000000-0000-4000-8000-00000000c00a";
@@ -500,6 +627,9 @@ async function escenariosGuardar(b: Browser, base: boolean) {
     const activo = (await p.evaluate(() => JSON.parse(localStorage.getItem("trafiker-radares-v2")!).activo)) as string;
     const nuevo = await radarLocal(p, activo);
     revisar(nuevo?.nombre === "Radar asistente (mocks)" && ["Justicia", "Deportes", "Investigación"].every((t) => nuevo.temas.includes(t)), "mocks: el radar nuevo queda activo y con temas de cualquier grupo (Justicia, Deportes, Investigación)");
+    revisar(nuevo?.vista?.apagadas?.includes("ideas:convertir") && !nuevo.vista.apagadas.includes("/ideas"), "mocks: el radar nuevo viene con Ideas prendida y «Convertir en idea» apagada");
+    const ejemplo = await radarLocal(p, "ejemplo");
+    revisar(Array.isArray(ejemplo?.vista?.apagadas) && !ejemplo.vista.apagadas.includes("ideas:convertir"), "mocks: el radar de ejemplo de Bogotá sigue con «Convertir en idea» prendida");
     await c.close();
     return;
   }
@@ -594,6 +724,11 @@ async function escenariosGuardar(b: Browser, base: boolean) {
       ["Justicia", "Deportes", "Investigación"].every((t) => sql(`select t.nombre from public.radar_topics rt join public.topics t on t.id = rt.topic_id where rt.radar_id = '${idA}'`).includes(t)),
       "supabase: con temas de cualquier grupo (Justicia, Deportes, Investigación)",
     );
+    revisar(
+      sql(`select element_id || '=' || visible from public.radar_sections where radar_id = '${idA}' and element_id in ('/ideas', 'ideas:convertir') order by element_id`).join() === "/ideas=true,ideas:convertir=false" &&
+        sql(`select visible from public.radar_sections where radar_id = '${RADAR_A}' and element_id = 'ideas:convertir'`)[0] === "t",
+      "supabase: el radar nuevo viene con Ideas prendida y «Convertir en idea» apagada; el de Bogotá la sigue teniendo prendida",
+    );
     for (const [correo, ve] of [["cliente-a@trafiker.test", true], ["cliente-b@trafiker.test", false]] as const) {
       const x = await nueva(b);
       await entrar(x.p, correo);
@@ -662,6 +797,7 @@ async function main() {
 
   if (FUENTE === "mocks") {
     await escenariosComunes(b, async () => {}, "mocks");
+    await escenariosIdeasMocks(b);
     await escenariosGuardar(b, false);
   } else {
     /* La administradora y su «Ver como usuario» */
@@ -730,6 +866,7 @@ async function main() {
 
     await escenariosPantallas(b);
     await escenariosCalibrar(b);
+    await escenariosIdeas(b);
 
     const inicio = sql("select now()")[0];
     try {

@@ -46,15 +46,15 @@
 
 ## 3. Ideas en la base
 
-- [ ] 3.1 Sumar al repositorio `ideas(opciones)` (D6). Con mocks, las 6 ideas de ejemplo son del radar de Bogotá (D8). Verificar con `npm run test:base` que:
+- [x] 3.1 Sumar al repositorio `ideas(opciones)` (D6). Con mocks, las 6 ideas de ejemplo son del radar de Bogotá (D8). Verificar con `npm run test:base` que:
   - el cliente B no recibe ideas del radar de Bogotá;
   - con `/ideas` apagada, el cliente recibe `null`.
-- [ ] 3.2 Crear las acciones del servidor `moverIdea(id, columna)` y `convertirEnIdea(radarId, storyId)`, esta última con `convertir_en_idea` (D3, D7). Verificar con `npm run test:base` que:
+- [x] 3.2 Crear las acciones del servidor `moverIdea(id, columna)` y `convertirEnIdea(radarId, storyId)`, esta última con `convertir_en_idea` (D3, D7). Verificar con `npm run test:base` que:
   - el cliente mueve una idea;
   - el cliente crea una idea solo con la función prendida;
   - una nota ajena se rechaza.
-- [ ] 3.3 Pasar `ideas/page.tsx` a `pedidoDePantalla()`, y `VistaIdeas.tsx` y el botón «Convertir en idea» de `DetalleNoticia.tsx` a las acciones nuevas. Con la base, mueve en el acto y vuelve atrás con «No se pudo guardar» si falla. Con mocks, sigue en la memoria de la página. Verificar en el navegador, con las dos fuentes, mover y convertir como administradora y como cliente A con la función prendida.
-- [ ] 3.4 Sumar a `probar:escenarios` los escenarios de Ideas:
+- [x] 3.3 Pasar `ideas/page.tsx` a `pedidoDePantalla()`, y `VistaIdeas.tsx` y el botón «Convertir en idea» de `DetalleNoticia.tsx` a las acciones nuevas. Con la base, mueve en el acto y vuelve atrás con «No se pudo guardar» si falla. Con mocks, sigue en la memoria de la página. Verificar en el navegador, con las dos fuentes, mover y convertir como administradora y como cliente A con la función prendida.
+- [x] 3.4 Sumar a `probar:escenarios` los escenarios de Ideas:
   - mover queda guardado;
   - el cliente crea una idea con la función prendida;
   - la función apagada se rechaza;
@@ -62,7 +62,7 @@
   - las ideas no se cruzan entre radares.
 
   Verificar con las dos fuentes. En `probar:pantallas`, comparar el tablero de Ideas entre las dos fuentes y verificar que coincide.
-- [ ] 3.5 Dejar «Convertir en idea» apagada en la vista de partida de un radar nuevo (`vistaInicial`), sin cambiar la vista de los radares que ya existen. Verificar con `npm test` (catálogo) y en el navegador que un radar creado sin tocar «Acceso y vista» queda con la función apagada, con las dos fuentes, y que el radar de Bogotá la sigue teniendo prendida.
+- [x] 3.5 Dejar «Convertir en idea» apagada en la vista de partida de un radar nuevo (`vistaInicial`), sin cambiar la vista de los radares que ya existen. Verificar con `npm test` (catálogo) y en el navegador que un radar creado sin tocar «Acceso y vista» queda con la función apagada, con las dos fuentes, y que el radar de Bogotá la sigue teniendo prendida.
 
 ## 4. Medios en la base
 

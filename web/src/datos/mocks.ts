@@ -87,6 +87,10 @@ export const repositorioMocks: Repositorio = {
   async administradoras() {
     return [administracion];
   },
+  /* Con mocks las ideas viven en la memoria de la página (`ideas: null`). */
+  async ideas() {
+    return { radarId: null, ideas: null, esEjemplo: true };
+  },
 };
 
 const administracion: Administradora = { id: "administracion", nombre: QUIEN_MARCA_EJEMPLO };

@@ -81,6 +81,8 @@ export interface Idea {
   confianza: number;
   noticiaId: string;
   guion: string[];
+  /** Cuándo se creó (ISO). Las ideas de ejemplo no lo traen. */
+  creada?: string;
 }
 
 export interface SerieTema {

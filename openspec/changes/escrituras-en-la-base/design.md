@@ -154,3 +154,11 @@ Agregar un medio, en cambio, espera la respuesta antes de cerrar el diálogo, po
 - **Un cliente no ve nada de Calibrar.** `calibracion()` devuelve `null` para un cliente, y la página muestra «Esta pantalla es solo para administradores.» sin pedir notas ni marcas.
 - **«Nadie» en el selector.** El selector de responsable ofrece «Nadie», las administradoras de la agencia y, si la responsable guardada ya no es administradora, «Ya no es administradora». Con mocks queda fijo en «administración», como hoy.
 - **El escenario «Aplicar» usa marcas de la base.** Con `FUENTE=supabase`, `probar:escenarios` inserta las marcas por SQL en el radar de Bogotá y las borra al final, en vez de marcarlas en el navegador.
+
+### Grupo 3
+
+- **Mismo orden del tablero en las dos fuentes.** `ordenarIdeas` pone primero la idea más nueva y, si se crearon a la vez (como las del seed) o no tienen fecha (las de mocks), ordena por título. Las ideas traen `creada`.
+- **Con mocks, las ideas son del radar de ejemplo.** El estado compartido guarda cada idea con su radar, el de ejemplo que le pasa el layout. No se importa `mocks/radar` en el navegador: traería las palabras clave del radar de Bogotá al código que descarga el cliente, y `probar:hoy` lo detectó.
+- **El tablero se vuelve a armar con lo del servidor.** La página le pone al tablero una clave hecha del radar y de las ideas con su columna. Al cambiar de radar o al crear una idea (`router.refresh()`), el tablero muestra lo que trae la base.
+- **Pedir el radar de otro cliente no devuelve nada.** `ideas({ radarId })` con un radar que la cuenta no ve devuelve `null`, como las demás pantallas. Las páginas ya resuelven antes qué radar le toca a cada cuenta.
+- **«Convertir en idea» apagada en los radares nuevos.** `vistaInicial` la apaga. Los radares de ejemplo, en mocks y en el seed, usan `vistaDeEjemplo`, que la deja prendida: el seed generado no cambia.

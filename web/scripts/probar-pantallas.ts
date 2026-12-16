@@ -128,6 +128,14 @@ async function leerPantallas(p: Page, respuestas: Respuesta[], vista: "admin" | 
     ? "apagada"
     : limpio(await principal(p).locator("table tbody tr").evaluateAll((trs) => trs.map((tr) => tr.querySelector("td,th")?.textContent ?? "")));
 
+  /* Ideas: cada tarjeta con su columna y todo lo que muestra (gancho, formato, dato, confianza). */
+  await ir(p, respuestas, "/ideas");
+  r.ideas = (await apagada(p))
+    ? "apagada"
+    : await principal(p)
+        .locator('[role="listitem"][aria-describedby="instrucciones-kanban"]')
+        .evaluateAll((l) => l.map((e) => `${e.getAttribute("aria-label")} | ${(e as HTMLElement).innerText.replace(/\s+/g, " ").trim()}`));
+
   /* Calibrar es solo para administradoras: los dos grupos de notas, con su nivel y su «Entró por…». */
   if (vista === "admin") {
     await ir(p, respuestas, "/calibrar");

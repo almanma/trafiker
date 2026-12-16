@@ -10,6 +10,8 @@ import { departamentos } from "@/dominio/territorios";
 import type { Database } from "@/lib/db/database.types";
 import type { Articulo, Linea, Medio, Mirada, SerieTema, Verificacion } from "@/mocks/tipos";
 import { leerNotasComunes } from "@/servicios/criterio";
+import { aIdea, COLUMNAS_IDEA } from "@/servicios/ideas";
+import { ordenarIdeas } from "@/dominio/ideas";
 import { ordenarSemana, type Marcas } from "@/dominio/calibracion";
 import type { Administradora, BriefDelDia, DatosHoy, Entrada, NotaHoy, Repositorio, RolLectura } from "./tipos";
 
@@ -264,6 +266,14 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       /* A un cliente no le llega ninguna: solo una administradora de la agencia ve la lista. */
       const [admins, { data: yo }] = await Promise.all([leerAdministradoras(db, radarId), db.auth.getUser()]);
       return admins.some((a) => a.id === yo.user?.id) ? admins : [];
+    },
+    async ideas(opciones = {}) {
+      const radar = await elegirRadar(db, opciones.radarId);
+      if (!radar) return null;
+      /* A un cliente con «Ideas» apagada no le llega nada; las reglas de la base tampoco se las dejan leer. */
+      if (opciones.rol !== "admin" && !(await leerVisibles(db, radar.id))("/ideas")) return null;
+      const filas = datos(await db.from("content_ideas").select(COLUMNAS_IDEA).eq("radar_id", radar.id), "las ideas");
+      return { radarId: radar.id, ideas: ordenarIdeas(filas.map(aIdea)), esEjemplo: radar.es_ejemplo };
     },
     async clientes() {
       /* Las reglas solo le dejan ver a una administradora los clientes de su agencia; a un cliente, ninguno. */

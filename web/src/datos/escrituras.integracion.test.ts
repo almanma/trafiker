@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { medir } from "@/dominio/calibracion";
 import type { Database } from "@/lib/db/database.types";
 import { marcarNotaEnBase } from "@/servicios/calibracion";
+import { convertirEnIdeaEnBase, moverIdeaEnBase } from "@/servicios/ideas";
 import { crearRepositorioSupabase } from "./supabase";
 
 const activa = process.env.PRUEBAS_BASE === "1";
@@ -127,5 +128,80 @@ describe.skipIf(!activa)("escrituras en la base (base local con seed)", () => {
 
     expect(await marcarNotaEnBase(admin2, RADAR_A, "cupo-endeudamiento-bogota", "no")).toMatchObject({ ok: true, marca: { marca: "no", por: "Administradora 2 de prueba" } });
     expect(await marcarNotaEnBase(admin, RADAR_A, "cupo-endeudamiento-bogota", "importa")).toMatchObject({ ok: false, motivo: "sin-permiso" });
+  });
+
+  /* ───────── Ideas ───────── */
+
+  describe("Ideas", () => {
+    let clienteB: Sesion;
+    beforeAll(async () => {
+      if (activa) clienteB = await entrar("cliente-b@trafiker.test");
+    });
+    /** Prende o apaga un elemento de la vista de un radar, como lo haría «Configurar vista». */
+    const ver = (radar: string, elemento: string, visible: boolean) => servidor().from("radar_sections").update({ visible }).eq("radar_id", radar).eq("element_id", elemento);
+    /* Deja las ideas y la vista como en el seed. */
+    afterEach(async () => {
+      if (!activa) return;
+      const s = servidor();
+      await s.from("content_ideas").delete().gte("created_at", inicio);
+      await ver(RADAR_A, "/ideas", true);
+      await ver(RADAR_A, "ideas:convertir", true);
+      await ver(RADAR_B, "/ideas", false);
+    });
+
+    it("cada radar recibe solo sus ideas; con «Ideas» apagada, el cliente no recibe nada", async () => {
+      const deA = await crearRepositorioSupabase(clienteA).ideas({ rol: "cliente" });
+      expect(deA?.radarId).toBe(RADAR_A);
+      expect(deA?.ideas).toHaveLength(6);
+      /* El radar de Antioquia tiene «Ideas» apagada: al cliente B no le llega nada. */
+      expect(await crearRepositorioSupabase(clienteB).ideas({ rol: "cliente" })).toBeNull();
+      /* Prendida, recibe su tablero vacío: ninguna idea del radar de Bogotá. */
+      await ver(RADAR_B, "/ideas", true);
+      expect(await crearRepositorioSupabase(clienteB).ideas({ rol: "cliente" })).toMatchObject({ radarId: RADAR_B, ideas: [] });
+      /* Y si pide el radar de Bogotá, no recibe nada. */
+      expect(await crearRepositorioSupabase(clienteB).ideas({ rol: "cliente", radarId: RADAR_A })).toBeNull();
+      await ver(RADAR_A, "/ideas", false);
+      expect(await crearRepositorioSupabase(clienteA).ideas({ rol: "cliente" })).toBeNull();
+      /* La administradora sigue viendo el tablero. */
+      expect((await crearRepositorioSupabase(admin).ideas({ rol: "admin", radarId: RADAR_A }))?.ideas).toHaveLength(6);
+    });
+
+    it("el cliente mueve una idea y queda guardado para todo el equipo", async () => {
+      const idea = (await crearRepositorioSupabase(clienteA).ideas({ rol: "cliente" }))!.ideas!.find((i) => i.columna === "sugerida")!;
+      expect(await moverIdeaEnBase(clienteA, idea.id, "produccion")).toMatchObject({ ok: true, idea: { id: idea.id, columna: "produccion" } });
+      const vista = (await crearRepositorioSupabase(admin2).ideas({ rol: "admin", radarId: RADAR_A }))!.ideas!.find((i) => i.id === idea.id);
+      expect(vista?.columna).toBe("produccion");
+      /* El cliente B no puede moverla. */
+      expect(await moverIdeaEnBase(clienteB, idea.id, "publicada")).toMatchObject({ ok: false, motivo: "sin-permiso" });
+      expect(await moverIdeaEnBase(clienteA, idea.id, "sugerida")).toMatchObject({ ok: true });
+    });
+
+    it("el cliente crea una idea desde una noticia del radar solo con «Convertir en idea» prendida", async () => {
+      const creada = await convertirEnIdeaEnBase(clienteA, RADAR_A, "cupo-endeudamiento-bogota");
+      expect(creada).toMatchObject({ ok: true, idea: { columna: "sugerida", noticiaId: "cupo-endeudamiento-bogota", formato: "hilo", angulo: "Por definir" } });
+      if (!creada.ok) return;
+      /* La idea toma el titular y el primer dato clave de la noticia, con su fuente y su enlace. */
+      const { data: nota } = await servidor().from("stories").select("id, titular").eq("slug", "cupo-endeudamiento-bogota").single();
+      const { data: dato } = await servidor().from("story_facts").select("dato, fuente, url").eq("story_id", nota!.id).order("orden").limit(1).single();
+      expect(creada.idea.titulo).toBe(nota!.titular);
+      expect(creada.idea.dato).toEqual({ texto: dato!.dato, fuente: dato!.fuente, url: dato!.url });
+      /* La nueva sale primero en el tablero. */
+      expect((await crearRepositorioSupabase(clienteA).ideas({ rol: "cliente" }))!.ideas![0].id).toBe(creada.idea.id);
+
+      await ver(RADAR_A, "ideas:convertir", false);
+      expect(await convertirEnIdeaEnBase(clienteA, RADAR_A, "cupo-endeudamiento-bogota")).toMatchObject({ ok: false, motivo: "sin-permiso" });
+      /* Escribiendo directo a la tabla tampoco. */
+      const directo = await clienteA.from("content_ideas").insert({ radar_id: RADAR_A, titulo: "Inventada", formato: "hilo" });
+      expect(directo.error).not.toBeNull();
+    });
+
+    it("una noticia que no entró al radar se rechaza y no se crea nada", async () => {
+      expect(await convertirEnIdeaEnBase(clienteA, RADAR_A, "peajes-antioquia")).toMatchObject({ ok: false, motivo: "invalido" });
+      expect(await convertirEnIdeaEnBase(admin, RADAR_A, "peajes-antioquia")).toMatchObject({ ok: false, motivo: "invalido" });
+      await ver(RADAR_B, "/ideas", true);
+      expect(await convertirEnIdeaEnBase(clienteB, RADAR_B, "cupo-endeudamiento-bogota")).toMatchObject({ ok: false, motivo: "invalido" });
+      const { count } = await servidor().from("content_ideas").select("id", { count: "exact", head: true }).gte("created_at", inicio);
+      expect(count).toBe(0);
+    });
   });
 });

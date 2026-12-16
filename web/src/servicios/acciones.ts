@@ -9,6 +9,8 @@ import { crearRepositorioSupabase } from "@/datos/supabase";
 import type { Administradora, NotaHoy, NotaIndice } from "@/datos/tipos";
 import type { ValorMarca } from "@/dominio/calibracion";
 import { marcarNotaEnBase, type ResultadoMarca } from "./calibracion";
+import { convertirEnIdeaEnBase, moverIdeaEnBase, type ResultadoIdea } from "./ideas";
+import type { ColumnaIdea } from "@/mocks/tipos";
 import { recalcularRadar } from "./criterio";
 import { archivarRadarEnBase, crearClienteEnBase, guardarRadarEnBase } from "./radares";
 
@@ -109,4 +111,18 @@ export async function leerAdministradoras(radarId: string): Promise<Administrado
 export async function marcarNota(radarId: string, notaId: string, valor: ValorMarca | null): Promise<ResultadoMarca> {
   if ((await obtenerCuenta())?.rol !== "admin") return { ok: false, motivo: "sin-permiso", mensaje: "Solo la responsable de calibrar este radar puede marcar." };
   return marcarNotaEnBase(await clienteServidor(), radarId, notaId, valor);
+}
+
+const sinSesion: ResultadoIdea = { ok: false, motivo: "sin-permiso", mensaje: "Tu sesión terminó. Vuelve a entrar." };
+
+/** Mueve una idea de columna en Ideas. La base revisa quién puede (D7). */
+export async function moverIdea(id: string, columna: ColumnaIdea): Promise<ResultadoIdea> {
+  if (!(await obtenerCuenta())) return sinSesion;
+  return moverIdeaEnBase(await clienteServidor(), id, columna);
+}
+
+/** «Convertir en idea» desde una noticia del radar: la base arma la idea con los datos de la noticia (D3). */
+export async function convertirEnIdea(radarId: string, notaId: string): Promise<ResultadoIdea> {
+  if (!(await obtenerCuenta())) return sinSesion;
+  return convertirEnIdeaEnBase(await clienteServidor(), radarId, notaId);
 }
