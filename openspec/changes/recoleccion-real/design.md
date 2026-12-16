@@ -149,3 +149,11 @@ El SDK busca las credenciales solo: primero `ANTHROPIC_API_KEY` y, si no está, 
 - **Un lote es todo o nada**: `guardar_lote_clasificado()` corre en una sola transacción. Si una nota apunta a un hecho de ejemplo, se rechaza con el código `TRV02` y no queda ningún hecho a medias; las notas siguen pendientes para la corrida siguiente.
 - **La migración se aplicó con `supabase migration up`, no con `db reset`**, para no borrar lo que Majo había probado en su base local. `supabase test db` pasa en todos los archivos menos `seed.test.sql`, que espera las líneas editoriales del seed y falla solo porque Majo validó dos líneas a mano (Cambio y El Espectador). Con una base recién reiniciada pasa.
 
+### Grupo 3
+- **`fast-xml-parser` 5.12 ya no viene sin dependencias** (corrige D2): trae seis paquetes pequeños propios. `npm audit` no encuentra problemas. También se instaló `@anthropic-ai/sdk` 1.22 para el grupo 4.
+- **Una nota sin fecha se descarta**, como una sin enlace o sin titular: ponerle la hora de lectura sería inventar cuándo se publicó.
+- **Google News sin extracto**: su descripción solo repite el titular y el nombre del medio. En ese caso la nota queda sin extracto, en vez de guardar el titular dos veces.
+- **La espera de GDELT se cuenta desde el final de una petición** hasta el inicio de la siguiente: es más estricto que contar desde el inicio. Una petición que falla también cuenta.
+- **Los medios se leen a la vez**, salvo los de GDELT, que hacen fila en su cola. Cada nota se guarda con canal «prensa».
+- **Los lectores viven en `web/src/recoleccion/fuentes/`**, con archivos de ejemplo inventados en `ejemplos/`. Las pruebas no usan la red.
+

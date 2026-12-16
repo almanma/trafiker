@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Feed inventado para las pruebas. No es contenido de ningún medio. -->
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Medio de prueba</title>
+    <item>
+      <title><![CDATA[Nota de prueba &amp; «comillas»]]></title>
+      <link>https://medio.example/politica/nota-uno?utm_source=rss&amp;utm_medium=feed</link>
+      <description><![CDATA[<p>Primer <strong>párrafo</strong> con&nbsp;HTML.</p><p>Párrafo de prueba número 1 con texto inventado para la prueba. Párrafo de prueba número 2 con texto inventado para la prueba. Párrafo de prueba número 3 con texto inventado para la prueba. Párrafo de prueba número 4 con texto inventado para la prueba. Párrafo de prueba número 5 con texto inventado para la prueba. Párrafo de prueba número 6 con texto inventado para la prueba. Párrafo de prueba número 7 con texto inventado para la prueba. Párrafo de prueba número 8 con texto inventado para la prueba. Párrafo de prueba número 9 con texto inventado para la prueba. Párrafo de prueba número 10 con texto inventado para la prueba. Párrafo de prueba número 11 con texto inventado para la prueba. Párrafo de prueba número 12 con texto inventado para la prueba. Párrafo de prueba número 13 con texto inventado para la prueba. Párrafo de prueba número 14 con texto inventado para la prueba. Párrafo de prueba número 15 con texto inventado para la prueba. Párrafo de prueba número 16 con texto inventado para la prueba. Párrafo de prueba número 17 con texto inventado para la prueba. Párrafo de prueba número 18 con texto inventado para la prueba. Párrafo de prueba número 19 con texto inventado para la prueba. Párrafo de prueba número 20 con texto inventado para la prueba. Párrafo de prueba número 21 con texto inventado para la prueba. Párrafo de prueba número 22 con texto inventado para la prueba. Párrafo de prueba número 23 con texto inventado para la prueba. Párrafo de prueba número 24 con texto inventado para la prueba.</p>]]></description>
+      <pubDate>Wed, 16 Dec 2026 13:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Nota de prueba sin enlace</title>
+      <description>No debe guardarse.</description>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Nota de prueba sin fecha</title>
+      <link>https://medio.example/politica/sin-fecha</link>
+    </item>
+    <item>
+      <title>   </title>
+      <link>https://medio.example/politica/sin-titular</link>
+      <pubDate>Wed, 16 Dec 2026 11:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Nota de prueba corta</title>
+      <link>https://medio.example/politica/nota-dos</link>
+      <description>Extracto corto.</description>
+      <pubDate>Wed, 16 Dec 2026 10:00:00 -0500</pubDate>
+    </item>
+  </channel>
+</rss>

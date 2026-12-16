@@ -21,13 +21,13 @@
 
 ## 3. Recolectar
 
-- [ ] 3.1 Pedir OK a Majo e instalar `fast-xml-parser` y `@anthropic-ai/sdk` en `web/`. Verificar que `npm test` y el lint siguen pasando.
-- [ ] 3.2 Lectores RSS, Google News y GDELT (D2), con pruebas de Vitest sobre archivos de ejemplo guardados en el repo, sin red. Verificar:
+- [x] 3.1 Pedir OK a Majo e instalar `fast-xml-parser` y `@anthropic-ai/sdk` en `web/`. Verificar que `npm test` y el lint siguen pasando.
+- [x] 3.2 Lectores RSS, Google News y GDELT (D2), con pruebas de Vitest sobre archivos de ejemplo guardados en el repo, sin red. Verificar:
   - el HTML se limpia y el extracto se recorta a 500;
   - se quita « - Semana» del titular de Google News;
   - se descarta una nota sin URL;
   - la cola de GDELT espera 5 s entre peticiones, con un reloj de prueba.
-- [ ] 3.3 Guardar las notas leídas y el registro por medio en `ingestion_runs` (D3), en `web/src/servicios/recoleccion.ts`. Verificar con `test:base`:
+- [x] 3.3 Guardar las notas leídas y el registro por medio en `ingestion_runs` (D3), en `web/src/servicios/recoleccion.ts`. Verificar con `test:base`:
   - dos corridas con las mismas notas no duplican nada;
   - un enlace con `?utm_source` cuenta como el mismo;
   - un medio que falla queda «con error» y no frena a los demás;
