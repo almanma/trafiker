@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Feed Atom inventado para las pruebas. -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Medio de prueba</title>
+  <entry>
+    <title type="html">Nota Atom de prueba</title>
+    <link rel="alternate" href="https://medio.example/atom/nota"/>
+    <link rel="self" href="https://medio.example/atom/nota.xml"/>
+    <summary type="html">&lt;p&gt;Resumen &lt;em&gt;Atom&lt;/em&gt;.&lt;/p&gt;</summary>
+    <published>2026-12-16T09:15:00-05:00</published>
+  </entry>
+</feed>

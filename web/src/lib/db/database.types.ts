@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "articles": {
+            "ai_runs": {
+                  Row: {
+                    "costo_usd": number,"error": string | null,"fin": string | null,"hechos_actualizados": number,"hechos_creados": number,"id": string,"inicio": string,"lineas_retiradas": number,"modelo": string | null,"notas_nuevas": number,"notas_pendientes": number,"tokens_cache_escritura": number,"tokens_cache_lectura": number,"tokens_entrada": number,"tokens_salida": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "costo_usd"?: number,"error"?: string | null,"fin"?: string | null,"hechos_actualizados"?: number,"hechos_creados"?: number,"id"?: string,"inicio"?: string,"lineas_retiradas"?: number,"modelo"?: string | null,"notas_nuevas"?: number,"notas_pendientes"?: number,"tokens_cache_escritura"?: number,"tokens_cache_lectura"?: number,"tokens_entrada"?: number,"tokens_salida"?: number
+                  }
+                  Update: {
+                    "costo_usd"?: number,"error"?: string | null,"fin"?: string | null,"hechos_actualizados"?: number,"hechos_creados"?: number,"id"?: string,"inicio"?: string,"lineas_retiradas"?: number,"modelo"?: string | null,"notas_nuevas"?: number,"notas_pendientes"?: number,"tokens_cache_escritura"?: number,"tokens_cache_lectura"?: number,"tokens_entrada"?: number,"tokens_salida"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"articles": {
                   Row: {
                     "canal": Database["public"]['Enums']["canal_nota"],"created_at": string,"extracto": string | null,"id": string,"ingestion_run_id": string | null,"media_id": string,"publicado_at": string,"titular": string,"url": string,"url_hash": string
                   }
@@ -144,6 +158,12 @@ isOneToOne: false
       columns: ["article_id"]
 isOneToOne: false
       referencedRelation: "articles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "claims_article_id_fkey"
+      columns: ["article_id"]
+isOneToOne: false
+      referencedRelation: "articulos_pendientes"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "claims_media_id_fkey"
@@ -718,6 +738,12 @@ isOneToOne: true
       referencedRelation: "articles"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "story_articles_article_id_fkey"
+      columns: ["article_id"]
+isOneToOne: true
+      referencedRelation: "articulos_pendientes"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "story_articles_story_id_fkey"
       columns: ["story_id"]
 isOneToOne: false
@@ -762,6 +788,12 @@ isOneToOne: false
       columns: ["article_id"]
 isOneToOne: false
       referencedRelation: "articles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "story_perspectives_article_id_fkey"
+      columns: ["article_id"]
+isOneToOne: false
+      referencedRelation: "articulos_pendientes"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "story_perspectives_story_id_fkey"
@@ -862,7 +894,27 @@ isOneToOne: false
                 }
           }
           Views: {
-            "media_health": {
+            "articulos_pendientes": {
+                  Row: {
+                    "canal": Database["public"]['Enums']["canal_nota"],"extracto": string | null,"id": string,"media_id": string,"medio": string,"publicado_at": string,"titular": string,"url": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "articles_media_id_fkey"
+      columns: ["media_id"]
+isOneToOne: false
+      referencedRelation: "media"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "articles_media_id_fkey"
+      columns: ["media_id"]
+isOneToOne: false
+      referencedRelation: "media_health"
+      referencedColumns: ["media_id"]
+    }
+                  ]
+                },"media_health": {
                   Row: {
                     "media_id": string,"notas_hoy": number | null,"slug": string,"ultima_lectura": string | null,"ultimo_estado": Database["public"]['Enums']["ingesta_estado"] | null
                   }
@@ -948,11 +1000,17 @@ isOneToOne: false
 "fecha_colombia":
 { Args: { "momento": string }; Returns: string
                            },
+"guardar_lote_clasificado":
+{ Args: { "p_lote": Json }; Returns: Json
+                           },
 "guardar_radar":
 { Args: { "p_radar": Json,"p_version"?: string }; Returns: Json
                            },
 "reemplazar_entradas_radar":
 { Args: { "p_entradas": Json,"p_radar": string,"p_version": string }; Returns: number
+                           },
+"retirar_lineas_de_ejemplo":
+{ Args: Record<PropertyKey, never>; Returns: number
                            }
           }
           Enums: {

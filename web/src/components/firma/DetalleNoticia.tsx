@@ -12,6 +12,7 @@ import { MarcaOculto } from "../shell/MarcaOculto";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
 import { ConfianzaIA, DeltaTendencia, EtiquetaLinea, FilaMeta, Meta } from "./Basicos";
 import { GlifoTono } from "./CeldaMatriz";
+import { EnTusMedios } from "./Incidencia";
 
 const tono = { favor: "a favor", neutral: "neutral", contra: "en contra" } as const;
 
@@ -35,6 +36,7 @@ export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia
       <motion.h1 layoutId={enDrawer ? `titular-${noticia.id}` : undefined} className="max-w-[24ch] text-secundario titular md:text-hero">
         {noticia.titular}
       </motion.h1>
+      <EnTusMedios nota={noticia} className="mt-3" />
 
       <section className="mt-8 max-w-lectura" aria-labelledby="resumen-ia">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

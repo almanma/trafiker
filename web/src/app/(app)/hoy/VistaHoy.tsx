@@ -211,7 +211,7 @@ export function VistaHoy({ datos }: { datos: DatosHoy }) {
   const temasClave = [...new Set(clave.map((n) => n.tema))];
   /* Tendencias: temas en alza y el de mayor alza, del mock de tendencias. */
   const temasEnAlza = temasTendencia.filter((t) => t.tendencia === "sube");
-  const mayorAlza = [...temasTendencia].sort((a, b) => b.delta - a.delta)[0];
+  const mayorAlza = [...temasTendencia].sort((a, b) => b.delta - a.delta)[0] as (typeof temasTendencia)[number] | undefined;
   const fecha = fechaLarga(brief.fecha);
 
   /* Actualizar: hoy no hay datos en vivo, así que solo marca la hora de la
@@ -297,9 +297,10 @@ export function VistaHoy({ datos }: { datos: DatosHoy }) {
         {puedeUsar("/tendencias") && <Cifra
           etiqueta="Tendencias"
           valor={<><Contador valor={temasEnAlza.length} /><span className="text-lectura font-medium text-muted"> de {temasTendencia.length}</span></>}
-          detalle={<>Temas en alza · <span className="whitespace-nowrap"><span className="font-medium text-text">{mayorAlza.tema}</span> <span className="tabular text-signal">+{mayorAlza.delta}&nbsp;%</span></span></>}
+          /* Un radar real todavía sin series: se dice, en lugar de mostrar las de ejemplo. */
+          detalle={mayorAlza ? <>Temas en alza · <span className="whitespace-nowrap"><span className="font-medium text-text">{mayorAlza.tema}</span> <span className="tabular text-signal">+{mayorAlza.delta}&nbsp;%</span></span></> : "Aún no hay datos de tendencias"}
           href="/tendencias"
-          extra={<Sparkline datos={mayorAlza.d7} ancho={72} alto={32} acento etiqueta={`${mayorAlza.tema}, últimos 7 días`} className="hidden sm:block" />}
+          extra={mayorAlza && <Sparkline datos={mayorAlza.d7} ancho={72} alto={32} acento etiqueta={`${mayorAlza.tema}, últimos 7 días`} className="hidden sm:block" />}
         />}
         {puedeUsar("/ideas") && <Cifra etiqueta="Ideas de contenido" valor={<Contador valor={sugeridas.length} />} detalle="Listas para revisar" href="/ideas" />}
         {ver("fuentes") && <Cifra etiqueta="Medios" valor={<><Contador valor={responden} /><span className="text-lectura font-medium text-muted"> de {medios.length}</span></>} detalle={`${medios.length - responden} sin responder`} destino="seccion-medios" />}

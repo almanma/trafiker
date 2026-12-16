@@ -16,6 +16,7 @@
     "probar:escenarios": "tsx scripts/probar-escenarios.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@dnd-kit/core": "^6.3.1",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-popover": "^1.3.1",
@@ -25,6 +26,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "d3-shape": "^3.2.1",
+    "fast-xml-parser": "^5.12.1",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.79.0",
     "next": "16.4.6",

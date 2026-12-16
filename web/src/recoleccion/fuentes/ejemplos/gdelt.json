@@ -1,0 +1,5 @@
+{"articles": [
+  {"url": "https://medio.example/gdelt/nota-uno", "title": "Nota GDELT de prueba", "seendate": "20261216T153000Z", "domain": "medio.example", "language": "Spanish", "sourcecountry": "Colombia"},
+  {"url": "", "title": "Sin enlace", "seendate": "20261216T150000Z"},
+  {"url": "https://medio.example/gdelt/nota-dos", "title": "Otra nota GDELT de prueba", "seendate": "20261216T120000Z"}
+]}

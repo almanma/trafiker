@@ -9,7 +9,7 @@ import { ChipFuente } from "../ui/ChipFuente";
 import { Insignia } from "../ui/Insignia";
 import { BarraDeSesgo, contarPorLinea } from "./BarraDeSesgo";
 import { DeltaTendencia } from "./Basicos";
-import { EntroPor, InsigniaNivel } from "./Incidencia";
+import { EnTusMedios, EntroPor, InsigniaNivel } from "./Incidencia";
 import { SelloVeredicto } from "./SelloVeredicto";
 
 /** Veredicto más grave entre las verificaciones ligadas a la noticia (o «sin verificar»). */
@@ -96,6 +96,7 @@ export function TarjetaNoticia({
           </button>
         </h3>
         {evaluacion && <EntroPor evaluacion={evaluacion} className="line-clamp-2" />}
+        <EnTusMedios nota={noticia} className="line-clamp-1" />
         <div className="mt-auto flex items-center gap-3">
           <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, medio)} compacta className="min-w-0 flex-1" />
           <span className="inline-flex shrink-0 items-center gap-1 text-dato text-muted">
@@ -140,6 +141,7 @@ export function TarjetaNoticia({
         </button>
       </h3>
       {evaluacion && <EntroPor evaluacion={evaluacion} />}
+      <EnTusMedios nota={noticia} />
       {conResumen && <p className={destacada ? "line-clamp-3 max-w-lectura text-cuerpo text-muted" : "line-clamp-2 text-chico text-muted"}>{noticia.resumen}</p>}
       <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, medio)} compacta={!destacada} className={destacada ? "relative mt-1 max-w-md" : undefined} />
       <div className="relative flex flex-wrap items-center gap-1.5">

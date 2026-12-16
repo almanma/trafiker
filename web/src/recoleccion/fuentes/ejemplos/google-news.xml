@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Respuesta inventada con la forma de Google News, para las pruebas. -->
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>"site:semana.com when:1d" - Google Noticias</title>
+    <item>
+      <title>Titular de la nota - Semana</title>
+      <link>https://news.google.com/rss/articles/CBMiPRUEBA1?oc=5</link>
+      <guid isPermaLink="false">CBMiPRUEBA1</guid>
+      <pubDate>Wed, 16 Dec 2026 14:00:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/CBMiPRUEBA1?oc=5" target="_blank"&gt;Titular de la nota&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Semana&lt;/font&gt;</description>
+      <source url="https://www.semana.com">Semana</source>
+    </item>
+    <item>
+      <title>Otro titular - con guion en el medio - Semana</title>
+      <link>https://news.google.com/rss/articles/CBMiPRUEBA2?oc=5</link>
+      <pubDate>Wed, 16 Dec 2026 13:00:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/CBMiPRUEBA2?oc=5"&gt;Otro titular - con guion en el medio&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Semana&lt;/font&gt;</description>
+      <source url="https://www.semana.com">Semana</source>
+    </item>
+  </channel>
+</rss>
