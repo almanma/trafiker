@@ -142,3 +142,10 @@ El SDK busca las credenciales solo: primero `ANTHROPIC_API_KEY` y, si no está, 
 - `radares.integracion.test.ts` esperaba que un radar nuevo recibiera 6 notas de ejemplo. Ahora espera 0, porque un radar nuevo es real.
 - `probar:hoy` y `probar:pantallas` no necesitaron cambios: las dos fuentes cambian de orden igual. El archivo de mocks que compara `probar:pantallas` hay que regenerarlo corriendo primero con mocks.
 - **Pendiente para el grupo 4:** la ficha de la noticia muestra «Resumen neutral · Resumen por IA» con `resumenIA`. Para las notas reales, el resumen es el extracto del medio (D5), así que esa etiqueta tiene que cambiar.
+
+### Grupo 2
+- **`ai_runs` guarda también `lineas_retiradas`**: así la corrida que retiró las líneas de ejemplo queda registrada junto con su costo.
+- **La auditoría de las líneas retiradas se escribe a mano** dentro de `retirar_lineas_de_ejemplo()`, porque la tabla `media` no tiene el trigger de auditoría. Cada fila dice el valor de antes y el motivo «primera recolección real».
+- **Un lote es todo o nada**: `guardar_lote_clasificado()` corre en una sola transacción. Si una nota apunta a un hecho de ejemplo, se rechaza con el código `TRV02` y no queda ningún hecho a medias; las notas siguen pendientes para la corrida siguiente.
+- **La migración se aplicó con `supabase migration up`, no con `db reset`**, para no borrar lo que Majo había probado en su base local. `supabase test db` pasa en todos los archivos menos `seed.test.sql`, que espera las líneas editoriales del seed y falla solo porque Majo validó dos líneas a mano (Cambio y El Espectador). Con una base recién reiniciada pasa.
+

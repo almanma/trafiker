@@ -10,8 +10,8 @@
 
 ## 2. La base de datos
 
-- [ ] 2.1 Migración `recoleccion` (D3, D7, D10): la tabla `ai_runs` con RLS (solo la leen administradoras), la vista `articulos_pendientes`, `guardar_lote_clasificado()` y `retirar_lineas_de_ejemplo()`, solo para el service role. Correr `supabase db reset` y regenerar los tipos.
-- [ ] 2.2 Pruebas pgTAP de la migración. Verificar que:
+- [x] 2.1 Migración `recoleccion` (D3, D7, D10): la tabla `ai_runs` con RLS (solo la leen administradoras), la vista `articulos_pendientes`, `guardar_lote_clasificado()` y `retirar_lineas_de_ejemplo()`, solo para el service role. Correr `supabase db reset` y regenerar los tipos.
+- [x] 2.2 Pruebas pgTAP de la migración. Verificar que:
   - un cliente no lee `ai_runs`;
   - un lote con un error no deja nada guardado;
   - `guardar_lote_clasificado()` crea hechos reales (`es_ejemplo = false`) y suma notas a un hecho existente;
