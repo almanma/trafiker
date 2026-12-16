@@ -1,5 +1,5 @@
 import type { Radar } from "@/components/shell/Estado";
-import { vistaInicial } from "@/components/shell/catalogo";
+import { vistaDeEjemplo } from "@/components/shell/catalogo";
 import { brief } from "./noticias";
 
 /** Radar de muestra del prototipo. También lo usa el generador del seed (web/scripts/generar-seed.ts). */
@@ -25,6 +25,6 @@ export const radarEjemplo: Radar = {
   tono: "Firme",
   postura: "Gestión con resultados medibles; tono firme y sin ataques personales.",
   briefs: "Brief mañana",
-  vista: vistaInicial(brief.cliente),
+  vista: vistaDeEjemplo(brief.cliente),
   ejemplo: true,
 };

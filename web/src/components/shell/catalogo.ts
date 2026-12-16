@@ -101,7 +101,14 @@ export const ordenHoyInicial: BloqueHoy[] = bloquesHoy.map((b) => b.id);
 
 /** Vista de partida: Hoy, Tendencias e Ideas; en Hoy, cifras, resumen y hechos. */
 export function vistaInicial(cliente = ""): VistaRadar {
-  return { cliente, orden: [...ordenInicial], ordenHoy: [...ordenHoyInicial], apagadas: ["/matriz", "/verificacion", "/fuentes", "hoy:otros", "hoy:fuentes"] };
+  /* «Convertir en idea» viene apagada: la administradora decide cuándo dársela a cada cliente. */
+  return { cliente, orden: [...ordenInicial], ordenHoy: [...ordenHoyInicial], apagadas: ["/matriz", "/verificacion", "/fuentes", "hoy:otros", "hoy:fuentes", "ideas:convertir"] };
+}
+
+/** La vista con la que se crearon los radares de ejemplo, antes de que «Convertir en idea» viniera apagada: no cambia. */
+export function vistaDeEjemplo(cliente = ""): VistaRadar {
+  const v = vistaInicial(cliente);
+  return { ...v, apagadas: v.apagadas.filter((x) => x !== "ideas:convertir") };
 }
 
 const LOGO_OK = /^data:image\/(png|jpeg|webp);base64,/;

@@ -32,10 +32,13 @@ const entradasGuardadas = async (radar: string) => {
 };
 
 describe.skipIf(!activa)("criterio en el servidor (base local con seed)", () => {
+  const inicio = new Date().toISOString();
   afterAll(async () => {
     if (!activa) return;
     await admin().from("radar_actors").delete().eq("radar_id", RADAR_B).eq("nombre", ACTOR);
     await recalcularRadar(admin(), RADAR_B);
+    /* Sin rastro en el registro de cambios: la base queda como el seed. */
+    await admin().from("audit_log").delete().eq("tabla", "radar_actors").gte("created_at", inicio);
   });
 
   it("recalcular da lo mismo que el seed (mismo criterio, mismas notas)", async () => {

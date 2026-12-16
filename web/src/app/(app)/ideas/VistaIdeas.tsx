@@ -13,11 +13,14 @@ import {
 import { useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { ConfianzaIA, DatosEjemplo } from "@/components/firma/Basicos";
+import { SkeletonKanban } from "@/components/firma/Skeletons";
 import { TarjetaIdea, textoIdea } from "@/components/firma/TarjetaIdea";
 import { BotonCopiar } from "@/components/ui/BotonCopiar";
 import { Drawer } from "@/components/ui/Dialogo";
 import { useApp } from "@/components/shell/Estado";
+import type { DatosIdeas } from "@/datos/tipos";
 import { cn } from "@/lib/cn";
+import { moverIdea as moverEnServidor } from "@/servicios/acciones";
 import { columnasIdea, nombreFormato } from "@/mocks/ideas";
 import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 
@@ -138,25 +141,43 @@ function Guion({ idea }: { idea: Idea }) {
   );
 }
 
-export function VistaIdeas() {
-  const { ideas, moverIdea } = useApp();
+export function VistaIdeas({ datos }: { datos: DatosIdeas }) {
+  const app = useApp();
+  /* Con mocks (`datos.ideas` null) las ideas viven en la memoria de la página; con la base, en este tablero y en el servidor. */
+  const enNavegador = datos.ideas === null;
+  const [ideasBase, setIdeasBase] = useState<Idea[]>(datos.ideas ?? []);
+  const ideas = enNavegador ? app.ideas : ideasBase;
   const [abierta, setAbierta] = useState<string | null>(null);
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const ideaAbierta = ideas.find((i) => i.id === abierta);
 
+  /* Con la base: cambia en el acto y guarda; si falla, la idea vuelve a su columna anterior (D7). */
+  const moverIdea = (id: string, a: ColumnaIdea, desde: ColumnaIdea) => {
+    if (enNavegador) return void app.moverIdea(id, a);
+    const poner = (c: ColumnaIdea) => setIdeasBase((l) => l.map((i) => (i.id === id ? { ...i, columna: c } : i)));
+    poner(a);
+    const fallo = () => {
+      poner(desde);
+      toast.error("No se pudo guardar", { description: "La idea volvió a su columna anterior." });
+    };
+    void moverEnServidor(id, a).then((r) => !r.ok && fallo(), fallo);
+  };
   const mover = (idea: Idea, a: ColumnaIdea) => {
     if (idea.columna === a) return;
     const antes = idea.columna;
-    moverIdea(idea.id, a);
+    moverIdea(idea.id, a, antes);
     toast.success(`Movida a ${nombreCol[a]}`, {
       description: idea.titulo,
-      action: { label: "Deshacer", onClick: () => moverIdea(idea.id, antes) },
+      action: { label: "Deshacer", onClick: () => moverIdea(idea.id, antes, a) },
     });
   };
   const onDragEnd = (e: DragEndEvent) => {
     const idea = ideas.find((i) => i.id === e.active.id);
     if (idea && e.over) mover(idea, e.over.id as ColumnaIdea);
   };
+
+  /* El tablero de otro radar no se muestra ni un instante mientras llega el del radar activo. */
+  if (!enNavegador && datos.radarId !== app.radarActivo.id) return <SkeletonKanban />;
 
   return (
     <div>
@@ -167,7 +188,7 @@ export function VistaIdeas() {
             Lo que la IA sugiere publicar hoy, con su gancho y su dato de partida. Tú decides qué pasa a producción.
           </p>
         </div>
-        <DatosEjemplo className="lg:hidden" />
+        {datos.esEjemplo && <DatosEjemplo className="lg:hidden" />}
       </header>
       <p id="instrucciones-kanban" className="mb-4 max-w-lectura text-dato text-muted">
         Arrastra con el mouse, o enfoca una tarjeta y usa las flechas izquierda y derecha para cambiarla de columna. Enter abre su guion.

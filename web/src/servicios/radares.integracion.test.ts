@@ -102,6 +102,23 @@ describe.skipIf(!activa)("guardar radares en la base (base local con seed)", () 
     expect(await notas(RADAR_B)).toBe(6);
   });
 
+  it("la responsable de calibrar se elige al guardar, solo entre las administradoras de la agencia", async () => {
+    const ADMIN_2 = "00000000-0000-4000-8000-0000000ad002";
+    const CLIENTE_A_CUENTA = "00000000-0000-4000-8000-0000000c1a01";
+    const antes = await radar(admin, RADAR_B);
+    expect(antes.responsableCalibracion).toBe("00000000-0000-4000-8000-0000000ad001");
+    const malo = await guardarRadarEnBase(admin, servidor(), { ...antes, responsableCalibracion: CLIENTE_A_CUENTA }, { version: antes.version });
+    expect(malo).toMatchObject({ ok: false, motivo: "invalido" });
+    const bueno = await guardarRadarEnBase(admin, servidor(), { ...antes, responsableCalibracion: ADMIN_2 }, { version: antes.version });
+    expect(bueno.ok).toBe(true);
+    const despues = await radar(admin, RADAR_B);
+    expect(despues.responsableCalibracion).toBe(ADMIN_2);
+    /* A una cuenta de cliente no le llega quién calibra su radar. */
+    const clienteB = await entrar("cliente-b@trafiker.test");
+    expect((await radar(clienteB, RADAR_B)).responsableCalibracion).toBeUndefined();
+    await guardarRadarEnBase(admin, servidor(), { ...despues, responsableCalibracion: antes.responsableCalibracion }, { version: despues.version });
+  });
+
   it("con una versión vieja responde «conflicto» y no cambia nada", async () => {
     const antes = await radar(admin, RADAR_B);
     const vieja = "2026-01-01T00:00:00+00:00";
@@ -154,6 +171,10 @@ describe.skipIf(!activa)("guardar radares en la base (base local con seed)", () 
     const leido = await radar(admin, r.id);
     expect(leido).toMatchObject({ nombre: "Radar nuevo de prueba", clienteId: c.id, actores: base.actores, temas: base.temas });
     expect(await notas(r.id)).toBe(6);
+    // Quien lo crea queda como responsable de calibrarlo (escrituras-en-la-base, D1).
+    const { data: k } = await servidor().from("radar_calibration").select("responsable_id").eq("radar_id", r.id).single();
+    const { data: yo } = await admin.auth.getUser();
+    expect(k?.responsable_id).toBe(yo.user?.id);
   });
 
   it("el logo se sube a la carpeta privada, se lee con un enlace firmado y se puede quitar", async () => {

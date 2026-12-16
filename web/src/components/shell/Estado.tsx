@@ -11,11 +11,12 @@ import type { ColumnaIdea, Idea } from "@/mocks/tipos";
 import type { ClienteAgencia, IndiceNotas, MedioIdentidad, NotaIndice } from "@/datos/tipos";
 import { notasDelRadar } from "@/dominio/seleccion";
 import { buscadorDeMedios } from "@/dominio/medios";
-import { archivarRadar as archivarEnServidor, crearCliente, guardarRadar as guardarEnServidor, restaurarRadar as restaurarEnServidor } from "@/servicios/acciones";
+import { archivarRadar as archivarEnServidor, convertirEnIdea as convertirEnServidor, crearCliente, guardarRadar as guardarEnServidor, restaurarRadar as restaurarEnServidor } from "@/servicios/acciones";
+import { ordenarIdeas } from "@/dominio/ideas";
 import type { MotivoFallo } from "@/servicios/radares";
 import type { MedioPropio } from "@/app/onboarding/PasoMedios";
 import { esRelacion, territorioDesdeTexto, type Relacion } from "@/dominio/criterio";
-import { esValorMarca, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
+import { esValorMarca, QUIEN_MARCA_EJEMPLO, type Marca, type Marcas, type ValorMarca } from "@/dominio/calibracion";
 import { COOKIE_RADAR } from "@/lib/radarActivo";
 import type { Cuenta } from "@/lib/cuenta";
 import { normalizarVista, ordenHoyInicial, ordenInicial, visibleParaUsuario, type IdElemento, type VistaRadar } from "./catalogo";
@@ -109,6 +110,8 @@ export interface Radar {
   clienteId?: string;
   /** Con base de datos: versión leída (`updated_at`), para no pisar lo que guardó otra persona. */
   version?: string;
+  /** Con base de datos, solo para administradoras: quién calibra el radar (id de su cuenta). null = nadie. */
+  responsableCalibracion?: string | null;
 }
 
 /* Formato v2: { radares, activo }, con el radar de ejemplo incluido (así su vista
@@ -224,8 +227,8 @@ function interpretarRadares(raw: string | null, radarEjemplo: Radar): { radares:
    el filtro; las marcas son el juicio de una persona sobre notas concretas. Son
    parte PRIVADA de su radar: solo se exponen las del radar activo. */
 const CLAVE_CALIBRACION = "trafiker-calibracion-v1";
-/** Mientras no haya usuarios (cambio 5), toda marca la hace «administración». */
-const QUIEN_MARCA = "administración";
+/** Con mocks (sin cuentas), toda marca la hace «administración». Con la base, las marcas no pasan por aquí. */
+const QUIEN_MARCA = QUIEN_MARCA_EJEMPLO;
 const sinMarcas: Marcas = {};
 const leerCalibracion = () => leer(CLAVE_CALIBRACION);
 
@@ -266,8 +269,11 @@ interface EstadoApp {
   alternarTema: () => void;
   noticiaAbierta: string | null;
   abrirNoticia: (id: string | null) => void;
+  /** Con mocks: las ideas del radar activo, en la memoria de la página. Con la base, Ideas las lee del servidor. */
   ideas: Idea[];
+  /** Con mocks: mueve una idea en la memoria de la página. */
   moverIdea: (id: string, columna: ColumnaIdea) => void;
+  /** Crea una idea desde una noticia del radar activo: con la base, la guarda la base (D3). */
   convertirEnIdea: (noticiaId: string) => void;
   paletaAbierta: boolean;
   setPaletaAbierta: (v: boolean) => void;
@@ -405,7 +411,8 @@ export function ProveedorApp({
   const [campanaId, setCampanaId] = useState(campanas[0].id);
   const tema = useSyncExternalStore(suscribirTema, leerTema, () => "light" as Tema);
   const [noticiaAbierta, abrirNoticia] = useState<string | null>(null);
-  const [ideas, setIdeas] = useState<Idea[]>(ideasIniciales);
+  /* Con mocks, las ideas de ejemplo son del radar de ejemplo de Bogotá, como en la base (D8). */
+  const [ideasLocales, setIdeas] = useState<(Idea & { radarId: string })[]>(() => ideasIniciales.map((i) => ({ ...i, radarId: radarEjemplo.id })));
   const [paletaAbierta, setPaletaAbierta] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
   /* Una cuenta de cliente siempre ve la vista de usuario: el rol sale de la base, no del navegador. */
@@ -589,14 +596,29 @@ export function ProveedorApp({
     } catch {}
   }, []);
 
+  const ideas = useMemo(() => ordenarIdeas(ideasLocales.filter((i) => i.radarId === radarActivo.id)), [ideasLocales, radarActivo.id]);
+
   const moverIdea = useCallback((id: string, columna: ColumnaIdea) => {
     setIdeas((lista) => lista.map((i) => (i.id === id ? { ...i, columna } : i)));
   }, []);
 
   const convertirEnIdea = useCallback((noticiaId: string) => {
+    if (enBase) {
+      void convertirEnServidor(radarActivo.id, noticiaId).then(
+        (r) => {
+          if (!r.ok) return void toast.error("No se pudo crear la idea", { description: r.mensaje });
+          toast.success("Idea creada en Sugerida", { description: r.idea.titulo });
+          router.refresh();
+        },
+        () => toast.error("No se pudo crear la idea", { description: "Revisa la conexión y vuelve a intentarlo." }),
+      );
+      return;
+    }
     const n = noticiaPorId[noticiaId];
     if (!n) return;
-    const nueva: Idea = {
+    const nueva: Idea & { radarId: string } = {
+      radarId: radarActivo.id,
+      creada: new Date().toISOString(),
       id: `i-${noticiaId}-${Date.now()}`,
       columna: "sugerida",
       titulo: n.titular,
@@ -611,7 +633,7 @@ export function ProveedorApp({
     };
     setIdeas((l) => [nueva, ...l]);
     toast.success("Idea creada en Sugerida", { description: "Solo en esta sesión. Nada se envía." });
-  }, []);
+  }, [enBase, radarActivo.id, router]);
 
   const valor = useMemo(
     () => ({

@@ -6,7 +6,13 @@ import { clienteAdmin } from "@/lib/supabase/admin";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import type { Radar } from "@/components/shell/Estado";
 import { crearRepositorioSupabase } from "@/datos/supabase";
-import type { NotaHoy, NotaIndice } from "@/datos/tipos";
+import type { Administradora, NotaHoy, NotaIndice } from "@/datos/tipos";
+import type { ValorMarca } from "@/dominio/calibracion";
+import { marcarNotaEnBase, type ResultadoMarca } from "./calibracion";
+import { convertirEnIdeaEnBase, moverIdeaEnBase, type ResultadoIdea } from "./ideas";
+import { agregarMedioEnBase, validarLineaEnBase, type MedioNuevo, type ResultadoLinea, type ResultadoMedio } from "./medios";
+import type { Linea } from "@/mocks/tipos";
+import type { ColumnaIdea } from "@/mocks/tipos";
 import { recalcularRadar } from "./criterio";
 import { archivarRadarEnBase, crearClienteEnBase, guardarRadarEnBase } from "./radares";
 
@@ -90,4 +96,49 @@ export async function leerNoticia(id: string, radarId: string): Promise<NotaHoy 
   const cuenta = await obtenerCuenta();
   if (!cuenta) return null;
   return crearRepositorioSupabase(await clienteServidor()).noticia(id, { radarId, rol: cuenta.rol });
+}
+
+/* ─── Escribir (cambio escrituras-en-la-base) ──────────────────────────── */
+
+/** Administradoras de la agencia del radar, para elegir la responsable de calibrar. A un cliente, ninguna. */
+export async function leerAdministradoras(radarId: string): Promise<Administradora[]> {
+  if ((await obtenerCuenta())?.rol !== "admin") return [];
+  return crearRepositorioSupabase(await clienteServidor()).administradoras(radarId);
+}
+
+/**
+ * Guarda, cambia o quita (`valor` null) la marca de una nota en «Calibrar
+ * criterio». Solo la responsable de calibrar el radar puede; la base lo revisa.
+ */
+export async function marcarNota(radarId: string, notaId: string, valor: ValorMarca | null): Promise<ResultadoMarca> {
+  if ((await obtenerCuenta())?.rol !== "admin") return { ok: false, motivo: "sin-permiso", mensaje: "Solo la responsable de calibrar este radar puede marcar." };
+  return marcarNotaEnBase(await clienteServidor(), radarId, notaId, valor);
+}
+
+const sinSesion: ResultadoIdea = { ok: false, motivo: "sin-permiso", mensaje: "Tu sesión terminó. Vuelve a entrar." };
+
+/** Mueve una idea de columna en Ideas. La base revisa quién puede (D7). */
+export async function moverIdea(id: string, columna: ColumnaIdea): Promise<ResultadoIdea> {
+  if (!(await obtenerCuenta())) return sinSesion;
+  return moverIdeaEnBase(await clienteServidor(), id, columna);
+}
+
+/** «Convertir en idea» desde una noticia del radar: la base arma la idea con los datos de la noticia (D3). */
+export async function convertirEnIdea(radarId: string, notaId: string): Promise<ResultadoIdea> {
+  if (!(await obtenerCuenta())) return sinSesion;
+  return convertirEnIdeaEnBase(await clienteServidor(), radarId, notaId);
+}
+
+const soloAdminMedios = { ok: false as const, motivo: "sin-permiso" as const, mensaje: "Solo una administradora puede cambiar el catálogo de medios." };
+
+/** Agrega un medio al catálogo común desde Medios. Después, el layout se vuelve a pedir: el medio aparece también en el asistente. */
+export async function agregarMedio(medio: MedioNuevo): Promise<ResultadoMedio> {
+  if ((await obtenerCuenta())?.rol !== "admin") return soloAdminMedios;
+  return agregarMedioEnBase(await clienteServidor(), medio);
+}
+
+/** Valida la línea editorial de un medio: la base guarda quién y cuándo. */
+export async function validarLinea(medioId: string, linea: Linea): Promise<ResultadoLinea> {
+  if ((await obtenerCuenta())?.rol !== "admin") return soloAdminMedios;
+  return validarLineaEnBase(await clienteServidor(), medioId, linea);
 }

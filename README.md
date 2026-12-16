@@ -44,7 +44,7 @@ Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) abie
    ```bash
    supabase db reset
    ```
-   Corre las migraciones de `supabase/migrations/`, después `supabase/seed.sql` (la agencia, dos clientes y tres cuentas de prueba) y `supabase/seeds/ejemplo.sql` (las notas, hechos y radares de ejemplo).
+   Corre las migraciones de `supabase/migrations/`, después `supabase/seed.sql` (la agencia, dos clientes y cuatro cuentas de prueba) y `supabase/seeds/ejemplo.sql` (las notas, hechos y radares de ejemplo).
 3. Crea `web/.env.local` con las llaves de la base local, sin copiarlas a mano:
    ```bash
    supabase status -o env | sed -n 's/^API_URL=/NEXT_PUBLIC_SUPABASE_URL=/p; s/^ANON_KEY=/NEXT_PUBLIC_SUPABASE_ANON_KEY=/p; s/^SERVICE_ROLE_KEY=/SUPABASE_SERVICE_ROLE_KEY=/p' > web/.env.local
@@ -55,7 +55,8 @@ Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) abie
    ```bash
    cd web && npm run dev
    ```
-   - `admin@trafiker.test`: administradora, ve los dos radares y todo lo privado.
+   - `admin@trafiker.test`: administradora, ve los dos radares y todo lo privado. Es la responsable de calibrar los dos radares.
+   - `admin-2@trafiker.test`: segunda administradora. Ve lo mismo, pero en «Calibrar criterio» solo mira, porque no es la responsable.
    - `cliente-a@trafiker.test`: cliente del radar de Bogotá.
    - `cliente-b@trafiker.test`: cliente del radar de Antioquia.
 

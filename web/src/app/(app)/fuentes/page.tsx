@@ -16,7 +16,8 @@ export default async function PaginaFuentes({ searchParams }: PageProps<"/fuente
   return (
     <Suspense fallback={<SkeletonTabla />}>
       <EstadoServidor busqueda={searchParams} esqueleto={<SkeletonTabla />} vacio={<EstadoVacio titulo="Aún no hay fuentes." texto="Agrega tu primer medio con su feed RSS o una consulta de Google News." />}>
-        <VistaFuentes medios={medios} />
+        {/* La clave vuelve a armar la lista con lo que trae el servidor después de agregar un medio. */}
+        <VistaFuentes key={medios.map((m) => `${m.id}.${m.linea}`).join()} medios={medios} />
       </EstadoServidor>
     </Suspense>
   );

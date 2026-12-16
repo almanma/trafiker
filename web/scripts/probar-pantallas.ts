@@ -82,7 +82,7 @@ const apagada = async (p: Page) => /no está habilitada para este radar/.test(aw
 const limpio = (xs: string[]) => xs.map((x) => x.replace(/\s+/g, " ").trim());
 
 /** Lo que importa comparar de cada pantalla. Una pantalla apagada solo dice que lo está. */
-async function leerPantallas(p: Page, respuestas: Respuesta[]) {
+async function leerPantallas(p: Page, respuestas: Respuesta[], vista: "admin" | "usuario") {
   const r: Record<string, unknown> = {};
 
   await ir(p, respuestas, "/matriz");
@@ -127,6 +127,26 @@ async function leerPantallas(p: Page, respuestas: Respuesta[]) {
   r.medios = (await apagada(p))
     ? "apagada"
     : limpio(await principal(p).locator("table tbody tr").evaluateAll((trs) => trs.map((tr) => tr.querySelector("td,th")?.textContent ?? "")));
+
+  /* Ideas: cada tarjeta con su columna y todo lo que muestra (gancho, formato, dato, confianza). */
+  await ir(p, respuestas, "/ideas");
+  r.ideas = (await apagada(p))
+    ? "apagada"
+    : await principal(p)
+        .locator('[role="listitem"][aria-describedby="instrucciones-kanban"]')
+        .evaluateAll((l) => l.map((e) => `${e.getAttribute("aria-label")} | ${(e as HTMLElement).innerText.replace(/\s+/g, " ").trim()}`));
+
+  /* Calibrar es solo para administradoras: los dos grupos de notas, con su nivel y su «Entró por…». */
+  if (vista === "admin") {
+    await ir(p, respuestas, "/calibrar");
+    const entraron = p.locator('ul[aria-label="Notas que entraron"] > li');
+    await entraron.first().waitFor({ timeout: 15000 });
+    const dentro = limpio(await entraron.allInnerTexts());
+    await p.getByRole("tab", { name: /^Quedaron fuera/ }).click();
+    const quedaron = p.locator('ul[aria-label="Notas que quedaron fuera"] > li');
+    await quedaron.first().waitFor({ timeout: 15000 });
+    r.calibrar = { dentro, fuera: limpio(await quedaron.allInnerTexts()) };
+  }
 
   return r;
 }
@@ -175,7 +195,7 @@ async function main() {
     for (const vista of ["admin", "usuario"] as const) {
       const { c, p, respuestas } = await contexto(b, ancho, vista);
       if (FUENTE === "supabase") await entrar(p, vista === "admin" ? "admin@trafiker.test" : "cliente-a@trafiker.test");
-      capturas[`${vista} ${ancho}px`] = await leerPantallas(p, respuestas);
+      capturas[`${vista} ${ancho}px`] = await leerPantallas(p, respuestas, vista);
       if (FUENTE === "supabase" && vista === "usuario") await revisarApagado(p, respuestas, ancho);
       await c.close();
     }

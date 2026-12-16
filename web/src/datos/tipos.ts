@@ -1,6 +1,7 @@
 import type { Radar } from "@/components/shell/Estado";
+import type { Marcas } from "@/dominio/calibracion";
 import type { Motivo, NotaComun, Nivel } from "@/dominio/criterio";
-import type { Medio, Noticia, SerieTema, Verificacion } from "@/mocks/tipos";
+import type { Idea, Medio, Noticia, SerieTema, Verificacion } from "@/mocks/tipos";
 
 /**
  * Lo que necesita la pantalla Hoy, venga de los mocks o de la base. Usa las
@@ -119,6 +120,38 @@ export interface NotaIndice {
  */
 export type IndiceNotas = { listo: true; notas: NotaIndice[] } | { listo: false; notas: NotaComun[] };
 
+/** Una persona que puede calibrar: una administradora de la agencia. */
+export interface Administradora {
+  id: string;
+  nombre: string;
+}
+
+/**
+ * «Calibrar criterio» de un radar: solo para administradoras.
+ * `marcas` es null con mocks: ahí las marcas viven en el navegador.
+ */
+export interface DatosCalibracion {
+  radarId: string | null;
+  /** Las notas de los 14 días que terminan en el último día con notas, de toda la base común. */
+  notas: NotaComun[];
+  marcas: Marcas | null;
+  /** null = el radar no tiene responsable (o la que tenía ya no es administradora). */
+  responsable: Administradora | null;
+  /** La cuenta es la responsable: puede marcar y aplicar sugerencias. */
+  puedoMarcar: boolean;
+  esEjemplo: boolean;
+}
+
+/**
+ * El tablero de Ideas de un radar. `ideas` es null con mocks: ahí las ideas
+ * viven en la memoria de la página.
+ */
+export interface DatosIdeas {
+  radarId: string | null;
+  ideas: Idea[] | null;
+  esEjemplo: boolean;
+}
+
 /** Qué radar y quién pide. Sin radarId: el primero que la cuenta puede ver. */
 export interface OpcionesLectura {
   radarId?: string;
@@ -148,6 +181,12 @@ export interface Repositorio {
   medios(): Promise<MedioIdentidad[]>;
   /** Medios con su estado (página Medios). null = la sección está apagada para el cliente. */
   estadoMedios(opciones?: OpcionesLectura): Promise<Medio[] | null>;
+  /** Notas, marcas y responsable de «Calibrar criterio». null = la cuenta no es administradora, o no hay radar. */
+  calibracion(opciones?: OpcionesLectura): Promise<DatosCalibracion | null>;
+  /** Administradoras de la agencia del radar, para elegir la responsable de calibrar. A un cliente, ninguna. */
+  administradoras(radarId: string): Promise<Administradora[]>;
+  /** Ideas del radar. null = no hay radar, o «Ideas» está apagada para el cliente. */
+  ideas(opciones?: OpcionesLectura): Promise<DatosIdeas | null>;
 }
 
 export interface ClienteAgencia {

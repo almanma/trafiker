@@ -46,6 +46,8 @@ export const esquemaRadarGuardado = z.object({
   medios_propios: z.array(z.object({ nombre: z.string().trim().min(1), url: z.string().regex(/^https?:\/\/\S+$/i, "El enlace de un medio propio debe empezar por http:// o https://."), canal: z.enum(CANALES), alcance: z.enum(ALCANCES) })),
   secciones: z.array(z.object({ elemento: z.string().refine((e) => elementos.has(e), { error: (i) => `La vista trae un elemento desconocido: «${String(i.input)}».` }), visible: z.boolean(), orden: z.number().int().min(1) })),
   logo_path: z.string().nullable().optional(),
+  /** Quién calibra el radar. Si falta, la base no la toca (al crear, es quien crea el radar). */
+  responsable_calibracion: z.string().uuid().nullable().optional(),
 });
 export type RadarGuardado = z.infer<typeof esquemaRadarGuardado>;
 
@@ -92,6 +94,7 @@ export function radarParaGuardar(r: Radar, clienteId?: string): RadarGuardado {
     }),
     medios_propios: r.mediosPropios.map((m) => ({ nombre: m.nombre, url: m.url, canal: m.formato, alcance: m.alcance })),
     secciones: secciones(r),
+    ...(r.responsableCalibracion !== undefined ? { responsable_calibracion: r.responsableCalibracion } : {}),
   };
 }
 

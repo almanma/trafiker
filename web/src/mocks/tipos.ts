@@ -15,6 +15,8 @@ export interface Medio {
   linea: Linea;
   /** true = línea asignada solo para la demo; no es una validación. */
   lineaEjemplo: boolean;
+  /** Quién validó la línea y cuándo (ISO). Solo llega a una administradora, y solo con la base. */
+  lineaValidada?: { por: string; fecha: string };
   feed: string;
   salud: "ok" | "error";
   ultimaLectura: string;
@@ -81,6 +83,8 @@ export interface Idea {
   confianza: number;
   noticiaId: string;
   guion: string[];
+  /** Cuándo se creó (ISO). Las ideas de ejemplo no lo traen. */
+  creada?: string;
 }
 
 export interface SerieTema {

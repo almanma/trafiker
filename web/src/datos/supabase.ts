@@ -9,7 +9,11 @@ import { resumirSerie } from "@/dominio/temas";
 import { departamentos } from "@/dominio/territorios";
 import type { Database } from "@/lib/db/database.types";
 import type { Articulo, Linea, Medio, Mirada, SerieTema, Verificacion } from "@/mocks/tipos";
-import type { BriefDelDia, DatosHoy, Entrada, NotaHoy, Repositorio, RolLectura } from "./tipos";
+import { leerNotasComunes } from "@/servicios/criterio";
+import { aIdea, COLUMNAS_IDEA } from "@/servicios/ideas";
+import { ordenarIdeas } from "@/dominio/ideas";
+import { ordenarSemana, type Marcas } from "@/dominio/calibracion";
+import type { Administradora, BriefDelDia, DatosHoy, Entrada, NotaHoy, Repositorio, RolLectura } from "./tipos";
 
 type Cliente = SupabaseClient<Database>;
 type Fila<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -49,7 +53,7 @@ const linea = (l: Fila<"media">["linea"]): Linea => (l === "a_validar" ? "a-vali
 const tipoMedio = { rss: "RSS", google_news: "Google News", gdelt: "GDELT" } as const;
 const veredicto = (v: Fila<"fact_checks">["veredicto"]): Verificacion["veredicto"] => v.replace("_", "-") as Verificacion["veredicto"];
 
-function aMedio(m: Fila<"media">, salud: Database["public"]["Views"]["media_health"]["Row"] | undefined): Medio {
+export function aMedio(m: Fila<"media">, salud: Database["public"]["Views"]["media_health"]["Row"] | undefined): Medio {
   return {
     id: m.slug,
     nombre: m.nombre,
@@ -221,7 +225,62 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
         if (!radar || !(await leerVisibles(db, radar.id))("/fuentes")) return null;
       }
       const { medios, salud } = await leerCatalogos(db);
-      return medios.map((m) => aMedio(m, salud.get(m.id)));
+      const lista = medios.map((m) => aMedio(m, salud.get(m.id)));
+      if (opciones.rol !== "admin") return lista;
+      /* A una administradora: quién validó cada línea y cuándo. */
+      const nombres = await nombresDePerfiles(db, medios.map((m) => m.linea_validada_por));
+      return lista.map((x, i) => {
+        const m = medios[i];
+        return m.linea_validada_por && m.linea_validada_at && !m.linea_es_ejemplo ? { ...x, lineaValidada: { por: nombres.get(m.linea_validada_por) ?? "Alguien del equipo", fecha: m.linea_validada_at } } : x;
+      });
+    },
+    async calibracion(opciones = {}) {
+      /* «Calibrar criterio» es solo para administradoras: a un cliente no le llega nada, ni las notas. */
+      if (opciones.rol !== "admin") return null;
+      const radar = await elegirRadar(db, opciones.radarId);
+      if (!radar) return null;
+      /* La semana: los 14 días que terminan en el último día con notas en la base común. */
+      const ultima = datos(await db.from("stories").select("fecha").order("fecha", { ascending: false }).limit(1), "la última nota")[0]?.fecha;
+      const desde = sumarDias(ultima ?? fechaBogota(new Date().toISOString()), -13);
+      const [{ notas, idPorSlug }, filasMarcas, fila, admins, reales, { data: yo }] = await Promise.all([
+        leerNotasComunes(db, { desde }),
+        db.from("calibration_marks").select("story_id, valor, marked_by, marked_at").eq("radar_id", radar.id),
+        db.from("radar_calibration").select("responsable_id").eq("radar_id", radar.id).maybeSingle(),
+        leerAdministradoras(db, radar.id),
+        db.from("stories").select("id", { count: "exact", head: true }).gte("fecha", desde).eq("es_ejemplo", false),
+        db.auth.getUser(),
+      ]);
+      const slugPorId = new Map([...idPorSlug].map(([slug, id]) => [id, slug]));
+      const nombre = new Map(admins.map((a) => [a.id, a.nombre]));
+      const marcas: Marcas = {};
+      for (const m of datos(filasMarcas, "las marcas")) {
+        const slug = slugPorId.get(m.story_id);
+        if (slug) marcas[slug] = { marca: m.valor, por: nombre.get(m.marked_by) ?? "otra persona", fecha: m.marked_at };
+      }
+      /* Si la responsable dejó de ser administradora de la agencia, el radar queda sin responsable. */
+      const responsable = admins.find((a) => a.id === datos(fila, "la responsable")?.responsable_id) ?? null;
+      if (reales.error) throw new Error(`No se pudo leer si las notas son de ejemplo: ${reales.error.message}`);
+      return {
+        radarId: radar.id,
+        notas: ordenarSemana(notas),
+        marcas,
+        responsable,
+        puedoMarcar: !!responsable && responsable.id === yo.user?.id,
+        esEjemplo: notas.length > 0 && reales.count === 0,
+      };
+    },
+    async administradoras(radarId) {
+      /* A un cliente no le llega ninguna: solo una administradora de la agencia ve la lista. */
+      const [admins, { data: yo }] = await Promise.all([leerAdministradoras(db, radarId), db.auth.getUser()]);
+      return admins.some((a) => a.id === yo.user?.id) ? admins : [];
+    },
+    async ideas(opciones = {}) {
+      const radar = await elegirRadar(db, opciones.radarId);
+      if (!radar) return null;
+      /* A un cliente con «Ideas» apagada no le llega nada; las reglas de la base tampoco se las dejan leer. */
+      if (opciones.rol !== "admin" && !(await leerVisibles(db, radar.id))("/ideas")) return null;
+      const filas = datos(await db.from("content_ideas").select(COLUMNAS_IDEA).eq("radar_id", radar.id), "las ideas");
+      return { radarId: radar.id, ideas: ordenarIdeas(filas.map(aIdea)), esEjemplo: radar.es_ejemplo };
     },
     async clientes() {
       /* Las reglas solo le dejan ver a una administradora los clientes de su agencia; a un cliente, ninguno. */
@@ -235,7 +294,30 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
   };
 }
 
+/** Administradoras de la agencia del radar, por nombre. Las reglas solo dejan ver las de la propia agencia. */
+async function leerAdministradoras(db: Cliente, radarId: string): Promise<Administradora[]> {
+  const radar = await db.from("radars").select("client_id").eq("id", radarId).maybeSingle();
+  if (radar.error) throw new Error(`No se pudo leer el radar: ${radar.error.message}`);
+  if (!radar.data) return [];
+  const cliente = await db.from("clients").select("organization_id").eq("id", radar.data.client_id).maybeSingle();
+  if (cliente.error) throw new Error(`No se pudo leer la agencia del radar: ${cliente.error.message}`);
+  const org = cliente.data?.organization_id;
+  if (!org) return [];
+  const filas = datos(await db.from("memberships").select("user_id, profiles(nombre)").eq("organization_id", org).eq("rol", "admin"), "las administradoras");
+  return filas
+    .map((m) => ({ id: m.user_id, nombre: m.profiles?.nombre ?? "Sin nombre" }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
 /* ───────── Lectura común: el radar, los catálogos y los hechos que entraron ───────── */
+
+/** El nombre de cada perfil que la cuenta puede ver. */
+export async function nombresDePerfiles(db: Cliente, ids: (string | null)[]) {
+  const unicos = [...new Set(ids.filter((x): x is string => Boolean(x)))];
+  if (!unicos.length) return new Map<string, string>();
+  const filas = datos(await db.from("profiles").select("id, nombre").in("id", unicos), "los perfiles");
+  return new Map(filas.map((f) => [f.id, f.nombre ?? ""]));
+}
 
 /** El radar pedido, o el primero que la cuenta puede ver. null si no ve ninguno. */
 async function elegirRadar(db: Cliente, radarId?: string) {
@@ -442,7 +524,7 @@ async function leerRadares(db: Cliente): Promise<Radar[]> {
   );
   if (!filas.length) return [];
   const ids = filas.map((r) => r.id);
-  const [alias, actores, temas, claves, estrategia, territorios, lecturas, secciones] = await Promise.all([
+  const [alias, actores, temas, claves, estrategia, territorios, lecturas, secciones, calibracion] = await Promise.all([
     db.from("radar_aliases").select("radar_id, alias").in("radar_id", ids),
     db.from("radar_actors").select("radar_id, nombre, radar_actor_relations(relacion)").in("radar_id", ids),
     db.from("radar_topics").select("radar_id, topics(nombre)").in("radar_id", ids),
@@ -451,7 +533,10 @@ async function leerRadares(db: Cliente): Promise<Radar[]> {
     db.from("radar_territories").select("radar_id, territory_id").in("radar_id", ids),
     db.from("radar_media").select("radar_id, canal, nombre_propio, url_propia, alcance_propio, media(slug)").in("radar_id", ids),
     db.from("radar_sections").select("radar_id, element_id, visible, orden").in("radar_id", ids).order("orden"),
+    /* 🔒 Solo una administradora la lee: a un cliente le llega vacía. */
+    db.from("radar_calibration").select("radar_id, responsable_id").in("radar_id", ids),
   ]);
+  const responsables = new Map(datos(calibracion, "quién calibra cada radar").map((k) => [k.radar_id, k.responsable_id]));
   const de = <T extends { radar_id: string }>(lista: T[], id: string) => lista.filter((x) => x.radar_id === id);
   const fActores = datos(actores, "los actores");
   const fSecciones = datos(secciones, "la vista");
@@ -505,6 +590,7 @@ async function leerRadares(db: Cliente): Promise<Radar[]> {
       archivado: r.archived_at ? true : undefined,
       clienteId: r.client_id,
       version: r.updated_at,
+      ...(responsables.has(r.id) ? { responsableCalibracion: responsables.get(r.id) ?? null } : {}),
     } satisfies Radar;
   });
   /* El logo va después de `normalizarVista`, que solo acepta imágenes incrustadas: aquí es un enlace firmado. */
