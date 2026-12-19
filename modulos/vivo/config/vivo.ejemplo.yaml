@@ -1,0 +1,33 @@
+# Trafiker Vivo · configuración de ejemplo. Copiar como vivo.yaml (ignorado en git).
+fuente:
+  tipo: youtube            # youtube | tiktok | sistema | reunion
+  url: ""                  # enlace del vivo; vacío si tipo = sistema (audio del PC)
+
+palabras_clave:            # se buscan sin IA, al instante
+  - "reforma"
+  - "paz total"
+  - "Guaviare"
+
+brief: ""                  # opcional: qué le importa al cliente (lo usa el resumen)
+
+voz:
+  proveedor: soniox        # soniox | deepgram | assemblyai | whisper_local
+  idioma: es
+  quien_habla: true        # separar hablantes (diarización)
+  terminos_favorecidos: [] # nombres propios que el transcriptor debe reconocer mejor
+
+captura:
+  trozo_s: 15              # tamaño de cada trozo de audio
+  frecuencia_hz: 16000     # mono 16 kHz: lo que piden casi todos los proveedores
+
+analisis:
+  intervalo_resumen_s: 180 # cada cuánto se actualiza el resumen con IA
+  modelo_resumen: claude-haiku-5-5     # barato y rápido para el resumen en curso
+  modelo_informe: claude-sonnet-5-5    # informe final al detener
+
+ventana:
+  host: 127.0.0.1
+  puerto: 3020             # NO es el :3000 de Trafiker
+
+salida:
+  carpeta: data/vivo       # una subcarpeta por sesión

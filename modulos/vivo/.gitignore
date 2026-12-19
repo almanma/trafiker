@@ -1,0 +1,6 @@
+# Nunca a git: datos de las sesiones, resultados de pruebas, entorno y claves
+datos/
+pruebas/resultados/
+.venv/
+.env
+__pycache__/

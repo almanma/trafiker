@@ -1,0 +1,36 @@
+{
+ "fuente": {
+  "tipo": "simulada",
+  "archivo": "pruebas/transcripcion_ficticia.json",
+  "url": "(simulada)",
+  "velocidad": 1.0
+ },
+ "vigilancias": [
+  {
+   "cliente": "Cliente A (ficticio)",
+   "palabras": [
+    "movilidad",
+    "ciclorruta",
+    "presupuesto",
+    "transporte escolar"
+   ],
+   "brief": "Sigue movilidad y gasto."
+  },
+  {
+   "cliente": "Cliente B (ficticio)",
+   "palabras": [
+    "educación",
+    "colegio",
+    "docentes"
+   ],
+   "brief": "Sigue educación."
+  }
+ ],
+ "analisis": {
+  "intervalo_resumen_s": 180
+ },
+ "ventana": {
+  "host": "127.0.0.1",
+  "puerto": 3020
+ }
+}
