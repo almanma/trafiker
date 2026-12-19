@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Trafiker Vivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fondo:#f6f5f1; --tinta:#1d1d1b; --suave:#6b6a64; --linea:#dddbd3; --acento:#c2410c; --marca:#fde68a; --ok:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui, "Segoe UI", sans-serif; background:var(--fondo); color:var(--tinta); }
+  header { display:flex; gap:12px; align-items:center; padding:10px 18px; border-bottom:1px solid var(--linea); background:#fff; }
+  header h1 { font-size:16px; margin:0; }
+  #titulo { color:var(--suave); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  button { padding:7px 14px; border:0; border-radius:6px; background:var(--tinta); color:#fff; font:inherit; cursor:pointer; }
+  button.sec { background:#fff; color:var(--tinta); border:1px solid var(--linea); }
+  #estado { font-size:12px; padding:3px 9px; border-radius:99px; background:var(--linea); }
+  #estado.vivo { background:#fee2e2; color:#b91c1c; } #estado.cerrada { background:#dcfce7; color:var(--ok); }
+  main { display:grid; grid-template-columns: 1.35fr 1fr; gap:14px; padding:14px 18px; height:calc(100vh - 54px); }
+  section { background:#fff; border:1px solid var(--linea); border-radius:8px; padding:12px 14px; overflow:auto; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--suave); margin:0 0 8px; }
+  .seg { margin:0 0 7px; } .seg time { color:var(--suave); font-variant-numeric:tabular-nums; margin-right:6px; font-size:12px; }
+  .seg b { font-weight:600; margin-right:4px; }
+  .parcial { color:var(--suave); font-style:italic; }
+  mark { background:var(--marca); padding:0 2px; border-radius:2px; }
+  .lado { display:flex; flex-direction:column; gap:14px; overflow:hidden; }
+  .cliente { margin-bottom:10px; } .cliente h3 { font-size:13px; margin:0 0 4px; }
+  .chip { display:inline-block; margin:0 5px 5px 0; padding:1px 8px; border:1px solid var(--linea); border-radius:99px; font-size:12px; }
+  .chip b { color:var(--acento); }
+  .res { font-size:13px; } .res p { margin:0 0 6px; } .temas { color:var(--suave); font-size:12px; }
+  .vacio { color:var(--suave); font-style:italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trafiker Vivo</h1>
+  <span id="titulo">sin sesión</span>
+  <input id="url" placeholder="Enlace de YouTube/TikTok (vacío = configuración)" style="width:260px;padding:6px 8px;border:1px solid var(--linea);border-radius:6px;font:inherit">
+  <input id="palabras" placeholder="palabras, separadas, por coma" style="width:200px;padding:6px 8px;border:1px solid var(--linea);border-radius:6px;font:inherit">
+  <span id="estado">esperando</span>
+  <button id="iniciar">Iniciar</button>
+  <button id="detener" class="sec">Detener</button>
+</header>
+<main>
+  <section id="transcripcion"><h2>Transcripción en vivo</h2><div id="segs"><p class="vacio">Sin datos todavía.</p></div><p id="parcial" class="parcial"></p></section>
+  <div class="lado">
+    <section style="flex:0 0 auto; max-height:40%"><h2>Palabras clave por cliente</h2><div id="clientes"><p class="vacio">Sin vigilancias.</p></div></section>
+    <section style="flex:1"><h2>Resumen hasta el momento</h2><div id="resumenes"><p class="vacio">Se actualiza cada intervalo.</p></div></section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+// ?vigilancia=N → vista de un solo cliente (el servidor no le manda lo de los demás)
+const _v = new URLSearchParams(location.search).get('vigilancia');
+const vista = _v ? ('?vigilancia=' + encodeURIComponent(_v)) : '';
+const hora = (s) => { s = Math.floor(s); return [s/3600|0, (s%3600)/60|0, s%60].map(n => String(n).padStart(2,'0')).join(':'); };
+const esc = (t) => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const sinTilde = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+let vigilancias = [], conteo = {}, resumen = {}, primera = true;
+
+function resaltar(texto) {
+  let html = esc(texto);
+  const todas = vigilancias.flatMap(v => v.palabras);
+  for (const p of todas) {
+    const base = sinTilde(p).split(/\s+/).map(w => w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w).map(w => w.replace(/[a]/g,'[aá]').replace(/[e]/g,'[eé]').replace(/[i]/g,'[ií]').replace(/[o]/g,'[oó]').replace(/[u]/g,'[uúü]').replace(/n/g,'[nñ]')).join('\\s+');
+    html = html.replace(new RegExp('(' + base + '\\w{0,2})', 'gi'), '<mark>$1</mark>');
+  }
+  return html;
+}
+function pintarClientes() {
+  $('clientes').innerHTML = vigilancias.map(v =>
+    `<div class="cliente"><h3>${esc(v.cliente)}</h3>` +
+    v.palabras.map(p => `<span class="chip">${esc(p)} <b>${(conteo[v.id]||{})[p]||0}</b></span>`).join('') + `</div>`).join('') || '<p class="vacio">Sin vigilancias.</p>';
+}
+function pintarResumenes() {
+  $('resumenes').innerHTML = vigilancias.map(v => {
+    const r = resumen[v.id]; if (!r) return '';
+    return `<div class="res"><h3 style="font-size:13px;margin:0 0 4px">${esc(v.cliente)} · hasta ${hora(r.hasta_s)}</h3>` +
+      `<p>${esc(r.resumen)}</p><p class="temas">Temas: ${esc(r.temas.join(', '))}</p>` +
+      (r.tareas.length ? `<p class="temas">Tareas: ${r.tareas.length}</p>` : '') + `</div>`;
+  }).join('') || '<p class="vacio">Se actualiza cada intervalo.</p>';
+}
+const manejar = {};
+manejar.estado = d => {
+  $('estado').textContent = d.estado === 'en_vivo' ? '● en vivo' : d.estado;
+  $('estado').className = d.estado === 'en_vivo' ? 'vivo' : 'cerrada';
+  if (d.titulo) $('titulo').textContent = d.titulo;
+  if (d.vigilancias) { vigilancias = d.vigilancias; conteo = {}; resumen = {}; $('segs').innerHTML = ''; primera = false; pintarClientes(); }
+  if (d.estado === 'cerrada') $('parcial').textContent = '';
+};
+manejar.parcial = d => { $('parcial').textContent = d.texto + ' …'; };
+manejar.segmento = d => {
+  const p = document.createElement('p'); p.className = 'seg';
+  p.innerHTML = `<time>${hora(d.inicio_s)}</time>` + (d.hablante ? `<b>${esc(d.hablante)}:</b>` : '') + resaltar(d.texto);
+  $('segs').appendChild(p); $('parcial').textContent = '';
+  $('transcripcion').scrollTop = $('transcripcion').scrollHeight;
+};
+manejar.coincidencia = d => {
+  conteo[d.vigilancia] = conteo[d.vigilancia] || {}; conteo[d.vigilancia][d.palabra] = (conteo[d.vigilancia][d.palabra]||0) + 1;
+  pintarClientes();
+};
+manejar.resumen = d => { resumen[d.vigilancia] = d; pintarResumenes(); };
+if (location.search.includes('foto')) {
+  // modo foto: pinta el historial de una vez, sin conexión abierta (para capturas e impresión)
+  fetch('/historial' + vista).then(r => r.json()).then(lista => lista.forEach(ev => manejar[ev.tipo] && manejar[ev.tipo](ev.dato)));
+} else {
+  const fuente = new EventSource('/eventos' + vista);
+  for (const tipo of ['estado','parcial','segmento','coincidencia','resumen'])
+    fuente.addEventListener(tipo, e => manejar[tipo](JSON.parse(e.data)));
+}
+$('iniciar').onclick = () => {
+  const cuerpo = {};
+  const url = $('url').value.trim(), pal = $('palabras').value.split(',').map(x => x.trim()).filter(Boolean);
+  if (url) cuerpo.fuente = {tipo: url.includes('tiktok.com') ? 'tiktok' : 'youtube', url};
+  if (pal.length) cuerpo.vigilancias = [{cliente: 'Mi vigilancia', palabras: pal}];
+  fetch('/iniciar', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(cuerpo)});
+};
+if (vista) { $('iniciar').style.display = 'none'; $('detener').style.display = 'none'; $('url').style.display = 'none'; $('palabras').style.display = 'none'; }
+$('detener').onclick = () => fetch('/detener', {method:'POST'});
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Trafiker Vivo · dependencias (probadas el 2026-12-19 con Python 3.15, en .venv dentro del módulo)
+#   python -m venv .venv
+#   .venv\Scripts\python -m pip install -r requisitos.txt
+#   .venv\Scripts\python -m pip install --no-deps faster-whisper==1.2.1
+# faster-whisper va aparte y sin dependencias: pide PyAV, que no compila en Python 3.15.
+# El módulo no lo necesita (le pasa el audio ya decodificado) y usa un sustituto vacío.
+PyYAML==6.0.5           # leer config/vivo.yaml
+yt-dlp==2026.12.12      # dirección del audio de YouTube / TikTok en vivo
+imageio-ffmpeg==0.8.2   # trae el programa ffmpeg: corta el audio en trozos mono de 16 kHz
+websockets==17.4        # transcripción en vivo con los proveedores en la nube (Deepgram, Soniox)
+anthropic==2.23.0       # resumen con Claude (sin credenciales usa el resumen extractivo)
+SoundCard==0.4.6        # fase 2: capturar el audio que suena en el PC (Meet, Zoom, cualquier página)
+numpy==2.5.5
+# Whisper local (sin internet, sin claves):
+ctranslate2==4.9.4
+huggingface_hub==2.8.0
+tokenizers==0.23.3      # la 1.0 quitó token_to_id y rompe faster-whisper
+# No disponible en Python 3.15: onnxruntime (filtro de voz VAD de faster-whisper).

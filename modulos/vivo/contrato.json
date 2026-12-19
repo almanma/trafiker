@@ -1,0 +1,40 @@
+{
+  "modulo": "vivo",
+  "version": "0.3.0-v3-audio-real",
+  "descripcion": "Transcribe y analiza en directo una emision (YouTube, TikTok) o una reunion (Meet, Zoom).",
+  "ventana": {
+    "host": "127.0.0.1",
+    "puerto": 3020,
+    "independiente_de_trafiker": true
+  },
+  "entradas": {
+    "fuente": {
+      "tipo": "youtube | tiktok | sistema | reunion",
+      "url": "enlace del vivo o de la reunion (vacio si es sistema)"
+    },
+    "palabras_clave": [
+      "lista de palabras o frases a vigilar"
+    ],
+    "brief": "texto opcional: que busca el cliente",
+    "proveedor_voz": "soniox | deepgram | assemblyai | whisper_local",
+    "intervalo_resumen_s": 180
+  },
+  "salidas": {
+    "01_crudo": "datos/01_crudo/crudo.db · eventos tal cual llegaron (parciales y finales); no se edita ni se borra",
+    "02_limpio": "datos/02_limpio/limpio.db · sesiones y segmentos finales sin duplicados; COMPARTIDO entre clientes",
+    "03_final": "datos/03_final/final.db · vigilancias por cliente, coincidencias, resúmenes, informes; SEPARADO por cliente",
+    "eventos_ventana": "SSE /eventos -> estado | parcial | segmento | coincidencia | resumen; GET /historial (modo foto); ?vigilancia=N filtra por cliente; POST /iniciar acepta {fuente, vigilancias}"
+  },
+  "base_comun_futura": "Cada sesion se guarda UNA vez con su enlace de fuente; los radares de cliente filtran por sus palabras. La postura y las palabras de un cliente nunca se ven en otro.",
+  "reglas": [
+    "No inventar: toda frase lleva su hora y el enlace de la emision.",
+    "Reuniones: avisar a los participantes que hay una IA tomando notas (Ley 1581).",
+    "Nada de X/Twitter.",
+    "Claves solo en .env, nunca en el chat."
+  ],
+  "monolito_de_datos": {
+    "codigo": "datos_vivo/",
+    "puerta": "datos_vivo.Repositorio",
+    "motor_escribe_solo_por_la_puerta": true
+  }
+}

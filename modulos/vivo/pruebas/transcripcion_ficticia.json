@@ -1,0 +1,198 @@
+{
+ "titulo": "Foro de prueba · San Ejemplo (TEXTO INVENTADO, no es una emisión real)",
+ "aviso": "Transcripción ficticia escrita para probar el módulo. No proviene de ninguna persona, medio ni evento real.",
+ "segmentos": [
+  {
+   "inicio_s": 4.0,
+   "fin_s": 11.1,
+   "hablante": "Moderadora",
+   "texto": "Buenas tardes, bienvenidos al foro sobre el futuro de San Ejemplo, un municipio inventado para esta prueba."
+  },
+  {
+   "inicio_s": 17.6,
+   "fin_s": 23.6,
+   "hablante": "Moderadora",
+   "texto": "Hoy hablamos de movilidad, de educación y del presupuesto del próximo año."
+  },
+  {
+   "inicio_s": 30.1,
+   "fin_s": 37.7,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "Gracias. Empiezo por la movilidad: el tráfico en la avenida central creció mucho en los últimos dos años."
+  },
+  {
+   "inicio_s": 55.7,
+   "fin_s": 61.7,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "Por eso proponemos una ciclorruta que conecte el centro con los barrios del norte."
+  },
+  {
+   "inicio_s": 68.2,
+   "fin_s": 75.3,
+   "hablante": "Concejal (ficticio)",
+   "texto": "Señor alcalde, ¿de dónde sale el presupuesto para esa ciclorruta? El concejo no ha visto los números."
+  },
+  {
+   "inicio_s": 81.8,
+   "fin_s": 87.8,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "El presupuesto de movilidad sale de la reasignación de obras que no se ejecutaron."
+  },
+  {
+   "inicio_s": 105.8,
+   "fin_s": 112.1,
+   "hablante": "Rectora (ficticia)",
+   "texto": "Yo quiero hablar de EDUCACIÓN, porque los colegios del norte tienen salones con cuarenta estudiantes."
+  },
+  {
+   "inicio_s": 118.6,
+   "fin_s": 124.6,
+   "hablante": "Rectora (ficticia)",
+   "texto": "Nos faltan docentes de matemáticas y de inglés en tres colegios."
+  },
+  {
+   "inicio_s": 131.1,
+   "fin_s": 137.1,
+   "hablante": "Moderadora",
+   "texto": "Rectora, ¿cuántos docentes harían falta para cubrir esa necesidad?"
+  },
+  {
+   "inicio_s": 155.1,
+   "fin_s": 161.1,
+   "hablante": "Rectora (ficticia)",
+   "texto": "Calculamos doce docentes nuevos, y una sede adicional para el colegio La Esperanza."
+  },
+  {
+   "inicio_s": 167.6,
+   "fin_s": 173.6,
+   "hablante": "Concejal (ficticio)",
+   "texto": "La educacion no puede quedar por debajo de la movilidad en el presupuesto."
+  },
+  {
+   "inicio_s": 180.1,
+   "fin_s": 186.9,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "Estoy de acuerdo. Nos comprometemos a presentar al concejo el plan de docentes antes de marzo."
+  },
+  {
+   "inicio_s": 204.9,
+   "fin_s": 210.9,
+   "hablante": "Moderadora",
+   "texto": "Pasemos a las preguntas del público."
+  },
+  {
+   "inicio_s": 217.4,
+   "fin_s": 223.4,
+   "hablante": "Concejal (ficticio)",
+   "texto": "Una ciudadana pregunta si la ciclorruta va a quitar carriles a los buses."
+  },
+  {
+   "inicio_s": 229.9,
+   "fin_s": 235.9,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "No. Las ciclorrutas irán por el separador, sin quitar carriles al transporte público."
+  },
+  {
+   "inicio_s": 253.9,
+   "fin_s": 259.9,
+   "hablante": "Concejal (ficticio)",
+   "texto": "Otro ciudadano pregunta por los colegios rurales, que no aparecen en el plan."
+  },
+  {
+   "inicio_s": 266.4,
+   "fin_s": 272.4,
+   "hablante": "Rectora (ficticia)",
+   "texto": "Los colegios rurales necesitan transporte escolar; eso también es movilidad."
+  },
+  {
+   "inicio_s": 278.9,
+   "fin_s": 284.9,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "Tiene razón. Vamos a incluir el transporte escolar rural en el plan de movilidad."
+  },
+  {
+   "inicio_s": 302.9,
+   "fin_s": 308.9,
+   "hablante": "Moderadora",
+   "texto": "¿Y el presupuesto alcanza para todo?"
+  },
+  {
+   "inicio_s": 315.4,
+   "fin_s": 321.4,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "El presupuesto total del próximo año crece un poco, pero hay que priorizar."
+  },
+  {
+   "inicio_s": 327.9,
+   "fin_s": 333.9,
+   "hablante": "Concejal (ficticio)",
+   "texto": "Pido que el presupuesto se publique por proyecto, con nombres y montos."
+  },
+  {
+   "inicio_s": 351.9,
+   "fin_s": 357.9,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "Me comprometo a publicar el presupuesto por proyecto en la página del municipio."
+  },
+  {
+   "inicio_s": 364.4,
+   "fin_s": 370.4,
+   "hablante": "Rectora (ficticia)",
+   "texto": "También pedimos formación para los docentes que ya tenemos."
+  },
+  {
+   "inicio_s": 376.9,
+   "fin_s": 382.9,
+   "hablante": "Moderadora",
+   "texto": "Rectora, ¿qué tipo de formación?"
+  },
+  {
+   "inicio_s": 400.9,
+   "fin_s": 407.2,
+   "hablante": "Rectora (ficticia)",
+   "texto": "Formación en lectura y en uso de tecnología en el aula, para todos los colegios."
+  },
+  {
+   "inicio_s": 413.7,
+   "fin_s": 419.7,
+   "hablante": "Concejal (ficticio)",
+   "texto": "Eso debería salir del presupuesto de educación, no de donaciones."
+  },
+  {
+   "inicio_s": 426.2,
+   "fin_s": 432.2,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "Queda como tarea revisar con la secretaría la línea de formación docente."
+  },
+  {
+   "inicio_s": 450.2,
+   "fin_s": 456.2,
+   "hablante": "Moderadora",
+   "texto": "Vamos cerrando. ¿Una idea final de cada uno?"
+  },
+  {
+   "inicio_s": 462.7,
+   "fin_s": 469.4,
+   "hablante": "Alcalde (ficticio)",
+   "texto": "La movilidad y la educación van juntas: un niño que llega tarde al colegio aprende menos."
+  },
+  {
+   "inicio_s": 475.9,
+   "fin_s": 482.6,
+   "hablante": "Rectora (ficticia)",
+   "texto": "Que los docentes y los colegios del norte no se queden otra vez para el final."
+  },
+  {
+   "inicio_s": 500.6,
+   "fin_s": 506.6,
+   "hablante": "Concejal (ficticio)",
+   "texto": "Que el presupuesto sea público y que el concejo pueda hacer seguimiento."
+  },
+  {
+   "inicio_s": 513.1,
+   "fin_s": 519.1,
+   "hablante": "Moderadora",
+   "texto": "Gracias a todos. Este fue el foro de prueba de San Ejemplo."
+  }
+ ]
+}
