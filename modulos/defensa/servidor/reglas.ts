@@ -10,4 +10,7 @@ export const REGLAS: Record<TipoEvento, Regla> = {
   // Estas dos se rechazan siempre; la regla solo sirve para el registro.
   firma_invalida: { gravedad: "alta", limite: 0, ventanaSegundos: 600, frenoSegundos: 0 },
   enlace_interno: { gravedad: "alta", limite: 0, ventanaSegundos: 600, frenoSegundos: 0 },
+  entrada_invalida: { gravedad: "baja", limite: 20, ventanaSegundos: 600, frenoSegundos: 0 },
+  ruta_prohibida: { gravedad: "media", limite: 5, ventanaSegundos: 600, frenoSegundos: 0 },
+  saturacion: { gravedad: "alta", limite: 0, ventanaSegundos: 60, frenoSegundos: 0 },
 };

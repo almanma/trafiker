@@ -9,7 +9,10 @@ export type TipoEvento =
   | "abuso_accion"
   | "sin_permiso"
   | "firma_invalida"
-  | "enlace_interno";
+  | "enlace_interno"
+  | "entrada_invalida"
+  | "ruta_prohibida"
+  | "saturacion";
 
 export interface Regla {
   gravedad: Gravedad;

@@ -73,3 +73,58 @@ Todas las páginas SHALL salir con cabeceras que impidan mostrarlas dentro de ot
 #### Scenario: Trafiker dentro de otra página
 - **WHEN** otro sitio intenta mostrar `/login` dentro de un marco
 - **THEN** el navegador no lo muestra
+
+### Requirement: Límite de pedidos
+Cada tipo de pedido SHALL tener un límite por cuenta o por origen. Al pasarlo, el sistema MUST responder «demasiados pedidos» (429) y decir cuánto esperar. El total de pedidos por minuto MUST compararse con un tope de alerta.
+
+#### Scenario: Una cuenta pasa su límite
+- **WHEN** en modo `frenar`, una cuenta pasa el límite de guardados por minuto
+- **THEN** recibe «Demasiados pedidos, espera un momento», y lo que estaba editando sigue en su pantalla
+
+#### Scenario: El total se dispara
+- **WHEN** el total de pedidos por minuto pasa el tope de alerta
+- **THEN** queda un evento de gravedad alta con la cantidad y el tipo de pedido que más creció
+
+### Requirement: Llaves solo en el servidor
+Ninguna llave SHALL llegar al navegador ni al repo. Si falta una llave obligatoria, el servidor MUST decir su nombre, nunca su valor.
+
+#### Scenario: Buscar llaves en lo publicado
+- **WHEN** se revisan los archivos que descarga el navegador después de compilar
+- **THEN** no aparece ninguna llave de Supabase, de IA ni de WhatsApp
+
+#### Scenario: Subir una llave por error
+- **WHEN** alguien intenta subir a GitHub un archivo con una llave
+- **THEN** la revisión automática falla y dice en qué archivo está, sin mostrar la llave
+
+### Requirement: Validar todo lo que entra
+Toda acción SHALL revisar en el servidor el tipo, el largo y el formato de lo que recibe antes de usarlo. Lo que no cumpla MUST rechazarse con un mensaje claro y sin detalles internos.
+
+#### Scenario: Texto enorme
+- **WHEN** alguien envía un nombre de cliente de un millón de letras, saltándose la pantalla
+- **THEN** el servidor lo rechaza y no llega a la base
+
+#### Scenario: Código dentro de un texto
+- **WHEN** alguien escribe código en el nombre de un radar
+- **THEN** se muestra como texto y no se ejecuta
+
+#### Scenario: Falla interna
+- **WHEN** la base responde con un error inesperado
+- **THEN** la persona ve «No se pudo guardar», y el detalle queda solo en los registros del servidor
+
+### Requirement: Tablas cerradas por defecto
+Toda tabla de la base SHALL tener sus reglas de acceso encendidas, y sin sesión MUST NOT leerse ninguna. Las tablas abiertas a cualquier sesión MUST estar en una lista aprobada.
+
+#### Scenario: Una tabla nueva sin reglas
+- **WHEN** alguien crea una tabla y olvida encender sus reglas de acceso
+- **THEN** las pruebas de la base fallan y dicen cuál es
+
+### Requirement: Rutas y acciones cerradas por defecto
+Toda ruta y toda acción del servidor SHALL estar clasificada como pública, de usuario o de administradora. Una ruta sin clasificar MUST tratarse como de administradora. Las páginas de depuración MUST NOT existir en producción.
+
+#### Scenario: Ruta nueva sin clasificar
+- **WHEN** alguien agrega una página y no la clasifica
+- **THEN** una cuenta de cliente no puede abrirla, y la prueba de rutas falla
+
+#### Scenario: Showcase en producción
+- **WHEN** alguien abre `/showcase` en la página publicada
+- **THEN** recibe «no existe»

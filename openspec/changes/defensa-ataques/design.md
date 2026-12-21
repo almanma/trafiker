@@ -6,7 +6,7 @@
 - **Lo que falta:** contar intentos, frenarlos y registrar los rechazos. `audit_log` anota cambios hechos, no intentos.
 - **Dos detalles que condicionan el diseño:**
   1. `/login` entra desde el servidor, así que Supabase puede ver la dirección de Vercel y no la de la persona. Su límite por dirección (30 cada 5 minutos en `config.jsonc`) podría repartirse entre todos.
-  2. La dirección y la llave pública de Supabase llegan al navegador. Un atacante puede probar contraseñas directo contra Supabase, **sin pasar por `/login` ni por este módulo**.
+  2. La llave pública de Supabase no es un secreto por diseño, y la dirección aparece en los enlaces de los logos. Quien consiga las dos puede probar contraseñas directo contra Supabase, **sin pasar por `/login` ni por este módulo**. Quitar el prefijo `NEXT_PUBLIC_` lo hace más difícil, pero no lo impide: lo que protege es RLS y S2.
 
 ## Goals / Non-Goals
 
@@ -44,6 +44,45 @@ RLS deja leer los eventos solo a administradoras: los de su agencia, y los que n
 ### S9. Esqueleto fuera de `web/`
 `modulos/defensa/` no se importa ni se compila, y su migración no está en `supabase/migrations/`. Al aplicar, cada pieza pasa a su lugar y la carpeta se borra.
 
+### S10. Cuántos pedidos y con qué límite
+**No se sabe cuántos pedidos aguanta Trafiker: nunca se ha medido.** Estos límites son un punto de partida, y se ajustan con la medición de la tarea 4.1.
+
+| Tipo de pedido | Se cuenta por | Límite inicial |
+|---|---|---|
+| Abrir pantallas | origen | 120 por minuto |
+| Entrar (`/login`), solo fallos | origen | 5 cada 15 minutos |
+| Leer una noticia o buscar (⌘K) | cuenta | 60 por minuto |
+| Guardar, mover, marcar | cuenta | 30 por minuto |
+| Recalcular un radar | cuenta | 5 por minuto |
+| Subir un logo | cuenta | 10 por hora |
+| Avisos de WhatsApp (webhook) | servicio | 300 por minuto |
+| **Total de Trafiker** | todos | alerta a los 600 por minuto |
+
+Se cuentan en dos lugares:
+- **Antes de llegar a la app**, en el firewall de Vercel: las pantallas y el total. Contarlos en la base haría que cada pedido de un ataque le costara una escritura, y el contador ayudaría a saturarla. Falta confirmar qué incluye el plan actual.
+- **En la base** (S3): lo que ya pasó por una cuenta o por `/login`, que es poco y necesita exactitud.
+
+### S11. Quién puede hacer qué
+Es la única tabla de permisos. Las pantallas esconden, el servidor revisa y la base decide.
+
+| Qué | Sin sesión | Cliente | Administradora |
+|---|---|---|---|
+| Entrar | sí | sí | sí |
+| Ver radares y noticias | no | solo los suyos | los de su agencia |
+| Palabras clave, postura, relaciones | no | no | los de su agencia |
+| Crear y mover ideas | no | en sus radares | en los de su agencia |
+| Crear o cambiar radares y clientes | no | no | los de su agencia |
+| Agregar medios y validar su línea | no | no | sí |
+| Marcar en Calibrar | no | no | solo la responsable del radar |
+| Dar o quitar acceso | no | no | a otros, nunca a sí misma |
+| Ver «Seguridad» | no | no | sí, solo lectura |
+
+### S12. Validar en el servidor, con zod
+La pantalla se puede saltar; el servidor no. Cada acción pasa por un esquema en `entradas.ts`, como ya hace `esquemaRadarGuardado`. No se «limpia» el texto quitándole símbolos: se limita, se guarda tal cual y React lo muestra como texto. La inyección SQL ya está cubierta, porque todo va por consultas con parámetros.
+
+### S13. Lo cerrado se prueba, no se supone
+RLS, rutas y llaves están bien hoy. El riesgo es que un cambio futuro los abra sin que nadie lo note. Por eso son pruebas automáticas: `verificar_tablas.sql`, una prueba de rutas y una búsqueda de llaves en lo compilado.
+
 ## Risks / Trade-offs
 
 - **Oficinas con una sola conexión:** varias personas comparten origen. Por eso el freno es corto y se observa primero.
@@ -52,7 +91,8 @@ RLS deja leer los eventos solo a administradoras: los de su agencia, y los que n
 
 ## Open Questions
 
-- ¿Qué configuración tiene hoy el proyecto remoto de Supabase?
+- ¿Quién da acceso para revisar el proyecto remoto de Supabase?
+- ¿Qué límites de pedidos incluye el plan actual de Vercel?
 - ¿Quién revisa «Seguridad» y cada cuánto? No hay avisos: si nadie entra, nadie se entera.
 - ¿Captcha de Cloudflare (Turnstile) o hCaptcha?
 - ¿El 2FA real va justo después de este cambio?
