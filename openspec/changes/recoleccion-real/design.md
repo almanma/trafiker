@@ -157,3 +157,15 @@ El SDK busca las credenciales solo: primero `ANTHROPIC_API_KEY` y, si no está, 
 - **Los medios se leen a la vez**, salvo los de GDELT, que hacen fila en su cola. Cada nota se guarda con canal «prensa».
 - **Los lectores viven en `web/src/recoleccion/fuentes/`**, con archivos de ejemplo inventados en `ejemplos/`. Las pruebas no usan la red.
 
+### Grupo 4
+- **El titular de un hecho nuevo es el de su primera nota**, no uno escrito por la IA (amplía D5). Así ningún texto de la IA llega a la base: la IA solo agrupa y elige tema, territorio, actores, datos y tono, y todo eso se revisa.
+- **Los hechos se envían con ids temporales** (h1, h2…), igual que las notas (n1…). La IA nunca ve ids de la base, y un id que no se le envió se trata como hecho nuevo.
+- **Una nota que la IA no ubica queda como su propio hecho**, sin tema ni territorio. Así nunca se pierde una nota ni se queda pendiente para siempre.
+- **Un actor se busca como palabra completa**: «Petro» no se encuentra dentro de «Petrolera». Un dato clave debe tener al menos 8 caracteres y aparecer tal cual.
+- **El clasificador con Claude usa `messages.create` con el formato de zod y lee la respuesta él mismo**, en vez de `messages.parse`. Así, cuando la respuesta queda cortada o la IA la rechaza, igual se conoce el uso de tokens y queda en `ai_runs`.
+- **Si la IA falla dos lotes seguidos, la corrida no insiste** con los demás (por ejemplo, sin conexión). Las notas quedan pendientes para la corrida siguiente.
+- **`hechos_actualizados` cuenta hechos distintos**, no notas sumadas.
+- **Costo estimado:** escribir en la caché se cuenta a 1,25 veces el precio de entrada y leerla a 0,1 veces.
+- **La revisión de credenciales consulta la lista de modelos**, que no gasta tokens. En este computador hoy responde «falta conectar la IA». Correr el comando completo sin credenciales se verifica con el script, en la tarea 5.1.
+- **La ficha de una nota real muestra «Extracto del medio · Tal como lo publicó, sin IA»** en lugar de «Resumen por IA, confianza 0 %». Las notas de ejemplo siguen igual.
+

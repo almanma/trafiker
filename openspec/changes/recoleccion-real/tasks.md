@@ -35,7 +35,7 @@
 
 ## 4. Clasificar
 
-- [ ] 4.1 La interfaz del clasificador y el clasificador de prueba (D4), y `validarLote()` en el dominio (D5), con pruebas de Vitest para cada regla:
+- [x] 4.1 La interfaz del clasificador y el clasificador de prueba (D4), y `validarLote()` en el dominio (D5), con pruebas de Vitest para cada regla:
   - tema fuera del catálogo;
   - territorio fuera del catálogo;
   - actor que no aparece en el texto;
@@ -43,13 +43,13 @@
   - dato válido con su medio y su enlace;
   - id de hecho desconocido;
   - el resumen sale del extracto.
-- [ ] 4.2 Clasificar las notas pendientes por lotes, con el tope diario y el registro en `ai_runs` (D3, D7), usando el clasificador de prueba. Verificar con `test:base`:
+- [x] 4.2 Clasificar las notas pendientes por lotes, con el tope diario y el registro en `ai_runs` (D3, D7), usando el clasificador de prueba. Verificar con `test:base`:
   - las notas se agrupan en hechos reales, y una nota del día siguiente se suma al hecho de ayer;
   - al llegar al tope quedan notas pendientes y la corrida siguiente las toma;
   - un lote que falla no deja hechos a medias;
   - lo que se envía al clasificador no trae nada de radares ni clientes (D6).
-- [ ] 4.3 El clasificador con Claude Haiku 5.5 (D4), siguiendo la documentación del SDK: salida estructurada con zod, esfuerzo bajo, caché del prompt fijo y manejo de `refusal` y `max_tokens`. Verificar con una prueba de Vitest que, con una respuesta simulada del SDK, arma bien el resultado y el uso de tokens, y que un rechazo deja el lote pendiente.
-- [ ] 4.4 Revisar las credenciales antes de clasificar (D12). Sin credenciales, recolecta, guarda y explica cómo conectar la IA. Verificar corriendo el script sin credenciales: no falla y el resumen da el paso a seguir.
+- [x] 4.3 El clasificador con Claude Haiku 5.5 (D4), siguiendo la documentación del SDK: salida estructurada con zod, esfuerzo bajo, caché del prompt fijo y manejo de `refusal` y `max_tokens`. Verificar con una prueba de Vitest que, con una respuesta simulada del SDK, arma bien el resultado y el uso de tokens, y que un rechazo deja el lote pendiente.
+- [x] 4.4 Revisar las credenciales antes de clasificar (D12). Sin credenciales, recolecta, guarda y explica cómo conectar la IA. Verificar corriendo el script sin credenciales: no falla y el resumen da el paso a seguir.
 
 ## 5. El comando
 

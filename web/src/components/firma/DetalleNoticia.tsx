@@ -38,15 +38,28 @@ export function DetalleNoticia({ noticia, enDrawer = false }: { noticia: Noticia
       </motion.h1>
       <EnTusMedios nota={noticia} className="mt-3" />
 
-      <section className="mt-8 max-w-lectura" aria-labelledby="resumen-ia">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="resumen-ia" className="text-lectura">
-            Resumen neutral
-          </h2>
-          <ConfianzaIA valor={noticia.confianzaIA} etiqueta="Resumen por IA" />
-        </div>
-        <p className="mt-2 text-lectura">{noticia.resumenIA}</p>
-      </section>
+      {noticia.resumenIA ? (
+        <section className="mt-8 max-w-lectura" aria-labelledby="resumen-ia">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="resumen-ia" className="text-lectura">
+              Resumen neutral
+            </h2>
+            <ConfianzaIA valor={noticia.confianzaIA} etiqueta="Resumen por IA" />
+          </div>
+          <p className="mt-2 text-lectura">{noticia.resumenIA}</p>
+        </section>
+      ) : noticia.resumen ? (
+        /* Notas reales: el resumen es el extracto de una de sus notas, tal como lo publicó el medio. La IA no lo escribe. */
+        <section className="mt-8 max-w-lectura" aria-labelledby="extracto-medio">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="extracto-medio" className="text-lectura">
+              Extracto del medio
+            </h2>
+            <span className="text-dato text-muted">Tal como lo publicó, sin IA</span>
+          </div>
+          <p className="mt-2 text-lectura">{noticia.resumen}</p>
+        </section>
+      ) : null}
 
       <div className="mt-6 max-w-md">
         <BarraDeSesgo conteo={contarPorLinea(noticia.articulos, medio)} />
