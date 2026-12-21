@@ -53,8 +53,8 @@
 
 ## 5. El comando
 
-- [ ] 5.1 `web/scripts/recolectar.ts` y `npm run recolectar` (D1, D9, D10): avisa si la base no responde, corre todo, recalcula los radares reales, retira las líneas de ejemplo en la primera corrida buena y muestra el resumen. Verificar con el clasificador de prueba (`RECOLECTAR_CLASIFICADOR=prueba`) contra la base local: un radar real recibe notas, los radares de ejemplo no cambian y el resumen trae todas las cifras.
-- [ ] 5.2 Documentar en `README.md` y `CONTRIBUTING.md` cómo conectar la IA (`ant auth login` o `ANTHROPIC_API_KEY` en `web/.env.local`), cómo correr la recolección, cómo ver el costo en `ai_runs` y cómo volver a la base de ejemplo. Sumar `ANTHROPIC_API_KEY=` a `web/.env.example`.
+- [x] 5.1 `web/scripts/recolectar.ts` y `npm run recolectar` (D1, D9, D10): avisa si la base no responde, corre todo, recalcula los radares reales, retira las líneas de ejemplo en la primera corrida buena y muestra el resumen. Verificar con el clasificador de prueba (`RECOLECTAR_CLASIFICADOR=prueba`) contra la base local: un radar real recibe notas, los radares de ejemplo no cambian y el resumen trae todas las cifras.
+- [x] 5.2 Documentar en `README.md` y `CONTRIBUTING.md` cómo conectar la IA (`ant auth login` o `ANTHROPIC_API_KEY` en `web/.env.local`), cómo correr la recolección, cómo ver el costo en `ai_runs` y cómo volver a la base de ejemplo. Sumar `ANTHROPIC_API_KEY=` a `web/.env.example`.
 
 ## 6. Verificación final
 

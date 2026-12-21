@@ -47,6 +47,7 @@ Las claves nunca van en git ni en el chat. Cada carpeta tiene un `.env.example` 
 | `NEXT_PUBLIC_SUPABASE_URL` | `web/` | Dirección de la base de datos. En local la da `supabase status`. | Sí: no es secreta |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `web/` | Llave pública. Solo deja hacer lo que permiten las reglas de la base (RLS). | Sí: no es secreta |
 | `SUPABASE_SERVICE_ROLE_KEY` | `web/` y raíz | Llave del servidor. **Se salta las reglas de la base**: solo la usa código de servidor. | **Nunca** |
+| `ANTHROPIC_API_KEY` | `web/` | Clave de la consola de Anthropic, para clasificar las noticias con IA en `npm run recolectar`. No hace falta si iniciaste sesión con `ant auth login`. | **Nunca** |
 | `SUPABASE_URL` | raíz | Dirección de la base de datos, para la recolección y el análisis. | No |
 | `GOOGLE_FACTCHECK_API_KEY` | raíz | Google Fact Check Tools, para buscar verificaciones. | No |
 
@@ -98,7 +99,7 @@ supabase test db    # corre las pruebas pgTAP de supabase/tests/ (permisos, base
 ```
 Si tocas una regla de permisos, agrega o ajusta su prueba en el mismo PR.
 
-Las pruebas del repositorio de Supabase (`web/src/datos/`) y de los servicios del servidor (`web/src/servicios/`: el criterio, guardar radares, los logos, las marcas de Calibrar, las ideas y los medios) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
+Las pruebas del repositorio de Supabase (`web/src/datos/`) y de los servicios del servidor (`web/src/servicios/`: el criterio, guardar radares, los logos, las marcas de Calibrar, las ideas, los medios y la recolección) entran con las cuentas de prueba a la base local. No corren con `npm test`; se corren aparte, con la base arrancada:
 ```bash
 cd web && npm run test:base
 ```
@@ -174,6 +175,34 @@ Con `DATA_SOURCE=supabase`, estas tres pantallas guardan en la base, para todo e
 - **Por dentro:** las acciones del servidor (`marcarNota`, `moverIdea`, `convertirEnIdea`, `agregarMedio`, `validarLinea`) están en `web/src/servicios/acciones.ts`, y su lógica en `web/src/servicios/calibracion.ts`, `ideas.ts` y `medios.ts`. Las pruebas contra la base están en `web/src/datos/escrituras.integracion.test.ts` y en `supabase/tests/escrituras.test.sql`.
 
 Para probarlas a mano con la base, entra con `admin@trafiker.test` (responsable de los dos radares de ejemplo) y con `admin-2@trafiker.test` (otra administradora) en dos navegadores: lo que marque, mueva o valide una aparece en la otra al recargar.
+
+### Recolección real
+`npm run recolectar` (en `web/`) trae las noticias reales a la base **local**. Lo arma `web/scripts/recolectar.ts`, que llama a `correrRecoleccion()` de `web/src/servicios/recoleccion.ts`. Usa la llave de servidor de `web/.env.local` y nunca corre en el navegador ni en Vercel.
+
+Una corrida tiene cuatro pasos:
+1. **Leer** cada medio activo del catálogo según su tipo (`web/src/recoleccion/fuentes/`): RSS, Google News o GDELT. Las notas nuevas entran a `articles` (la base reconoce un enlace repetido, aunque traiga `?utm_source`) y cada medio deja su fila en `ingestion_runs`, que es lo que muestra la pantalla Medios. Un medio que falla no frena a los demás.
+2. **Retirar las líneas de ejemplo**, la primera vez que al menos un medio se lee bien (`retirar_lineas_de_ejemplo()`). Queda en el registro de cambios.
+3. **Clasificar** las notas pendientes (`web/src/servicios/clasificacion.ts`) en lotes de 40, con el clasificador de `web/src/recoleccion/clasificador-claude.ts`. A la IA solo se le envían las notas (medio, titular, extracto, fecha), los hechos de los últimos 2 días y los catálogos de temas y territorios: nada de radares ni de clientes. Lo que responde lo revisa `validarLote()` (`web/src/dominio/clasificacion.ts`) antes de guardarlo con `guardar_lote_clasificado()`, todo o nada.
+4. **Recalcular** los radares reales, con el mismo criterio de siempre.
+
+**El costo de cada corrida** queda en `ai_runs` (modelo, tokens, costo estimado en USD, hechos creados y actualizados, notas pendientes). Solo lo leen las administradoras. Para verlo en la base local:
+```bash
+docker exec -i supabase_db_trafiker psql -U postgres -c "select inicio, modelo, tokens_entrada, tokens_salida, costo_usd, hechos_creados, notas_pendientes, error from ai_runs order by inicio desc limit 10"
+```
+Es una estimación con los precios de `web/src/recoleccion/precios.ts`: la factura real la da Anthropic.
+
+**Revisarlo sin red ni IA.** Dos variables cambian las piezas por unas de prueba:
+```bash
+RECOLECTAR_FUENTES=prueba RECOLECTAR_CLASIFICADOR=prueba npm run recolectar
+```
+- `RECOLECTAR_FUENTES=prueba`: dos notas inventadas por medio, con enlaces en `prueba-recolectar.example`, en vez de leer los medios. Así no retira las líneas de ejemplo.
+- `RECOLECTAR_CLASIFICADOR=prueba`: un clasificador sin IA que no gasta tokens.
+
+Esas notas sí quedan en la base: bórralas con `supabase db reset` o a mano (`delete from articles where url like 'https://prueba-recolectar.example/%'`, y los hechos reales que crearon).
+
+**Pruebas.** Los lectores y la revisión de veracidad tienen pruebas de Vitest sin red (`npm test`), con feeds inventados en `web/src/recoleccion/fuentes/ejemplos/`. Guardar, clasificar y la corrida completa se prueban contra la base con `npm run test:base`, con un lector y un clasificador de prueba. Esas pruebas se niegan a correr si la base ya tiene notas reales pendientes, para no clasificar noticias de verdad con el clasificador de prueba.
+
+**Volver a la base de ejemplo:** `supabase db reset`. Borra las noticias reales, los hechos, el registro de costos y todo lo que hayas cambiado en la base local.
 
 ### Logos
 Los logos de los clientes van en la **carpeta privada `logos`** de Supabase Storage (migración `…_logos.sql`): como máximo 150 KB, y solo PNG, JPG o WebP.

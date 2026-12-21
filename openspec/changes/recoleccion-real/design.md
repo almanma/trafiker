@@ -169,3 +169,10 @@ El SDK busca las credenciales solo: primero `ANTHROPIC_API_KEY` y, si no está, 
 - **La revisión de credenciales consulta la lista de modelos**, que no gasta tokens. En este computador hoy responde «falta conectar la IA». Correr el comando completo sin credenciales se verifica con el script, en la tarea 5.1.
 - **La ficha de una nota real muestra «Extracto del medio · Tal como lo publicó, sin IA»** en lugar de «Resumen por IA, confianza 0 %». Las notas de ejemplo siguen igual.
 
+### Grupo 5
+- **`RECOLECTAR_FUENTES=prueba` además de `RECOLECTAR_CLASIFICADOR=prueba`** (amplía 5.1). Con solo el clasificador de prueba, revisar el comando habría traído noticias reales a la base antes de la verificación final, que se hace sobre el seed. Con notas inventadas el comando se revisa entero, sin red; en ese modo no retira las líneas de ejemplo, porque no fue una recolección real.
+- **La corrida completa se prueba con `test:base`** (`correr-recoleccion.integracion.test.ts`): el radar de Antioquia pasa a ser real un momento, recibe la nota que trae su palabra clave «regla fiscal», el de Bogotá no cambia, las líneas de ejemplo se retiran y al final todo vuelve como estaba, líneas incluidas.
+- **El comando se corrió tres veces con notas de prueba:** sin IA (el resumen explica cómo conectarla, con `ant auth login` primero), con el clasificador de prueba (13 hechos, costo 0) y con la base apagada (para antes de leer medios). Después se borró lo que dejaron.
+- **Una `ANTHROPIC_API_KEY` vacía en `web/.env.local` se ignora**: si no, taparía la sesión de `ant auth login`.
+- **El README ya no habla de scripts en Python**: «Cómo correrlo» apunta a la web con la base local y a `npm run recolectar`.
+
