@@ -9,6 +9,7 @@ Nada de esto se programa hasta que Majo y Alejandro aprueben la propuesta y el c
 
 ## 1. Antes de programar (lo hace Alejandro)
 
+- [ ] 1.0 Tener por escrito la respuesta de Meta sobre el uso político. Sin eso, no seguir.
 - [ ] 1.1 Aprobar el cambio de regla «nada se envía a nadie» y actualizar `CLAUDE.md` y `openspec/config.yaml`.
 - [ ] 1.2 Crear la cuenta de WhatsApp Business de Meta, verificar la empresa y conectar un número propio.
 - [ ] 1.3 Pedir la aprobación de la plantilla «brief_radar» (E2).

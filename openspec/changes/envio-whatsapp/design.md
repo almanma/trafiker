@@ -32,7 +32,7 @@ Se usa la API de WhatsApp Business de Meta (Cloud API), sin un intermediario com
 WhatsApp solo deja que una empresa escriba primero con una **plantilla** aprobada por Meta. Los mensajes libres solo se permiten dentro de las 24 horas siguientes a que la persona escribió. Se pide una plantilla «brief_radar» de categoría utilidad, con estas variables:
 - `{{1}}` el radar;
 - `{{2}}` la edición y la fecha;
-- `{{3}}` las líneas de «en 30 segundos»;
+- `{{3}}`, `{{4}}` y `{{5}}`: una línea de «en 30 segundos» cada una, porque el valor de una variable no admite saltos de línea;
 - un botón con el enlace al brief.
 
 Si Meta la clasifica de otra forma, cambia el precio, no el diseño.
@@ -78,6 +78,7 @@ Nada lo importa ni lo corre: la migración no está en `supabase/migrations/` y 
 
 ## Open Questions
 
+- **Primero:** ¿Meta permite que Ágora use la API, siendo Trafiker un radar político? Su política dice que no (ver el aviso de `proposal.md`).
 - ¿Majo y Alejandro aprueban cambiar la regla «nada se envía a nadie»?
 - ¿Qué número y qué empresa verificada se usan (Ágora)?
 - ¿El envío corre en GitHub Actions o en un PC encendido?

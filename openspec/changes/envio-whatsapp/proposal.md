@@ -1,5 +1,7 @@
 # Proposal
 
+> **FRENADA (2026-12-20).** La [política de WhatsApp Business](https://whatsappbusiness.com/policy/), sección «Policy on Government and Political Use», prohíbe usar su plataforma (la API de esta propuesta) a partidos, candidatos y campañas, y a entidades que ofrecen servicios relacionados con política. No programar ni crear la cuenta hasta que Meta confirme por escrito que Ágora puede usarla. Mientras tanto, el camino es el botón «Compartir por WhatsApp» de `generador-brief`, que no usa la API ni guarda teléfonos.
+
 ## Why
 
 El asistente ya le pregunta al cliente por dónde quiere recibir el radar, y le ofrece WhatsApp, pero hoy no se envía nada: la pantalla dice «En esta fase solo se genera el archivo; nada se envía». Un brief que el cliente tiene que ir a buscar se lee tarde o no se lee. En Colombia, WhatsApp es donde el equipo de una campaña ya está mirando a las 6 de la mañana. Si el resumen de 30 segundos le llega ahí, con un enlace al brief completo, el radar se vuelve parte de su rutina.

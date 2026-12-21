@@ -6,7 +6,7 @@ NOMBRE_EDICION = {"manana": "Brief mañana", "tarde": "Brief tarde", "noche": "B
 
 
 def variables(brief: dict, radar: dict) -> list[str]:
-    """[{{1}} radar, {{2}} «Brief mañana · 24 dic», {{3}} las 3 líneas]. Sin postura ni palabras clave privadas."""
+    """[{{1}} radar, {{2}} «Brief mañana · 24 dic», {{3}} a {{5}} una línea cada una, sin saltos]. Sin postura ni palabras clave privadas."""
     raise NotImplementedError
 
 
