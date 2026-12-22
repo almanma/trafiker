@@ -58,14 +58,14 @@
 
 ## 6. Verificación final
 
-- [ ] 6.1 Con la base del seed, antes de traer noticias reales, correr:
+- [x] 6.1 Con la base del seed, antes de traer noticias reales, correr:
   - `supabase test db`, `npm test`, `npm run test:base` y el lint;
   - `probar:acceso` con la base;
   - `probar:hoy`, `probar:escenarios` y `probar:pantallas` con las dos fuentes;
   - `openspec validate --all`.
 
   Todo debe pasar.
-- [ ] 6.2 Correr `npx next build` dentro de `web/` y que pase.
+- [x] 6.2 Correr `npx next build` dentro de `web/` y que pase.
 
 ## 7. La primera corrida real
 
