@@ -6,16 +6,12 @@ Cada madrugada recolecta notas de medios colombianos, las agrupa por hecho, dete
 
 ## Cómo correrlo
 
-> En construcción: los scripts llegan en los próximos pasos.
+Hoy todo corre en tu computador: la web, la base de datos local y la recolección de noticias reales.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # y completa las claves en .env
-python scripts/recolectar.py   # → data/AAAA-MM-DD.json
-python scripts/reportar.py     # → reportes/AAAA-MM-DD.md
-```
+1. Arranca la web con la base local (ver «La web con la base local», más abajo).
+2. Trae las noticias reales con `npm run recolectar` (ver «Noticias reales»).
+
+El reporte diario en Markdown y las ideas del día llegan en un cambio posterior.
 
 ## La web y la base de datos local
 
@@ -62,12 +58,37 @@ Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) abie
 
 Para volver a los datos de ejemplo del código, cambia `DATA_SOURCE=mocks` en `web/.env.local` y reinicia `npm run dev`. Para apagar la base: `supabase stop`.
 
+### Noticias reales
+
+`npm run recolectar` lee los medios activos del catálogo (RSS, Google News y GDELT), guarda las notas nuevas en la base local, las agrupa en hechos con IA (Claude Haiku 5.5) y recalcula los radares reales. Los radares de ejemplo no cambian: cada radar ve solo su tipo de notas.
+
+1. **Conecta la IA, una sola vez.** Elige una de estas dos formas:
+   - Inicia sesión en la consola de Anthropic con `ant auth login` (es una cuenta distinta de claude.ai y no hace falta crear una clave). La herramienta `ant` se instala aparte.
+   - O crea una clave en la consola de Anthropic y agrégala a `web/.env.local` como `ANTHROPIC_API_KEY=…`. Nunca la pegues en el chat ni la subas a git.
+
+   Si Claude Code te avisa que su propio inicio de sesión (`/login`) está por vencer, haz `/login` antes de seguir.
+2. **Corre la recolección**, con Docker y la base local prendidos:
+   ```bash
+   cd web && npm run recolectar
+   ```
+   Al final muestra un resumen: medios leídos, notas nuevas, hechos creados, medios con error y costo estimado de la IA. Sin la IA conectada, recolecta y guarda igual, y el resumen dice cómo conectarla.
+3. **Crea un radar real** en «Configurar campaña / radar». Los radares nuevos son reales y toman solo notas reales.
+
+Reglas de la recolección:
+- Cada medio se lee una vez por corrida, aunque lo sigan varios radares. GDELT se consulta con 5 segundos entre petición y petición.
+- Una nota no entra dos veces. Como máximo se crean 200 hechos nuevos por día; lo que falte queda para la próxima corrida.
+- La IA solo agrupa y clasifica. El titular y el resumen de cada hecho salen de sus notas, y el código descarta cualquier actor o dato que no esté escrito en ellas.
+- Con la primera recolección real, las líneas editoriales de ejemplo vuelven a «a validar». Las que validaste no se tocan.
+- Los RSS de El Tiempo y de Google News son solo para uso personal no comercial: únicamente en este piloto interno.
+
+`supabase db reset` vuelve a la base de ejemplo y **borra las noticias reales** y todo lo que hayas cambiado en la base local. Los detalles (costo, pruebas, cómo revisarlo sin red) están en `CONTRIBUTING.md`, en «Recolección real».
+
 ### Pruebas
 
 ```bash
 cd web
 npm test                     # pruebas de la web
-npm run test:base            # repositorio y criterio contra la base local (necesita supabase start)
+npm run test:base            # repositorio, criterio y recolección contra la base local (necesita supabase start)
 cd .. && supabase test db    # permisos y reglas de la base (pgTAP)
 ```
 

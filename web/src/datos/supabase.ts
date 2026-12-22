@@ -99,7 +99,7 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       let { notas: notasOrdenadas, entradas } = hechos;
       const { verificaciones } = hechos;
 
-      const temas = await leerTemas(db, fecha, catalogos.tema);
+      const temas = await leerTemas(db, fecha, catalogos.tema, radar.es_ejemplo);
 
       const edicion = edicionesBrief.find((e) => e.id === (briefFila?.edicion ?? "manana"))!;
       const brief: BriefDelDia = {
@@ -166,8 +166,8 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       if (!visible("/tendencias")) return null;
       const catalogos = await leerCatalogos(db);
       const [medios, trends, hechosDia, hechosSemana] = await Promise.all([
-        visible("tendencias:medios") ? leerSeries(db, fecha, catalogos.tema, "medios") : null,
-        visible("tendencias:trends") ? leerSeries(db, fecha, catalogos.tema, "google_trends") : null,
+        visible("tendencias:medios") ? leerSeries(db, fecha, catalogos.tema, "medios", radar.es_ejemplo) : null,
+        visible("tendencias:trends") ? leerSeries(db, fecha, catalogos.tema, "google_trends", radar.es_ejemplo) : null,
         visible("tendencias:mapa") ? leerHechos(db, radar.id, { desde: fecha, hasta: fecha }, opciones.rol, catalogos) : null,
         visible("tendencias:semana") ? leerHechos(db, radar.id, { desde: sumarDias(fecha, -13), hasta: fecha }, opciones.rol, catalogos) : null,
       ]);
@@ -240,10 +240,11 @@ export function crearRepositorioSupabase(db: Cliente): Repositorio {
       const radar = await elegirRadar(db, opciones.radarId);
       if (!radar) return null;
       /* La semana: los 14 días que terminan en el último día con notas en la base común. */
-      const ultima = datos(await db.from("stories").select("fecha").order("fecha", { ascending: false }).limit(1), "la última nota")[0]?.fecha;
+      /* Un radar real solo ve notas reales, y uno de ejemplo, solo las de ejemplo. */
+      const ultima = datos(await db.from("stories").select("fecha").eq("es_ejemplo", radar.es_ejemplo).order("fecha", { ascending: false }).limit(1), "la última nota")[0]?.fecha;
       const desde = sumarDias(ultima ?? fechaBogota(new Date().toISOString()), -13);
       const [{ notas, idPorSlug }, filasMarcas, fila, admins, reales, { data: yo }] = await Promise.all([
-        leerNotasComunes(db, { desde }),
+        leerNotasComunes(db, { desde, esEjemplo: radar.es_ejemplo }),
         db.from("calibration_marks").select("story_id, valor, marked_by, marked_at").eq("radar_id", radar.id),
         db.from("radar_calibration").select("responsable_id").eq("radar_id", radar.id).maybeSingle(),
         leerAdministradoras(db, radar.id),
@@ -387,14 +388,17 @@ async function leerHechos(db: Cliente, radarId: string, filtro: { desde: string;
   const ids = stories.map((s) => s.id);
   const { slugMedio, tema, territorio } = catalogos;
 
-  const [enlaces, actores, linea_tiempo, hechosDatos, miradas, afirmaciones] = await Promise.all([
+  const [enlaces, actores, linea_tiempo, hechosDatos, miradas, afirmaciones, lecturas] = await Promise.all([
     db.from("story_articles").select("story_id, article_id, tono, intensidad").in("story_id", ids),
     db.from("story_actors").select("story_id, nombre, rol, menciones").in("story_id", ids).order("menciones", { ascending: false }),
     db.from("story_timeline").select("story_id, ocurrido_at, texto, orden").in("story_id", ids).order("orden"),
     db.from("story_facts").select("story_id, dato, fuente, url, orden").in("story_id", ids).order("orden"),
     db.from("story_perspectives").select("story_id, linea, article_id, resaltar").in("story_id", ids),
     db.from("claims").select("id, story_id, texto, quien, media_id, dicho_url, dicho_at").in("story_id", ids),
+    /* Los medios del catálogo que sigue el radar: dan prioridad dentro de cada nivel. */
+    db.from("radar_media").select("media(slug)").eq("radar_id", radarId).not("media_id", "is", null),
   ]);
+  const mediosRadar = new Set(datos(lecturas, "los medios del radar").flatMap((l) => (l.media ? [l.media.slug] : [])));
   const filasEnlaces = datos(enlaces, "las notas de cada hecho");
   const idsArticulos = [...new Set(filasEnlaces.map((e) => e.article_id))];
   const articulos = idsArticulos.length ? datos(await db.from("articles").select("id, media_id, url, titular, publicado_at").in("id", idsArticulos), "las notas") : [];
@@ -455,9 +459,10 @@ async function leerHechos(db: Cliente, radarId: string, filtro: { desde: string;
   const motivosPorHecho = await leerMotivos(db, radarId, rol);
   const delRango = matches.filter((m) => slugHecho.has(m.story_id));
   const notaPorSlug = new Map(notas.map((n) => [n.id, n]));
-  /* Mismo orden que el criterio de la app: nivel, canal, cobertura y hora. */
+  /* Mismo orden que el criterio de la app: nivel, medios del radar, canal, cobertura y hora. */
   const ordenadas: NotaEvaluada<NotaHoy>[] = ordenar(
     delRango.map((m) => ({ nota: notaPorSlug.get(slugHecho.get(m.story_id)!)!, evaluacion: { nivel: m.nivel, motivos: motivosPorHecho.get(m.story_id) ?? [], textoUsuario: m.entro_por_usuario } })),
+    mediosRadar,
   );
   const entradas: Entrada[] = ordenadas.map(({ nota, evaluacion }) => ({
     notaId: nota.id,
@@ -618,8 +623,8 @@ async function enlacesDeLogos(db: Cliente, rutas: string[]): Promise<Map<string,
 const horasDelDia = Array.from({ length: 24 }, (_, i) => `${String((5 + i) % 24).padStart(2, "0")}:00`);
 
 /** Series de notas por tema (fuente «medios»): 24 horas y 30 días que terminan el día del brief. */
-async function leerTemas(db: Cliente, fecha: string, nombreTema: Map<string, string>): Promise<SerieTema[]> {
-  return (await leerSeries(db, fecha, nombreTema, "medios")).series;
+async function leerTemas(db: Cliente, fecha: string, nombreTema: Map<string, string>, esEjemplo: boolean): Promise<SerieTema[]> {
+  return (await leerSeries(db, fecha, nombreTema, "medios", esEjemplo)).series;
 }
 
 /**
@@ -627,10 +632,17 @@ async function leerTemas(db: Cliente, fecha: string, nombreTema: Map<string, str
  * «google_trends»: interés de búsqueda), 24 horas y 30 días que terminan el día
  * del brief, con los rótulos de las 24 horas.
  */
-async function leerSeries(db: Cliente, fecha: string, nombreTema: Map<string, string>, fuente: Database["public"]["Enums"]["trend_fuente"]): Promise<{ series: SerieTema[]; horas: string[] }> {
+/** Las series de un tema. Un radar real solo lee series reales; uno de ejemplo, solo las de ejemplo. */
+async function leerSeries(
+  db: Cliente,
+  fecha: string,
+  nombreTema: Map<string, string>,
+  fuente: Database["public"]["Enums"]["trend_fuente"],
+  esEjemplo: boolean,
+): Promise<{ series: SerieTema[]; horas: string[] }> {
   const desde = sumarDias(fecha, -29);
   const filas = datos(
-    await db.from("trend_points").select("topic_id, granularidad, momento, valor").eq("fuente", fuente).gte("momento", `${sumarDias(desde, -1)}T00:00:00-05:00`).lt("momento", `${sumarDias(fecha, 1)}T00:00:00-05:00`).order("momento"),
+    await db.from("trend_points").select("topic_id, granularidad, momento, valor").eq("fuente", fuente).eq("es_ejemplo", esEjemplo).gte("momento", `${sumarDias(desde, -1)}T00:00:00-05:00`).lt("momento", `${sumarDias(fecha, 1)}T00:00:00-05:00`).order("momento"),
     "las tendencias",
   );
   const porTema = new Map<string, typeof filas>();

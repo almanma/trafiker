@@ -49,6 +49,11 @@ export interface RadarCriterio {
   claves: string[];
   /** Vacío = territorio «sin dato». */
   territorioIds: string[];
+  /**
+   * Medios que sigue el radar, con su canal: «medio:canal», p. ej.
+   * «noticias-uno:youtube». No cambian qué notas entran: solo su orden.
+   */
+  lecturas?: string[];
 }
 
 export type Nivel = "directa" | "cercana" | "agenda" | "contexto";
@@ -183,11 +188,22 @@ export const mediosDistintos = (n: NotaComun) => new Set(n.articulos.map((a) => 
 const despliegue = (n: NotaComun) => n.articulos.reduce((s, a) => s + a.intensidad, 0);
 const momento = (n: NotaComun) => n.fecha + "T" + n.articulos.reduce((max, a) => (a.hora > max ? a.hora : max), "00:00");
 
+/** Los medios que sigue el radar, por cualquier canal: «el-tiempo:prensa» → «el-tiempo». */
+export function mediosDelRadar(lecturas: string[] = []): Set<string> {
+  return new Set(lecturas.map((l) => l.split(":")[0]).filter(Boolean));
+}
+
+/** Los medios del radar que cubrieron la nota, sin repetir, en el orden de sus artículos. */
+export function enTusMedios(nota: { articulos: { medioId: string }[] }, medios: Set<string>): string[] {
+  return [...new Set(nota.articulos.map((a) => a.medioId))].filter((m) => medios.has(m));
+}
+
 /**
  * Pasa las notas por el criterio y devuelve solo las que entran, ordenadas:
- * nivel (Directa → Contexto); dentro del nivel, en prensa, medios distintos,
- * despliegue y hora (la más reciente primero). Prensa y redes se ordenan por
- * separado: nunca se comparan con un mismo índice.
+ * nivel (Directa → Contexto); dentro del nivel, primero las que cubrió un medio
+ * del radar; luego, en prensa, medios distintos, despliegue y hora (la más
+ * reciente primero). Prensa y redes se ordenan por separado: nunca se comparan
+ * con un mismo índice.
  */
 export function seleccionar<T extends NotaComun>(notas: T[], radar: RadarCriterio): NotaEvaluada<T>[] {
   const dentro: NotaEvaluada<T>[] = [];
@@ -195,14 +211,18 @@ export function seleccionar<T extends NotaComun>(notas: T[], radar: RadarCriteri
     const evaluacion = evaluar(nota, radar);
     if (evaluacion) dentro.push({ nota, evaluacion });
   }
-  return ordenar(dentro);
+  return ordenar(dentro, mediosDelRadar(radar.lecturas));
 }
 
-export function ordenar<T extends NotaComun>(lista: NotaEvaluada<T>[]): NotaEvaluada<T>[] {
+/** Ordena notas ya evaluadas. `medios`: los del radar (ver `mediosDelRadar`); sin ellos, el orden de siempre. */
+export function ordenar<T extends NotaComun>(lista: NotaEvaluada<T>[], medios: Set<string> = new Set()): NotaEvaluada<T>[] {
   const canal = (n: NotaComun) => n.canal ?? "prensa";
+  const deTusMedios = (n: NotaComun) => (enTusMedios(n, medios).length ? 0 : 1);
   return [...lista].sort((a, b) => {
     const porNivel = rangoNivel(a.evaluacion.nivel) - rangoNivel(b.evaluacion.nivel);
     if (porNivel) return porNivel;
+    const porTusMedios = deTusMedios(a.nota) - deTusMedios(b.nota);
+    if (porTusMedios) return porTusMedios;
     if (canal(a.nota) !== canal(b.nota)) return canal(a.nota) === "prensa" ? -1 : 1;
     if (canal(a.nota) === "prensa") {
       const porCobertura = mediosDistintos(b.nota) - mediosDistintos(a.nota) || despliegue(b.nota) - despliegue(a.nota);
